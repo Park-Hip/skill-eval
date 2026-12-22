@@ -332,6 +332,7 @@ section.gold { margin-top: 48px; border: 2px dashed var(--gold); background: var
   .facts div, .case .facts div { grid-template-columns: 1fr; gap: 0; }
   .checks th:first-child { width: 32%; }
   .checks th:not(:first-child) { width: 34%; }
+  .checks .verdict-row .badge { gap: 6px; padding-inline: 6px; }
   .checks tr:not(.verdict-row) .badge .term, .quiet .badge .term { display: block; margin-left: 0; }
   .checks tbody th > .term { display: block; }
   .checks .check { display: block; font-size: 13px; line-height: 1.4; }
