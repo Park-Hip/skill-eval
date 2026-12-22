@@ -17,6 +17,8 @@ from skill_eval.trace import Trace, read_server_log
 EXECUTOR_MODEL, EXECUTOR_EFFORT = "claude-haiku-5-5", "medium"
 JUDGE_MODEL, JUDGE_EFFORT = "claude-sonnet-5-6", "high"
 JUDGE_TIMEOUT_S = 180
+JUDGE_RETRY = (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT)
+"""Judge calls that are worth one more call. A judge that only took too long is one of them."""
 
 
 @dataclass(frozen=True)
@@ -67,10 +69,12 @@ def run_judge(
     evidence_dir: Path,
     executable: Sequence[str] = ("claude",),
     after_call: Callable[[claude_cli.Result], None] = lambda call: None,
+    failed_before: int = 0,
 ) -> Judgement:
     """Judge one answer. Only an infrastructure error or a timeout is called again, once.
 
     `after_call` gets each call as soon as it ends, so it can be saved before the next one starts.
+    `failed_before` counts the calls on this answer that failed before the batch was resumed.
     """
     request = claude_cli.Request(
         prompt=judge_input(case, output, trace),
@@ -81,10 +85,10 @@ def run_judge(
         timeout_s=JUDGE_TIMEOUT_S,
     )
     calls: list[claude_cli.Result] = []
-    for number in (1, 2):
+    for number in range(failed_before + 1, 3):
         calls.append(claude_cli.run(request, evidence_dir / f"call-{number}", executable))
         after_call(calls[-1])
-        if calls[-1].status not in (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT):
+        if calls[-1].status not in JUDGE_RETRY:
             break
     return Judgement(tuple(calls))
 

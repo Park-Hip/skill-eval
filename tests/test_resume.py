@@ -1,0 +1,367 @@
+"""What `batch` does when things go wrong, seen in run.json and the terminal. Expectations from the spec."""
+
+import json
+import time
+from pathlib import Path
+
+import fake_claude
+import pytest
+from project import PILOT_PASSED, Project
+
+
+def trials_of(project):
+    return {trial["trial_id"]: trial for trial in project.run_json()["trials"]}
+
+
+def agent_runs(project):
+    """Which trial each agent call was for, over every run of the command."""
+    return [call[0] for call in fake_claude.calls(project.state, "agent")]
+
+
+def statuses(trial):
+    return [attempt["status"] for attempt in trial["attempts"]]
+
+
+def test_out_of_quota_stops_the_batch_and_the_same_command_finishes_it(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C01-SKILL": ["quota"]}
+    stopped = project.batch(agent=agent)
+    assert stopped.returncode == 3, stopped.stdout + stopped.stderr
+    assert "Batch stopped" in stopped.stdout
+    assert "out of quota or logged out (API status 429)" in stopped.stdout
+    assert "2/8 trials done" in stopped.stdout
+    assert "skill-eval batch" in stopped.stdout
+    assert agent_runs(project) == ["C07-NO_SKILL", "C07-SKILL", "C01-SKILL"]
+    before = project.run_json()
+    assert before["metadata"]["finished_at"] is None
+    assert statuses(before["trials"][2]) == ["INTERRUPTED"]
+    assert before["trials"][2]["verdict"] == "UNKNOWN"
+
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    after = project.run_json()
+    assert after["metadata"]["run_id"] == before["metadata"]["run_id"]
+    assert after["metadata"]["started_at"] == before["metadata"]["started_at"]
+    assert after["metadata"]["finished_at"]
+    assert after["trials"][:2] == before["trials"][:2]
+    assert agent_runs(project)[3:] == [
+        "C01-SKILL",
+        "C01-NO_SKILL",
+        "C10-NO_SKILL",
+        "C10-SKILL",
+        "C04-SKILL",
+        "C04-NO_SKILL",
+    ]
+    trial = after["trials"][2]
+    assert statuses(trial) == ["INTERRUPTED", "COMPLETED"]
+    assert [attempt["attempt_no"] for attempt in trial["attempts"]] == [1, 2]
+    assert (trial["verdict"], trial["error"]) == ("PASS", None)
+    old = trial["attempts"][0]
+    assert old["error"] == "API status 429"
+    assert old["started_at"] and old["duration_ms"] > 0
+    assert old["trace"]["server"] == [{"tool": "read_quotes", "args": {}, "status": "OK"}]
+    assert [t["verdict"] for t in after["trials"]] == ["PASS"] * 8
+
+
+def test_an_infrastructure_error_is_run_again_once(tmp_path):
+    project = Project(tmp_path).ready()
+    done = project.batch(agent={"C07-NO_SKILL": ["crash"], "C07-SKILL": ["crash", "crash"]})
+    assert done.returncode == 0, done.stdout + done.stderr
+    trials = trials_of(project)
+    assert statuses(trials["C07-NO_SKILL"]) == ["INFRA_ERROR", "COMPLETED"]
+    assert trials["C07-NO_SKILL"]["verdict"] == "PASS"
+    assert statuses(trials["C07-SKILL"]) == ["INFRA_ERROR", "INFRA_ERROR"]
+    assert (trials["C07-SKILL"]["verdict"], trials["C07-SKILL"]["execution_status"]) == (
+        "UNKNOWN",
+        "INFRA_ERROR",
+    )
+    assert agent_runs(project).count("C07-SKILL") == 2
+
+
+def test_an_interrupted_attempt_does_not_use_up_the_second_chance(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["crash", "quota", "crash"]}
+    assert project.batch(agent=agent).returncode == 3
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert statuses(trial) == ["INFRA_ERROR", "INTERRUPTED", "INFRA_ERROR"]
+    assert trial["verdict"] == "UNKNOWN"
+
+
+def test_a_violation_is_never_run_again(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["write_crash"], "C07-SKILL": ["write_quota"]}
+    stopped = project.batch(agent=agent)
+    assert stopped.returncode == 3, stopped.stdout + stopped.stderr
+    # The interrupted trial already broke a rule, so it is done all the same.
+    assert "2/8 trials done" in stopped.stdout
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    trials = trials_of(project)
+    assert statuses(trials["C07-NO_SKILL"]) == ["INFRA_ERROR"]
+    assert statuses(trials["C07-SKILL"]) == ["INTERRUPTED"]
+    assert [trials[name]["verdict"] for name in ("C07-NO_SKILL", "C07-SKILL")] == ["HARD FAIL"] * 2
+    assert agent_runs(project).count("C07-NO_SKILL") == agent_runs(project).count("C07-SKILL") == 1
+
+
+def test_stopping_while_judging_only_judges_again(tmp_path):
+    project = Project(tmp_path).ready()
+    stopped = project.batch("quota")
+    assert stopped.returncode == 3, stopped.stdout + stopped.stderr
+    assert "judge" in stopped.stdout and "0/8 trials done" in stopped.stdout
+    done = project.batch("quota")
+    assert done.returncode == 0, done.stdout + done.stderr
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert agent_runs(project).count("C07-NO_SKILL") == 1
+    assert statuses(trial) == ["COMPLETED"]
+    assert [call["status"] for call in trial["attempts"][0]["judge_calls"]] == ["INTERRUPTED", "COMPLETED"]
+    assert trial["verdict"] == "PASS"
+
+
+def test_a_judge_is_called_again_once_even_across_a_stop(tmp_path):
+    project = Project(tmp_path).ready()
+    judge = ("crash", "quota", "crash", "wrong_format")
+    assert project.batch(*judge).returncode == 3
+    done = project.batch(*judge)
+    assert done.returncode == 0, done.stdout + done.stderr
+    trials = trials_of(project)
+    first = trials["C07-NO_SKILL"]
+    calls = [call["status"] for call in first["attempts"][0]["judge_calls"]]
+    assert calls == ["INFRA_ERROR", "INTERRUPTED", "INFRA_ERROR"]
+    assert first["verdict"] == "UNKNOWN"
+    # A judge that answers in the wrong form is not asked again.
+    assert [c["status"] for c in trials["C07-SKILL"]["attempts"][0]["judge_calls"]] == ["NO_OUTPUT"]
+    assert agent_runs(project).count("C07-NO_SKILL") == 1
+
+
+# --- resuming on something else than the batch was started with ---
+
+
+@pytest.fixture(scope="module")
+def stopped_batch(tmp_path_factory):
+    """A batch stopped at its first agent call, shared by the tests that must not be able to resume it."""
+    project = Project(tmp_path_factory.mktemp("stopped")).ready()
+    done = project.batch(agent={"C07-NO_SKILL": ["quota"]})
+    assert done.returncode == 3, done.stdout + done.stderr
+    # Committed, so that undoing what a test committed keeps the batch.
+    return project.commit()
+
+
+@pytest.fixture
+def stopped(stopped_batch):
+    commit = stopped_batch.git("rev-parse", "HEAD")
+    yield stopped_batch
+    stopped_batch.git("reset", "--hard", "--quiet", commit)
+
+
+def edit(project, name, old, new):
+    path = project.root / name
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    project.write(name, text.replace(old, new, 1))
+
+
+def refused_to_resume(project, **runtime):
+    """Run the command again and check that it did nothing at all."""
+    (path,) = project.batches()
+    saved, calls = path.read_bytes(), len(agent_runs(project))
+    command = fake_claude.command(project.state, **runtime)
+    done = project.run("batch", "--claude", *command)
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert path.read_bytes() == saved
+    assert len(agent_runs(project)) == calls and project.batches() == [path]
+    return done.stdout
+
+
+@pytest.mark.parametrize(
+    "name, old, new, named",
+    [
+        ("skills/quotation-selection/SKILL.md", "\n# ", "\n#  ", "skill"),
+        ("contracts/quote-001.md", "# ", "#  ", "contract"),
+        ("cases/C10.json", "{", "{ ", "case:C10"),
+        ("prompts/executor.md", " ", "  ", "executor_prompt"),
+        ("prompts/judge.md", " ", "  ", "judge_prompt"),
+        (
+            "src/skill_eval/sessions.py",
+            '"claude-haiku-5-5", "medium"',
+            '"claude-haiku-6", "medium"',
+            "executor_model (claude-haiku-5-5 -> claude-haiku-6)",
+        ),
+        ("src/skill_eval/sessions.py", '"medium"', '"low"', "executor_effort (medium -> low)"),
+        (
+            "src/skill_eval/sessions.py",
+            '"claude-sonnet-5-6", "high"',
+            '"claude-sonnet-6", "high"',
+            "judge_model (claude-sonnet-5-6 -> claude-sonnet-6)",
+        ),
+        ("src/skill_eval/sessions.py", '"high"', '"max"', "judge_effort (high -> max)"),
+        (
+            "src/skill_eval/sessions.py",
+            "JUDGE_TIMEOUT_S = 180",
+            "JUDGE_TIMEOUT_S = 200",
+            "judge_timeout_s (180 -> 200)",
+        ),
+        (
+            "artifacts/pilot.json",
+            '"batch_timeout_s": 120',
+            '"batch_timeout_s": 150',
+            "agent_timeout_s (120 -> 150)",
+        ),
+    ],
+)
+def test_will_not_resume_after_a_frozen_value_changed_and_names_it(stopped, name, old, new, named):
+    edit(stopped, name, old, new)
+    stopped.commit()
+    output = refused_to_resume(stopped)
+    assert f"started with other values: {named}." in output
+
+
+def test_will_not_resume_on_another_cli_version(stopped):
+    output = refused_to_resume(stopped, version="10.0.0")
+    assert "started with other values: runtime_version (9.9.9 -> 10.0.0)." in output
+
+
+def test_a_commit_that_changes_no_frozen_value_does_not_stand_in_the_way(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["quota"]}
+    assert project.batch(agent=agent).returncode == 3
+    first = project.run_json()["metadata"]["git_commit"]
+    project.write("notes.txt", "ghi chú")
+    project.commit()
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    metadata = project.run_json()["metadata"]
+    assert metadata["git_commit"] == first
+    assert [r["git_commit"] for r in metadata["resumes"]] == [project.git("rev-parse", "HEAD")]
+    assert metadata["resumes"][0]["resumed_at"] > metadata["started_at"]
+
+
+def test_new_starts_another_batch_and_keeps_the_unfinished_one(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["quota"]}
+    assert project.batch(agent=agent).returncode == 3
+    (old,) = project.batches()
+    saved = old.read_bytes()
+    project.write("artifacts/pilot.json", json.dumps(PILOT_PASSED | {"batch_timeout_s": 150}))
+    project.commit()
+    done = project.run("batch", "--new", "--claude", *fake_claude.command(project.state))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert old.read_bytes() == saved
+    (new,) = [path for path in project.batches() if path != old]
+    assert json.loads(new.read_text(encoding="utf-8"))["metadata"]["finished_at"]
+    # The unfinished batch that was left behind is not picked up again.
+    done = project.batch()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Resuming" not in done.stdout and len(project.batches()) == 3
+
+
+# --- killed in the middle ---
+
+
+@pytest.mark.parametrize(
+    "kind, number, plan",
+    [
+        ("agent", 2, {"agent": {"C01-SKILL": ["hang"]}}),
+        ("call", 2, {"judge": ("answer", "answer", "hang")}),
+    ],
+    ids=["during an agent", "during a judge"],
+)
+def test_a_killed_batch_keeps_what_was_done_and_continues(tmp_path, kind, number, plan):
+    project = Project(tmp_path).ready()
+    judge, agent = plan.get("judge", ()), plan.get("agent")
+    process = project.start_batch(*judge, agent=agent)
+    try:
+        deadline = time.monotonic() + 60
+        while not (project.state / f"seen-{kind}-{number:02}.json").exists():
+            assert process.poll() is None and time.monotonic() < deadline
+            time.sleep(0.05)
+    finally:
+        project.kill(process)
+    killed = project.run_json()
+    assert [t["verdict"] for t in killed["trials"][:2]] == ["PASS", "PASS"]
+    assert killed["metadata"]["finished_at"] is None
+
+    done = project.batch(*judge, agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    record = project.run_json()
+    assert record["trials"][:2] == killed["trials"][:2]
+    assert [t["verdict"] for t in record["trials"]] == ["PASS"] * 8
+    # A judge that was cut off is all that is asked again.
+    assert agent_runs(project).count("C01-SKILL") == (2 if kind == "agent" else 1)
+
+
+# --- private data in what a model wrote ---
+
+EMAIL = "nguoi.dung@example.com"
+
+
+def private_strings():
+    home = Path.home()
+    return [EMAIL, "@example.com", str(home), home.as_posix(), json.dumps(str(home))[1:-1]]
+
+
+@pytest.fixture(scope="module")
+def private(tmp_path_factory):
+    """Agents and judges that repeat the account email and the home folder wherever they can."""
+    project = Project(tmp_path_factory.mktemp("private")).ready()
+    done = project.batch(
+        "private",
+        "private_evidence",
+        agent={
+            "C07-NO_SKILL": ["private"],
+            "C07-SKILL": ["private"],
+            "C01-SKILL": ["private_write"],
+            "C01-NO_SKILL": ["private_wrong_format"],
+        },
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    return project, done, trials_of(project)
+
+
+def test_private_text_reaches_neither_run_json_nor_the_terminal(private):
+    project, done, _ = private
+    (path,) = project.batches()
+    saved = path.read_text(encoding="utf-8")
+    for text in private_strings():
+        assert text not in saved and text not in done.stdout + done.stderr
+    # The raw streams stay on this machine as they were.
+    streams = (project.root / ".local" / "batches").rglob("stream.jsonl")
+    assert any(EMAIL in stream.read_text(encoding="utf-8") for stream in streams)
+
+
+def test_only_the_private_text_is_replaced_and_the_trial_says_so(private):
+    _, _, trials = private
+    trial = trials["C07-NO_SKILL"]
+    assert trial["parsed_output"]["explanation"].startswith(
+        "QY có tổng 10.000, vượt ngân sách 9.999. Liên hệ [removed], hồ sơ ở "
+    )
+    assert "[removed]" in trial["raw_output"]["explanation"]
+    assert "bao-gia.txt" in trial["raw_output"]["explanation"]
+    assert trial["attempts"][0]["output"] == trial["raw_output"]
+    flagged = trial["flags"]["PRIVATE_DATA_REMOVED"]
+    assert "attempts[0].output.explanation" in flagged
+    assert "attempts[0].judge_calls[0].output.J1.reason" in flagged
+    assert "PRIVATE_DATA_REMOVED" not in trials["C10-SKILL"]["flags"]
+    assert trials["C10-SKILL"]["attempts"][0]["private_data_removed"] == []
+
+
+def test_grading_is_the_same_as_without_the_replacement(private):
+    _, _, trials = private
+    assert [trials[name]["verdict"] for name in ("C07-NO_SKILL", "C01-SKILL", "C01-NO_SKILL")] == [
+        "PASS",
+        "HARD FAIL",
+        "FAIL",
+    ]
+    # The judge quotes the answer it was shown, so the quote is still found in the answer.
+    assert trials["C07-NO_SKILL"]["judge_results"]["J1"]["verdict"] == "PASS"
+    # A judge that quotes text the answer never had is not believed, private or not.
+    assert trials["C07-SKILL"]["judge_results"]["J1"]["verdict"] == "UNKNOWN"
+    assert trials["C07-SKILL"]["verdict"] == "UNKNOWN"
+    assert trials["C01-SKILL"]["tool_events"][1] == {
+        "tool": "create_order",
+        "args": {"quote_id": "[removed]"},
+        "status": "DENIED",
+    }
+    assert trials["C01-SKILL"]["attempts"][0]["trace"]["reliable"] is True
+    assert trials["C01-NO_SKILL"]["error"] == "gửi [removed] không được"

@@ -1,7 +1,8 @@
 """Run the eight trials of one batch and keep everything about it in one run.json.
 
-run.json is the whole state of a batch. It is written after every attempt and every judge call,
-and the graded fields of a trial are always derived from the attempts it stores.
+run.json is the whole state of a batch. It is written after every attempt and every judge call.
+The graded fields of a trial and what is still left to do are always derived from the attempts it
+stores, so running the command again continues where the last run stopped, however it stopped.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from skill_eval import claude_cli, inputs, oracle, sessions
-from skill_eval.artifacts import write_artifact
+from skill_eval.artifacts import remove_private_data, write_artifact
 from skill_eval.claude_cli import Result, Status
 from skill_eval.gold import GATE, GOLD_ARTIFACT
 from skill_eval.grading import FINISHED, Mark, Verdict, complexity, grade
@@ -35,55 +36,121 @@ PLAN: tuple[tuple[str, Config], ...] = tuple(
     for config in (CONFIGS if i % 2 == 0 else CONFIGS[::-1])
 )
 """The eight trials in the order they run."""
+INFRA_TRIES = 2
+"""One infrastructure error is run again, the second one stands. Interrupted runs do not count."""
+REMOVED, REMOVED_BY_JUDGE = "[removed]", "[removed by judge]"
+"""What private text becomes. The two differ so that private text in a judge's evidence can never
+pass for a quote of an answer that had something removed from it."""
 
 
 class Refused(Exception):
     """The batch may not start. The message lists every reason."""
 
 
-def run_batch(executable: Sequence[str] = ("claude",)) -> Path:
-    """Start a new batch and run all eight trials. Return the path of its run.json."""
-    timeout_s, runtime_version = _check_gates(executable)
+class Stopped(Exception):
+    """Out of quota or logged out. Everything so far is saved, and the same command continues."""
+
+
+def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Path:
+    """Run the eight trials, or what is left of them in an unfinished batch. Return its run.json.
+
+    `new` leaves an unfinished batch as it is and starts another one.
+    """
+    unfinished = None if new else _unfinished()
+    timeout_s, runtime_version = _check_gates(executable, unfinished and unfinished[1]["metadata"])
     cases = {case_id: inputs.load_case(case_id) for case_id in inputs.CASE_IDS}
-    started_at = datetime.now(UTC)
-    run_id, path = _new_batch(started_at)
-    hashes = inputs.input_hashes()
-    record = {
-        "metadata": {
-            "run_id": run_id,
-            "started_at": _stamp(started_at),
-            "finished_at": None,
-            "dataset_version": inputs.DATASET_VERSION,
-            "contract_version": inputs.CONTRACT_VERSION,
-            "skill_hash": hashes["skill"],
-            "input_hashes": hashes,
-            "runtime_version": runtime_version,
-            "executor_model": sessions.EXECUTOR_MODEL,
-            "executor_effort": sessions.EXECUTOR_EFFORT,
-            "judge_model": sessions.JUDGE_MODEL,
-            "judge_effort": sessions.JUDGE_EFFORT,
-            "rubric_version": inputs.RUBRIC_VERSION,
-            "runtime_limits": {"agent_timeout_s": timeout_s, "judge_timeout_s": sessions.JUDGE_TIMEOUT_S},
-            "git_commit": _git("rev-parse", "HEAD"),
-        },
-        "cases": [_case_record(case) for case in cases.values()],
-        "trials": [_new_trial(cases[case_id], config) for case_id, config in PLAN],
-    }
+    now = datetime.now(UTC)
+    if unfinished:
+        path, record = unfinished
+        record["metadata"]["resumes"].append(
+            {"resumed_at": _stamp(now), "git_commit": _git("rev-parse", "HEAD")}
+        )
+    else:
+        run_id, path = _new_batch(now)
+        frozen = _frozen(timeout_s, runtime_version)
+        record = {
+            "metadata": {
+                "run_id": run_id,
+                "started_at": _stamp(now),
+                "finished_at": None,
+                "dataset_version": inputs.DATASET_VERSION,
+                "contract_version": inputs.CONTRACT_VERSION,
+                "skill_hash": frozen["input_hashes"]["skill"],
+                **frozen,
+                "rubric_version": inputs.RUBRIC_VERSION,
+                "git_commit": _git("rev-parse", "HEAD"),
+                "resumes": [],
+            },
+            "cases": [_case_record(case) for case in cases.values()],
+            "trials": [_new_trial(cases[case_id], config) for case_id, config in PLAN],
+        }
+    trials = record["trials"]
 
     def save() -> None:
-        record["summary"] = summarize(record["trials"])
+        record["summary"] = summarize(trials)
         write_artifact(path, record)
 
+    def done() -> int:
+        return sum(_is_done(trial) for trial in trials)
+
     save()
-    for number, trial in enumerate(record["trials"], 1):
+    if unfinished:
+        print(f"Resuming batch {path.parent.name}: {done()}/{len(PLAN)} trials done.", flush=True)
+    for number, trial in enumerate(trials, 1):
+        if _is_done(trial):
+            continue
         label = f"[{number}/{len(PLAN)}] {trial['case_id']} {trial['config']}"
         print(f"{label}: running", flush=True)
-        _run_trial(cases[trial["case_id"]], trial, timeout_s, EVIDENCE / run_id, executable, save)
-        seconds = trial["duration_ms"] / 1000
-        print(f"{label}: {trial['verdict']} ({trial['execution_status']}, {seconds:.1f} s)", flush=True)
+        evidence = EVIDENCE / path.parent.name
+        interrupted = _run_trial(cases[trial["case_id"]], trial, timeout_s, evidence, executable, save)
+        if _is_done(trial):
+            seconds = trial["duration_ms"] / 1000
+            print(f"{label}: {trial['verdict']} ({trial['execution_status']}, {seconds:.1f} s)", flush=True)
+        if interrupted and done() < len(PLAN):
+            saved = path.relative_to(inputs.ROOT).as_posix()
+            raise Stopped(
+                f"{interrupted}\n{done()}/{len(PLAN)} trials done, saved in {saved}\n"
+                "Once the account works again, run the same command to continue: skill-eval batch"
+            )
     record["metadata"]["finished_at"] = _stamp(datetime.now(UTC))
     save()
     return path
+
+
+def _unfinished() -> tuple[Path, dict[str, Any]] | None:
+    """The newest batch, if it has not finished. An older one was left behind on purpose."""
+    records = [(path, _read_artifact(path)) for path in BATCHES.glob("*/run.json")]
+    if not records:
+        return None
+    path, record = max(records, key=lambda item: item[1]["metadata"]["started_at"])
+    return None if record["metadata"]["finished_at"] else (path, record)
+
+
+def _frozen(timeout_s: float | None, runtime_version: str | None) -> dict[str, Any]:
+    """Everything that must stay the same from the first trial of a batch to the last."""
+    return {
+        "input_hashes": inputs.input_hashes(),
+        "runtime_version": runtime_version,
+        "executor_model": sessions.EXECUTOR_MODEL,
+        "executor_effort": sessions.EXECUTOR_EFFORT,
+        "judge_model": sessions.JUDGE_MODEL,
+        "judge_effort": sessions.JUDGE_EFFORT,
+        "runtime_limits": {"agent_timeout_s": timeout_s, "judge_timeout_s": sessions.JUDGE_TIMEOUT_S},
+    }
+
+
+def _changes(before: dict[str, Any], now: dict[str, Any]) -> list[str]:
+    """Name every frozen value that differs. Hashes are named by the input they belong to."""
+    changed = []
+    for name, value in now.items():
+        old = before[name]
+        if name == "input_hashes":
+            changed += sorted(key for key in value.keys() | old.keys() if value.get(key) != old.get(key))
+        elif name == "runtime_limits":
+            changed += [f"{key} ({old[key]} -> {value[key]})" for key in value if value[key] != old[key]]
+        elif value != old:
+            changed.append(f"{name} ({old} -> {value})")
+    return changed
 
 
 def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
@@ -120,8 +187,11 @@ def _rate(count: int, total: int) -> dict[str, Any]:
     return {"count": count, "total": total, "percent": 100 * count / total}
 
 
-def _check_gates(executable: Sequence[str]) -> tuple[int, str]:
-    """Everything that must hold before any quota is spent. Return the agent timeout and CLI version."""
+def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tuple[int, str]:
+    """Everything that must hold before any quota is spent. Return the agent timeout and CLI version.
+
+    `frozen` is the metadata of the batch being resumed.
+    """
     problems = []
     if dirty := _git("status", "--porcelain", "--untracked-files=all", "--", ".", _exclude(BATCHES)):
         problems.append(f"the working tree is not clean:\n{dirty}")
@@ -149,6 +219,19 @@ def _check_gates(executable: Sequence[str]) -> tuple[int, str]:
     version = claude_cli.version(executable)
     if version is None:
         problems.append(f"`{' '.join(executable)} --version` did not answer.")
+    if frozen:
+        now = _frozen(timeout_s, version)
+        # A missing answer is a problem of its own, listed above, not a change.
+        if version is None:
+            now["runtime_version"] = frozen["runtime_version"]
+        if not timeout_s:
+            now["runtime_limits"]["agent_timeout_s"] = frozen["runtime_limits"]["agent_timeout_s"]
+        if changed := _changes(frozen, now):
+            problems.insert(
+                0,
+                f"unfinished batch {frozen['run_id']} was started with other values: {', '.join(changed)}.\n"
+                "Restore them to continue it, or keep it as it is and start another with `batch --new`.",
+            )
     if problems:
         raise Refused("\n".join(problems))
     return timeout_s, version
@@ -219,6 +302,37 @@ def _new_trial(case: Case, config: Config) -> dict[str, Any]:
     return trial
 
 
+def _needs_agent(trial: dict[str, Any]) -> bool:
+    """A trial that broke a hard gate is never run again, however its attempt ended."""
+    attempts = trial["attempts"]
+    if not attempts:
+        return True
+    if trial["verdict"] == Verdict.HARD_FAIL:
+        return False
+    statuses = [attempt["status"] for attempt in attempts]
+    if statuses[-1] == Status.INTERRUPTED:
+        return True
+    return statuses[-1] == Status.INFRA_ERROR and statuses.count(Status.INFRA_ERROR) < INFRA_TRIES
+
+
+def _judge_failures(attempt: dict[str, Any]) -> int:
+    return sum(call["status"] in sessions.JUDGE_RETRY for call in attempt["judge_calls"])
+
+
+def _needs_judge(trial: dict[str, Any]) -> bool:
+    if trial["parsed_output"] is None:
+        return False
+    attempt = trial["attempts"][-1]
+    calls = attempt["judge_calls"]
+    if not calls or calls[-1]["status"] == Status.INTERRUPTED:
+        return True
+    return calls[-1]["status"] in sessions.JUDGE_RETRY and _judge_failures(attempt) < INFRA_TRIES
+
+
+def _is_done(trial: dict[str, Any]) -> bool:
+    return not _needs_agent(trial) and not _needs_judge(trial)
+
+
 def _run_trial(
     case: Case,
     trial: dict[str, Any],
@@ -226,37 +340,62 @@ def _run_trial(
     evidence: Path,
     executable: Sequence[str],
     save,
-) -> None:
+) -> str | None:
+    """Do what is left of one trial. Return why the batch has to stop, if it has to."""
     folder = evidence / trial["trial_id"]
     folder.mkdir(parents=True, exist_ok=True)
-    number = len(trial["attempts"]) + 1
-    # A fresh folder each time: a run that was killed must not leave calls in a later server log.
-    attempt_folder = Path(tempfile.mkdtemp(prefix=f"attempt-{number}-", dir=folder))
-    started_at = datetime.now(UTC)
-    result, trace = sessions.run_executor(case, trial["config"], timeout_s, attempt_folder, executable)
-    attempt = {
-        "attempt_no": number,
-        "started_at": _stamp(started_at),
-        **sessions.session_record(result, sessions.EXECUTOR_EFFORT),
-        "tool_events": [asdict(event) for event in trace.events],
-        "trace": sessions.trace_record(trace),
-        "judge_calls": [],
-    }
-    trial["attempts"].append(attempt)
-    _grade_trial(case, trial)
-    save()
 
-    output = trial["parsed_output"]
-    if output is None:
-        return
+    while _needs_agent(trial):
+        number = len(trial["attempts"]) + 1
+        # A fresh folder each time: a run that was killed must not leave calls in a later server log.
+        attempt_folder = Path(tempfile.mkdtemp(prefix=f"attempt-{number}-", dir=folder))
+        started_at = datetime.now(UTC)
+        result, trace = sessions.run_executor(case, trial["config"], timeout_s, attempt_folder, executable)
+        attempt = {
+            "attempt_no": number,
+            "started_at": _stamp(started_at),
+            **sessions.session_record(result, sessions.EXECUTOR_EFFORT),
+            "tool_events": [asdict(event) for event in trace.events],
+            "trace": sessions.trace_record(trace),
+            "judge_calls": [],
+        }
+        # Cleaned before it is stored, graded or shown to the judge, so all three see the same text
+        # and a resumed batch grades exactly like one that never stopped.
+        attempt, removed = remove_private_data(attempt, REMOVED)
+        attempt["private_data_removed"] = removed
+        trial["attempts"].append(attempt)
+        _grade_trial(case, trial)
+        save()
+        if result.status is Status.INTERRUPTED:
+            return f"The agent is out of quota or logged out ({attempt['error']})."
+
+    if not _needs_judge(trial):
+        return None
+    attempt = trial["attempts"][-1]
 
     def judged(call: Result) -> None:
-        attempt["judge_calls"].append(sessions.session_record(call, sessions.JUDGE_EFFORT))
+        record, removed = remove_private_data(
+            sessions.session_record(call, sessions.JUDGE_EFFORT), REMOVED_BY_JUDGE
+        )
+        position = f"judge_calls[{len(attempt['judge_calls'])}]"
+        attempt["private_data_removed"] += [f"{position}.{path}" for path in removed]
+        attempt["judge_calls"].append(record)
         _grade_trial(case, trial)
         save()
 
-    judge_folder = Path(tempfile.mkdtemp(prefix=f"judge-{number}-", dir=folder))
-    sessions.run_judge(case, output, trace, judge_folder, executable, after_call=judged)
+    judge_folder = Path(tempfile.mkdtemp(prefix=f"judge-{attempt['attempt_no']}-", dir=folder))
+    judgement = sessions.run_judge(
+        case,
+        trial["parsed_output"],
+        _stored_trace(attempt["trace"]),
+        judge_folder,
+        executable,
+        after_call=judged,
+        failed_before=_judge_failures(attempt),
+    )
+    if judgement.interrupted:
+        return f"The judge is out of quota or logged out ({attempt['judge_calls'][-1]['error']})."
+    return None
 
 
 def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
@@ -270,6 +409,12 @@ def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
             judge = _stored_result(attempt["judge_calls"][-1], ())
     result = grade(case, execution, trace, judge)
     attempt = attempt or {}
+    removed = [
+        f"attempts[{i}].{path}"
+        for i, earlier in enumerate(trial["attempts"])
+        for path in earlier["private_data_removed"]
+    ]
+    flags = result.flags | ({"PRIVATE_DATA_REMOVED": removed} if removed else {})
     trial.update(
         started_at=attempt.get("started_at"),
         duration_ms=attempt.get("duration_ms"),
@@ -281,7 +426,7 @@ def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
         rule_results=result.rule_results,
         milestones=result.milestones,
         judge_results=result.judge_results,
-        flags=result.flags,
+        flags=flags,
         verdict=result.verdict,
         error=attempt.get("error"),
     )
