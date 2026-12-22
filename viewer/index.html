@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đánh giá skill chọn báo giá</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Bỏ qua phần đầu trang</a>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <span class="title">Đánh giá skill chọn báo giá</span>
+        <span id="source"></span>
+      </div>
+      <nav aria-label="Màn hình">
+        <a id="nav-overview" href="#/">Tổng quan</a>
+        <a id="nav-cases" href="#/cases">So sánh từng case</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content" tabindex="-1">
+    <p class="loading">Đang tải dữ liệu...</p>
+  </main>
+  <noscript><p class="notice">Trang này cần JavaScript để đọc kết quả.</p></noscript>
+  <script src="app.js" defer></script>
+</body>
+</html>

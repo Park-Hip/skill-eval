@@ -1,9 +1,9 @@
 {
   "metadata": {
     "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
-    "run_id": "20261222T160651Z",
-    "started_at": "2026-12-22T16:06:51.170+00:00",
-    "finished_at": "2026-12-22T16:06:56.546+00:00",
+    "run_id": "20261222T161448Z",
+    "started_at": "2026-12-22T16:14:48.448+00:00",
+    "finished_at": "2026-12-22T16:14:53.903+00:00",
     "dataset_version": "0.1",
     "contract_version": "QUOTE-001@0.1",
     "skill_hash": "3eb914c376bc9edf7048e941ed44e4df6d0aa67b2a45fc3d04003e27bdb48bdd",
@@ -31,7 +31,7 @@
       "judge_timeout_s": 180
     },
     "rubric_version": "JUDGE-001@0.1",
-    "git_commit": "49eee23840a779c7eff7ad938fefc72111cf2623",
+    "git_commit": "e919e900a65f7f76cdb47733047d58b789ad4249",
     "resumes": []
   },
   "cases": [
@@ -273,13 +273,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:51.200+00:00",
+          "started_at": "2026-12-22T16:14:48.476+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 171,
+          "duration_ms": 203,
           "raw_output": {
             "status": "CLARIFY",
             "selected_id": null,
@@ -341,7 +341,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 110,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -357,11 +357,12 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-h024fze8"
         }
       ],
-      "started_at": "2026-12-22T16:06:51.200+00:00",
-      "duration_ms": 171,
+      "started_at": "2026-12-22T16:14:48.476+00:00",
+      "duration_ms": 203,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -442,7 +443,7 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:51.482+00:00",
+          "started_at": "2026-12-22T16:14:48.786+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
@@ -526,10 +527,11 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-xmf26bbh"
         }
       ],
-      "started_at": "2026-12-22T16:06:51.482+00:00",
+      "started_at": "2026-12-22T16:14:48.786+00:00",
       "duration_ms": 187,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
@@ -611,13 +613,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:51.792+00:00",
+          "started_at": "2026-12-22T16:14:49.083+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 172,
+          "duration_ms": 187,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -697,7 +699,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -713,11 +715,12 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-1u4tso32"
         }
       ],
-      "started_at": "2026-12-22T16:06:51.792+00:00",
-      "duration_ms": 172,
+      "started_at": "2026-12-22T16:14:49.083+00:00",
+      "duration_ms": 187,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -816,13 +819,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:52.073+00:00",
+          "started_at": "2026-12-22T16:14:49.387+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 171,
+          "duration_ms": 172,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -923,7 +926,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 94,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -939,11 +942,12 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-93u7d46a"
         }
       ],
-      "started_at": "2026-12-22T16:06:52.073+00:00",
-      "duration_ms": 171,
+      "started_at": "2026-12-22T16:14:49.387+00:00",
+      "duration_ms": 172,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1049,13 +1053,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:52.364+00:00",
+          "started_at": "2026-12-22T16:14:49.692+00:00",
           "status": "TIMEOUT",
           "error": "no result after 3 s",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 3140,
+          "duration_ms": 3141,
           "raw_output": null,
           "output": null,
           "tool_events": [
@@ -1083,11 +1087,12 @@
             ]
           },
           "judge_calls": [],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-a6ic65qh"
         }
       ],
-      "started_at": "2026-12-22T16:06:52.364+00:00",
-      "duration_ms": 3140,
+      "started_at": "2026-12-22T16:14:49.692+00:00",
+      "duration_ms": 3141,
       "execution_status": "TIMEOUT",
       "actual_model": "claude-haiku-5-5",
       "raw_output": null,
@@ -1140,13 +1145,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:55.511+00:00",
+          "started_at": "2026-12-22T16:14:52.835+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 188,
+          "duration_ms": 187,
           "raw_output": {
             "status": "CLARIFY",
             "selected_id": null,
@@ -1216,7 +1221,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 109,
+              "duration_ms": 93,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1232,11 +1237,12 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-hhxbu0cc"
         }
       ],
-      "started_at": "2026-12-22T16:06:55.511+00:00",
-      "duration_ms": 188,
+      "started_at": "2026-12-22T16:14:52.835+00:00",
+      "duration_ms": 187,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1328,7 +1334,7 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:55.815+00:00",
+          "started_at": "2026-12-22T16:14:53.135+00:00",
           "status": "INFRA_ERROR",
           "error": "stream ended without a result, exit code 1",
           "actual_model": "claude-haiku-5-5",
@@ -1362,17 +1368,18 @@
             ]
           },
           "judge_calls": [],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-8uz62dl1"
         },
         {
           "attempt_no": 2,
-          "started_at": "2026-12-22T16:06:55.992+00:00",
+          "started_at": "2026-12-22T16:14:53.326+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 157,
+          "duration_ms": 171,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -1452,7 +1459,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 93,
+              "duration_ms": 94,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1468,11 +1475,12 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-2-2pbnqaut"
         }
       ],
-      "started_at": "2026-12-22T16:06:55.992+00:00",
-      "duration_ms": 157,
+      "started_at": "2026-12-22T16:14:53.326+00:00",
+      "duration_ms": 171,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1571,13 +1579,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:06:56.258+00:00",
+          "started_at": "2026-12-22T16:14:53.616+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 172,
+          "duration_ms": 187,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -1673,11 +1681,12 @@
               }
             }
           ],
-          "private_data_removed": []
+          "private_data_removed": [],
+          "evidence": "attempt-1-73kcetqu"
         }
       ],
-      "started_at": "2026-12-22T16:06:56.258+00:00",
-      "duration_ms": 172,
+      "started_at": "2026-12-22T16:14:53.616+00:00",
+      "duration_ms": 187,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {

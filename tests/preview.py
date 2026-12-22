@@ -1,0 +1,70 @@
+"""Serve the viewer with some data, under a subpath as GitHub Pages does.
+
+    uv run python tests/preview.py
+
+With no publish step involved, the data is the sample files, so the page says it shows sample data.
+"""
+
+import functools
+import shutil
+import tempfile
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VIEWER = ROOT / "viewer"
+SAMPLES = ROOT / "samples"
+DATA_FILES = ("run.json", "gold.json", "reviews.json")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    # Windows can take MIME types from the registry, so pin them.
+    extensions_map = {
+        ".html": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml",
+    }
+
+    def log_message(self, *arguments) -> None:
+        pass
+
+
+def build(site: Path, data: dict[str, str]) -> None:
+    """Put the viewer in `site`, with the given text of each data file."""
+    shutil.copytree(VIEWER, site)
+    (site / "data").mkdir()
+    for name, text in data.items():
+        (site / "data" / name).write_text(text, encoding="utf-8")
+
+
+def sample_data() -> dict[str, str]:
+    return {name: (SAMPLES / name).read_text(encoding="utf-8") for name in DATA_FILES}
+
+
+@contextmanager
+def serve(folder: Path, port: int = 0) -> Iterator[str]:
+    handler = functools.partial(Handler, directory=str(folder))
+    with ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/"
+        finally:
+            server.shutdown()
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="viewer-", ignore_cleanup_errors=True) as folder:
+        build(Path(folder) / "skill-eval", sample_data())
+        with serve(Path(folder), 8000) as url:
+            print(f"Open {url}skill-eval/ and stop with Ctrl+C.", flush=True)
+            with suppress(KeyboardInterrupt):
+                threading.Event().wait()
+
+
+if __name__ == "__main__":
+    main()
