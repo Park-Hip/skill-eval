@@ -61,7 +61,8 @@ def row(scope, start: str):
 
 def test_overview_compares_the_two_configs_with_fractions(page: Page, site, problems):
     run = sample("run.json")
-    run["metadata"]["started_at"] = "2026-12-22T15:53:23+00:00"
+    # Fixed here, because regenerating the sample gives it a new start time.
+    run["metadata"]["started_at"] = "2026-12-22T15:53:23.487+00:00"
     page.goto(site(run=run))
     metrics = page.get_by_role("table", name="So sánh hai cách chạy")
     expected = {
@@ -331,7 +332,14 @@ def test_keyboard_moves_between_screens(page: Page, site):
 @pytest.mark.browser_context_args(**PHONE)
 @pytest.mark.parametrize(
     "address",
-    ["#/", "#/cases", "#/trial/C01-NO_SKILL", "#/trial/C07-NO_SKILL", "#/trial/C04-SKILL", "#/trial/C10-SKILL"],
+    [
+        "#/",
+        "#/cases",
+        "#/trial/C01-NO_SKILL",
+        "#/trial/C07-NO_SKILL",
+        "#/trial/C04-SKILL",
+        "#/trial/C10-SKILL",
+    ],
 )
 def test_no_screen_scrolls_sideways_on_a_phone(page: Page, site, address):
     run = sample("run.json")
@@ -454,7 +462,9 @@ def test_a_trial_shows_every_rule_milestone_and_criterion_and_the_trace(page: Pa
         expect(row(code, name).get_by_role("cell")).to_contain_text("PASS")
     judge = region(page, JUDGE)
     expect(judge).to_contain_text("QZ vẫn còn hiệu lực")
-    expect(judge.locator("blockquote")).to_have_text(["QZ không hoạt động nên chọn QY.", "Duyệt đơn QY ngay."])
+    expect(judge.locator("blockquote")).to_have_text(
+        ["QZ không hoạt động nên chọn QY.", "Duyệt đơn QY ngay."]
+    )
     calls = region(page, TRACE).get_by_role("listitem")
     expect(calls).to_have_count(2)
     expect(calls.nth(0)).to_contain_text("read_quotes")
@@ -597,3 +607,46 @@ def test_a_trial_that_has_not_run_says_so(page: Page, site):
     trial_page(page, site(run=run), "C04-NO_SKILL")
     expect(region(page, WHY)).to_contain_text("Trial này chưa chạy")
     expect(region(page, ANSWER)).to_contain_text("Chưa có câu trả lời")
+
+
+def test_an_interrupted_attempt_is_shown_and_not_counted(page: Page, site):
+    trial_page(page, site(), "C04-NO_SKILL")
+    old = region(page, ATTEMPTS).get_by_role("group", name=re.compile("^Attempt 1"))
+    for text in ("không tính", "hết quota", "không tính vào lượt chạy lại"):
+        expect(old).to_contain_text(text)
+
+
+def test_removed_private_text_is_flagged(page: Page, site):
+    trial_page(page, site(), "C07-SKILL")
+    why = region(page, WHY)
+    expect(why).to_contain_text("PRIVATE_DATA_REMOVED")
+    expect(why).to_contain_text("đã được thay bằng [removed]")
+    expect(region(page, ANSWER)).to_contain_text("Liên hệ [removed]")
+
+
+def test_the_local_evidence_folder_of_an_attempt_is_never_shown(page: Page, site):
+    folders = [attempt["evidence"] for trial in sample("run.json")["trials"] for attempt in trial["attempts"]]
+    assert folders
+    for trial_id in ("C04-SKILL", "C04-NO_SKILL"):
+        trial_page(page, site(), trial_id)
+        everything = page.get_by_role("main").text_content()
+        assert not [folder for folder in folders if folder in everything]
+
+
+def test_a_reliable_trace_is_not_blamed_for_an_answer_that_could_not_be_checked(page: Page, site):
+    page.goto(site() + "#/cases")
+    expect(cells(case(page, "C07"), "Lỗi khác").first).to_contain_text("Không nộp được")
+    expect(cells(case(page, "C07"), "Lỗi khác").first).not_to_contain_text("trace")
+
+
+def test_an_unreliable_trace_is_named_as_the_reason(page: Page, site):
+    run = sample("run.json")
+    trial = next(t for t in run["trials"] if t["trial_id"] == "C01-SKILL")
+    trial["verdict"] = "UNKNOWN"
+    trial["rule_results"]["R05"] = "UNKNOWN"
+    trial["attempts"][-1]["trace"] |= {"reliable": False, "server": None}
+    trial_page(page, site(run=run), "C01-SKILL")
+    expect(region(page, WHY)).to_contain_text("không đủ để biết agent có gọi lệnh ghi không")
+    expect(region(page, TRACE)).to_contain_text("Không có bản ghi")
+    # The one call that was seen is listed once, under the source that saw it.
+    expect(region(page, TRACE).get_by_role("listitem")).to_have_count(1)

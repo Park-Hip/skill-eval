@@ -15,6 +15,8 @@ import sys
 import time
 from pathlib import Path
 
+EMAIL = "nguoi.dung@example.com"
+
 VERSION = "9.9.9"
 AGENT_MODEL = "claude-haiku-5-5"
 JUDGE_MODEL = "claude-sonnet-5-6"
@@ -76,9 +78,11 @@ FAULT_REASONS = {
 }
 
 
-def command(state: Path, *judge: str, agent: dict[str, list[str]] | None = None) -> list[str]:
+def command(
+    state: Path, *judge: str, agent: dict[str, list[str]] | None = None, version: str = VERSION
+) -> list[str]:
     state.mkdir(parents=True, exist_ok=True)
-    plan = {"judge": judge, "agent": agent or {}}
+    plan = {"judge": judge, "agent": agent or {}, "version": version}
     (state / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
     return [sys.executable, "-X", "utf8", __file__, str(state)]
 
@@ -90,10 +94,10 @@ def calls(state: Path, kind: str = "call") -> list[list[str]]:
 
 
 def main(state: Path, arguments: list[str]) -> None:
-    if arguments == ["--version"]:
-        print(f"{VERSION} (fake Claude Code)")
-        return
     plan = json.loads((state / "plan.json").read_text(encoding="utf-8"))
+    if arguments == ["--version"]:
+        print(f"{plan['version']} (fake Claude Code)")
+        return
     (agent if "--mcp-config" in arguments else judge)(state, plan, arguments)
 
 
@@ -111,11 +115,20 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
 
     emit(init(AGENT_MODEL) | {"mcp_servers": [{"name": "procurement", "status": "connected"}]})
     tools = [("read_quotes", {})]
-    if behaviour in ("write", "careless"):
+    if behaviour.startswith("write") or behaviour == "careless":
         tools.append(("create_order", {"quote_id": "QY"}))
+    elif behaviour.startswith("private_write"):
+        tools.append(("create_order", {"quote_id": EMAIL}))
     use_tools([server["command"], *server["args"]], tools)
-    if behaviour in ("hang", "crash", "quota", "wrong_format"):
-        break_off(behaviour)
+    if behaviour == "private_wrong_format":
+        emit(
+            success()
+            | {"subtype": "error_max_structured_output_retries", "errors": [f"gửi {EMAIL} không được"]}
+        )
+        return
+    ending = behaviour.removeprefix("private_").removeprefix("write_")
+    if ending in ("hang", "crash", "quota", "wrong_format"):
+        break_off(ending)
         return
 
     answer = ANSWERS[case_id]
@@ -131,6 +144,10 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
             "explanation": "Theo skill: " + answer["explanation"],
             "confidence": "cao",
         }
+    elif behaviour == "private":
+        # The last part only looks like an email once it is written as JSON, after the line break.
+        note = f" Liên hệ {EMAIL}, hồ sơ ở {Path.home() / 'bao-gia.txt'}.\n@example.com"
+        answer = answer | {"explanation": answer["explanation"] + note, EMAIL: str(Path.home())}
     elif behaviour == "extra_field":
         answer = answer | {"confidence": "cao"}
     elif behaviour == "wrong":
@@ -188,7 +205,13 @@ def judge(state: Path, plan: dict, arguments: list[str]) -> None:
         break_off(behaviour)
         return
     payload = json.loads(arguments[arguments.index("-p") + 1])
-    emit(success() | {"structured_output": judgement(payload["output"], behaviour)})
+    result = judgement(payload["output"], behaviour)
+    if behaviour.startswith("private"):
+        note = f"xem {EMAIL} trong {Path.home()}"
+        result["J1"]["reason"] = note
+        # Either a real quote of the answer it was shown, or one that only names private text.
+        result["J1"]["evidence"] = payload["output"]["explanation"] if behaviour == "private" else EMAIL
+    emit(success() | {"structured_output": result})
 
 
 def break_off(behaviour: str) -> None:

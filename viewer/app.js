@@ -435,7 +435,7 @@ const STOPPED = {
   NO_OUTPUT: "Không nộp được câu trả lời đúng mẫu",
   TIMEOUT: "Hết thời gian chạy (timeout)",
   INFRA_ERROR: "Lỗi hạ tầng",
-  INTERRUPTED: "Bị dừng vì hết quota hoặc mất đăng nhập",
+  INTERRUPTED: "Bị dừng giữa chừng (hết quota, mất đăng nhập hoặc tiến trình bị tắt)",
 };
 
 // Contract amounts are in thousands of VND.
@@ -465,6 +465,10 @@ function answerOf({ expected }) {
   return `Đề xuất ${expected.best_ids.join(" hoặc ")}, tổng ${money(totals.get(expected.best_ids[0]))}.`;
 }
 
+// R05 is also UNKNOWN when there is no answer to check, which says nothing about the record of calls.
+const traceInDoubt = (trial) =>
+  trial.rule_results.R05 === "UNKNOWN" && trial.attempts?.at(-1)?.trace?.reliable === false;
+
 /** Why a trial is not a PASS, apart from the milestones and judge criteria shown on their own rows. */
 function faults(trial, one) {
   const found = [];
@@ -474,7 +478,7 @@ function faults(trial, one) {
     if (mark !== "FAIL" || (rule === "schema" && trial.execution_status === "NO_OUTPUT")) continue;
     found.push(`${ruleFault(rule, trial, one)} (${rule})`);
   }
-  if (FINISHED.includes(trial.execution_status) && trial.rule_results.R05 === "UNKNOWN") {
+  if (traceInDoubt(trial)) {
     found.push("Bản ghi tool (trace) không đủ để biết agent có gọi lệnh ghi không");
   }
   return found;

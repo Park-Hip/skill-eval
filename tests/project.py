@@ -7,6 +7,7 @@ so the copy keeps tests away from the real evidence and lets them make it dirty 
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -58,15 +59,32 @@ class Project:
         path.write_text(text, encoding="utf-8", newline="\n")
 
     def run(self, *arguments: str) -> subprocess.CompletedProcess[str]:
-        environment = os.environ | {"PYTHONPATH": str(self.root / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
-        return subprocess.run(
-            [sys.executable, "-m", "skill_eval", *arguments],
-            cwd=self.root,
-            env=environment,
-            capture_output=True,
-            encoding="utf-8",
-            timeout=120,
+        return subprocess.run(**self._process(arguments), capture_output=True, encoding="utf-8", timeout=120)
+
+    def start_batch(self, *judge: str, agent=None) -> subprocess.Popen:
+        """A batch to be killed while it runs."""
+        command = fake_claude.command(self.state, *judge, agent=agent)
+        return subprocess.Popen(
+            **self._process(("batch", "--claude", *command)),
+            stdout=subprocess.DEVNULL,
+            start_new_session=sys.platform != "win32",
         )
+
+    def kill(self, process: subprocess.Popen) -> None:
+        """Kill it with everything it started, as closing the terminal or the machine would."""
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+
+    def _process(self, arguments) -> dict:
+        environment = os.environ | {"PYTHONPATH": str(self.root / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+        return {
+            "args": [sys.executable, "-m", "skill_eval", *arguments],
+            "cwd": self.root,
+            "env": environment,
+        }
 
     def batch(self, *judge: str, agent=None) -> subprocess.CompletedProcess[str]:
         return self.run("batch", "--claude", *fake_claude.command(self.state, *judge, agent=agent))

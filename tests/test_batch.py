@@ -333,4 +333,5 @@ def test_the_committed_sample_has_the_shape_of_a_batch_and_covers_what_the_viewe
     marks = {mark for trial in trials for mark in trial["milestones"].values()}
     assert {"N/A", "UNKNOWN"} <= marks
     assert any(trial["flags"] for trial in trials)
-    assert [len(t["attempts"]) for t in trials if len(t["attempts"]) > 1] == [2]
+    retried = [[a["status"] for a in t["attempts"]] for t in trials if len(t["attempts"]) > 1]
+    assert retried == [["INFRA_ERROR", "COMPLETED"], ["INTERRUPTED", "COMPLETED"]]

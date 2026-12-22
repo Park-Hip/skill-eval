@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from skill_eval import inputs, sessions
-from skill_eval.artifacts import write_artifact
+from skill_eval.artifacts import REMOVED, REMOVED_BY_JUDGE, remove_private_data, write_artifact
 from skill_eval.claude_cli import Status
 
 PILOT_CASE, PILOT_CONFIG = "C01", "SKILL"
@@ -19,7 +20,7 @@ def batch_timeout_s(pilot_duration_ms: int) -> int:
     return max(MIN_BATCH_TIMEOUT_S, -(-3 * pilot_duration_ms // 1000))
 
 
-def run_pilot() -> bool:
+def run_pilot(executable: Sequence[str] = ("claude",)) -> bool:
     """Return True when the plan's gate is met: real output, reliable trace and a judge answer."""
     if PILOT_ARTIFACT.exists():
         raise SystemExit(f"{PILOT_ARTIFACT} already exists. Move it away first so no evidence is lost.")
@@ -27,11 +28,14 @@ def run_pilot() -> bool:
     evidence_dir = inputs.ROOT / ".local" / "pilot" / started_at.strftime("%Y%m%dT%H%M%SZ")
     case = inputs.load_case(PILOT_CASE)
 
-    executor, trace = sessions.run_executor(case, PILOT_CONFIG, PILOT_TIMEOUT_S, evidence_dir / "executor")
+    executor, trace = sessions.run_executor(
+        case, PILOT_CONFIG, PILOT_TIMEOUT_S, evidence_dir / "executor", executable
+    )
     completed = executor.status is Status.COMPLETED
     judge = None
     if completed:
-        judge = sessions.run_judge(case, executor.output, trace, evidence_dir / "judge").calls[-1]
+        judgement = sessions.run_judge(case, executor.output, trace, evidence_dir / "judge", executable)
+        judge = judgement.calls[-1]
     gate = {
         "executor_completed": completed,
         "trace_reliable": trace.reliable and trace.read_succeeded,
@@ -46,7 +50,10 @@ def run_pilot() -> bool:
         "batch_timeout_s": batch_timeout_s(executor.duration_ms) if completed else None,
         "executor": sessions.session_record(executor, sessions.EXECUTOR_EFFORT),
         "trace": sessions.trace_record(trace),
-        "judge": None if judge is None else sessions.session_record(judge, sessions.JUDGE_EFFORT),
     }
+    record, removed = remove_private_data(record, REMOVED)
+    judged = None if judge is None else sessions.session_record(judge, sessions.JUDGE_EFFORT)
+    record["judge"], removed_from_judge = remove_private_data(judged, REMOVED_BY_JUDGE)
+    record["private_data_removed"] = removed + [f"judge.{path}" for path in removed_from_judge]
     write_artifact(PILOT_ARTIFACT, record)
     return all(gate.values())

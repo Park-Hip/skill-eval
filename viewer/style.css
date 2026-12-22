@@ -246,7 +246,7 @@ section h3 { margin-bottom: 6px; }
   border-left: 4px solid var(--line);
   background: var(--ground);
 }
-blockquote p { margin: 0; max-width: none; }
+blockquote p, .criterion blockquote p { margin: 0; max-width: none; }
 .cited { margin-bottom: 6px; }
 .cited code { color: var(--soft); }
 .warn > :last-child { margin-bottom: 0; }
@@ -256,15 +256,15 @@ blockquote p { margin: 0; max-width: none; }
 .plain-list { margin: 0; padding: 0; list-style: none; }
 .plain-list li + li { margin-top: 4px; }
 
-.quotes { margin-top: 16px; }
+section .quotes { margin-top: 24px; }
 .versus { margin-bottom: 20px; }
 .versus th:first-child { width: 24%; }
 .versus th:not(:first-child) { width: 38%; }
 
 .marked + .marked { margin-top: 24px; }
-.marked th:last-child { width: 150px; }
-.marked tbody th { display: flex; gap: 8px; }
-.code-name { font-weight: 700; flex: none; min-width: 52px; }
+.marked th:last-child { width: 190px; }
+.code-name { font-weight: 700; }
+.marked .code-name { display: inline-block; min-width: 64px; }
 
 .criterion + .criterion { border-top: 1px solid var(--line); padding-top: 16px; }
 .criterion p { margin-bottom: 8px; }
@@ -355,7 +355,6 @@ section.gold { margin-top: 48px; border: 2px dashed var(--gold); background: var
     margin-bottom: 4px;
   }
   .versus tbody th { font-weight: 700; }
-  .marked th:last-child { width: 108px; }
-  .marked tbody th { display: table-cell; }
+  .marked th:last-child { width: 132px; }
   .marked .code-name { display: block; }
 }

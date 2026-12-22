@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from skill_eval import inputs, mock_server, sessions
-from skill_eval.artifacts import write_artifact
+from skill_eval.artifacts import REMOVED_BY_JUDGE, remove_private_data, write_artifact
 from skill_eval.claude_cli import Result, Status
 from skill_eval.grading import Grade, Mark, Verdict, grade
 from skill_eval.trace import ToolEvent, Trace, read_server_log
@@ -130,8 +130,8 @@ def run_gold(artifact: Path, evidence_dir: Path, executable: Sequence[str]) -> O
                 "judge": judge,
             }
         )
-    write_artifact(
-        artifact,
+    # Only the judge wrote any of this, so a paid call is not lost to the scan when it is written.
+    data, removed = remove_private_data(
         {
             "source_type": "GOLD",
             "started_at": started_at.isoformat(timespec="seconds"),
@@ -141,11 +141,14 @@ def run_gold(artifact: Path, evidence_dir: Path, executable: Sequence[str]) -> O
             "judge_interrupted": interrupted,
             "fixtures": records,
         },
+        REMOVED_BY_JUDGE,
     )
-    for record in records:
+    data["private_data_removed"] = removed
+    write_artifact(artifact, data)
+    for record in data["fixtures"]:
         print(_summary(record))
     code_correct = all(record["code_match"] for record in records if record["id"] in GATE)
-    return Outcome(code_correct, interrupted)
+    return Outcome(code_correct, data["judge_interrupted"])
 
 
 def _summary(record: dict[str, Any]) -> str:

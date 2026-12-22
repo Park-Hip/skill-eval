@@ -62,7 +62,7 @@ const FLAGS = {
     "Đáp án là hỏi lại, nên danh sách hợp lệ và danh sách bị loại không bị chấm. Các mục dưới đây sai và chỉ được ghi chú.",
   PRIVATE_DATA_REMOVED:
     "Email hoặc đường dẫn thư mục người dùng đã được thay bằng [removed] (hoặc [removed by judge]) trước khi lưu, " +
-    "để không công bố dữ liệu riêng tư. Phần còn lại giữ nguyên.",
+    "để không công bố dữ liệu riêng tư. Phần còn lại giữ nguyên. Vị trí ghi theo dữ liệu thô, attempts[0] là lần chạy đầu tiên.",
 };
 
 // ---------- reading values of any shape ----------
@@ -132,7 +132,7 @@ const ruleFault = (rule, trial, one) => {
 function itemsMarked(trial, one, wanted) {
   const verb = wanted === "FAIL" ? "không đạt" : "chưa kết luận được";
   const rules = Object.entries(trial.rule_results)
-    .filter(([name, mark]) => mark === wanted && !(wanted === "UNKNOWN" && name !== "R05"))
+    .filter(([name, mark]) => mark === wanted && (wanted === "FAIL" || (name === "R05" && traceInDoubt(trial))))
     .map(([name]) => {
       if (wanted === "UNKNOWN") {
         return { term: name, text: "Bản ghi tool (trace) không đủ để biết agent có gọi lệnh ghi không" };
@@ -177,7 +177,7 @@ function whyOf(trial, one) {
   if (status === "NO_OUTPUT") {
     return {
       lead: "Không nộp được câu trả lời đúng mẫu, nên trial không đạt. Judge không được gọi.",
-      items: [{ term: "schema", text: "Lỗi công cụ chạy báo lại", detail: trial.error }],
+      items: [{ term: "schema", text: "Công cụ chạy agent báo lỗi", detail: trial.error }],
     };
   }
   if (trial.verdict === "PASS") {
@@ -511,9 +511,11 @@ function evidenceOf(evidence, trial, one) {
 function judgeSection(trial, one) {
   const judged = CHECKS.filter(([group]) => group === "judge_results");
   const asked = judged.some(([, name]) => trial.judge_results[name].reason !== null);
+  const call = trial.attempts?.at(-1)?.judge_calls?.at(-1);
   let note = null;
   if (!trial.execution_status) note = "Trial chưa chạy, nên judge chưa chấm.";
   else if (!trial.parsed_output) note = "Judge không được gọi vì không có câu trả lời đúng mẫu để chấm.";
+  else if (!asked && !call) note = "Judge chưa chấm câu trả lời này, nên J1 và J2 chưa kết luận được.";
   else if (!asked) note = "Judge không trả về được kết quả đúng mẫu, nên J1 và J2 chưa kết luận được.";
   return section(
     "judged",
@@ -568,12 +570,15 @@ function callList(events) {
   );
 }
 
-/** How far the record of calls can be trusted. Two sources see each call. */
-function traceNote(attempt) {
-  if (!attempt?.trace) return null;
+/** The calls of one attempt, and how far the record can be trusted: two sources see each call. */
+function record(attempt, events) {
+  if (!attempt?.trace) return callList(events);
   const { reliable, server, stream } = attempt.trace;
   if (reliable) {
-    return el("p", { class: "by" }, "Hai nguồn ghi (server cung cấp tool và công cụ chạy agent) khớp nhau.");
+    return [
+      el("p", { class: "by" }, "Hai nguồn ghi (server cung cấp tool và công cụ chạy agent) khớp nhau."),
+      callList(events),
+    ];
   }
   return el(
     "div",
@@ -591,7 +596,7 @@ function traceSection(trial) {
     "trace",
     "Agent đã gọi tool nào (trace)",
     trial.execution_status
-      ? [traceNote(trial.attempts?.at(-1)), callList(trial.tool_events)]
+      ? record(trial.attempts?.at(-1), trial.tool_events)
       : el("p", {}, absent("Trial chưa chạy.")),
   );
 }
@@ -629,6 +634,7 @@ function attemptBlock(attempt, counted) {
     ),
     facts_([
       ["Kết quả chạy", runStatus(attempt.status)],
+      attempt.status === "INTERRUPTED" && ["Chạy lại", "Lần này không tính vào lượt chạy lại của trial."],
       attempt.error && ["Lỗi", written(attempt.error)],
       ["Bắt đầu", startedAt(attempt.started_at)],
       ["Thời gian chạy", seconds(attempt.duration_ms)],
@@ -636,8 +642,7 @@ function attemptBlock(attempt, counted) {
     // The attempt that counts is shown in full above.
     !counted && [
       el("p", {}, "Tool đã gọi:"),
-      traceNote(attempt),
-      callList(attempt.trace?.server ?? attempt.tool_events),
+      record(attempt, attempt.tool_events),
       judgeCalls(attempt),
       answer !== null && answer !== undefined && jsonDetails("Xem câu trả lời đã nộp (JSON)", answer),
     ],
@@ -657,6 +662,12 @@ function attemptsSection(trial) {
   );
 }
 
+/** The trial without the names of the operator's local evidence folders, which mean nothing to a reader. */
+const published = (trial) => ({
+  ...trial,
+  attempts: trial.attempts?.map(({ evidence, ...attempt }) => attempt),
+});
+
 function provenanceSection(run, trial) {
   return section(
     "provenance",
@@ -670,7 +681,7 @@ function provenanceSection(run, trial) {
       ["Phiên bản skill", `mã ${shortHash(run.metadata.skill_hash)}`],
       ["Mã batch", run.metadata.run_id],
     ]),
-    jsonDetails("Xem toàn bộ dữ liệu thô của trial (JSON)", trial),
+    jsonDetails("Xem toàn bộ dữ liệu thô của trial (JSON)", published(trial)),
   );
 }
 
