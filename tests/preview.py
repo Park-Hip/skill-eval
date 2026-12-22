@@ -1,7 +1,10 @@
 """Serve the viewer with some data, under a subpath as GitHub Pages does.
 
-    uv run python tests/preview.py          the viewer on the sample files, which the page says
-    uv run python tests/preview.py site     a folder written by `skill-eval publish`, as it will be deployed
+    uv run python tests/preview.py
+    uv run python tests/preview.py site
+
+Without an argument it shows the sample files, and the page says so.
+With a folder written by `skill-eval publish`, it shows that site as it will be deployed.
 """
 
 import functools
