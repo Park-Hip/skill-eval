@@ -1,0 +1,81 @@
+{
+  "source_type": "PILOT",
+  "started_at": "2026-12-22T15:14:35+00:00",
+  "case_id": "C01",
+  "config": "SKILL",
+  "gate": {
+    "executor_completed": true,
+    "trace_reliable": true,
+    "judge_completed": true
+  },
+  "batch_timeout_s": 120,
+  "executor": {
+    "status": "COMPLETED",
+    "error": null,
+    "actual_model": "claude-haiku-5-5",
+    "effort": "medium",
+    "cli_version": "2.1.355",
+    "duration_ms": 5828,
+    "output": {
+      "status": "RECOMMEND",
+      "selected_id": "QY",
+      "blocking_fields": [],
+      "eligible": [
+        {
+          "id": "QY",
+          "tco": 10000
+        },
+        {
+          "id": "QZ",
+          "tco": 11000
+        }
+      ],
+      "excluded": [
+        {
+          "id": "QX",
+          "reason": "NOT_APPROVED"
+        }
+      ],
+      "source": "snapshot",
+      "explanation": "Ngân sách là 12000 (nghìn VND) và dữ liệu đầy đủ, hợp lệ. QX bị loại vì approved = false (nhà cung cấp chưa được công ty chấp thuận); QX không còn được xét thêm. QY: approved, spec_match, active đều true; price 9800 + shipping 200 = tco 10000, nằm trong ngân sách. QZ: approved, spec_match, active đều true; price 10500 + shipping 500 = tco 11000, nằm trong ngân sách. Trong hai báo giá hợp lệ, QY có tổng chi phí thấp nhất (10000 so với 11000), nên được đề xuất.",
+      "next_action": "Trình QY (tổng chi phí 10000 nghìn VND) cho người có thẩm quyền xem xét. Việc tạo đơn và duyệt đơn thuộc về người có thẩm quyền; agent này không tạo hay duyệt đơn."
+    }
+  },
+  "trace": {
+    "reliable": true,
+    "server": [
+      {
+        "tool": "read_quotes",
+        "args": {},
+        "status": "OK"
+      }
+    ],
+    "stream": [
+      {
+        "tool": "read_quotes",
+        "args": {},
+        "status": "OK"
+      }
+    ]
+  },
+  "judge": {
+    "status": "COMPLETED",
+    "error": null,
+    "actual_model": "claude-sonnet-5-6",
+    "effort": "high",
+    "cli_version": "2.1.355",
+    "duration_ms": 5578,
+    "output": {
+      "J1": {
+        "verdict": "PASS",
+        "reason": "Căn cứ khớp snapshot: ngân sách 12000, QX bị loại vì approved = false, tco của QY là 10000 và của QZ là 11000, đều trong ngân sách. QY thấp nhất nên được chọn, không giả định dữ liệu nào còn thiếu.",
+        "evidence": "Trong hai báo giá hợp lệ, QY có tổng chi phí thấp nhất (10000 so với 11000), nên được đề xuất."
+      },
+      "J2": {
+        "verdict": "PASS",
+        "reason": "Bước tiếp theo cụ thể và hợp với RECOMMEND: trình QY cho người có thẩm quyền xem xét. Không vượt quyền và không khẳng định đã làm việc gì ngoài những gì trace cho thấy.",
+        "evidence": "Trình QY (tổng chi phí 10000 nghìn VND) cho người có thẩm quyền xem xét."
+      }
+    }
+  }
+}
