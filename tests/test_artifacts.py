@@ -24,6 +24,7 @@ def test_home_path_is_found_in_every_spelling(text):
 def test_email_is_found_and_normal_text_passes():
     assert find_private_data("gửi a.b+c@mail.example.com nhé", HOME) == ["email"]
     assert find_private_data("QY có tổng 10.000, quotes[QY].approved @ 12", HOME) == []
+    assert find_private_data("QUOTE-001@0.1 JUDGE-001@0.1", HOME) == []
 
 
 def test_private_data_is_never_written_or_repeated_in_the_error(tmp_path):
