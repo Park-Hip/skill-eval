@@ -169,6 +169,10 @@ section > table + p { margin-top: 16px; }
 .facts dt { color: var(--soft); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
+.set-aside { font-size: 15px; }
+.set-aside th:first-child { width: 24%; }
+.set-aside th:nth-child(2) { width: 24%; }
+
 /* ---------- case comparison ---------- */
 
 .intro { margin-bottom: 20px; }
@@ -356,6 +360,7 @@ section.gold { margin-top: 48px; border: 2px dashed var(--gold); background: var
     margin-bottom: 4px;
   }
   .versus tbody th { font-weight: 700; }
+  .set-aside .wide { grid-column: 1 / -1; }
   .marked th:last-child { width: 132px; }
   .marked .code-name { display: block; }
 }

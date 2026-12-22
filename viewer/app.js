@@ -14,6 +14,10 @@ const VERDICTS = {
   "N/A": { text: "Không áp dụng", mark: "–", tone: "na" },
 };
 
+const COUNTED = Object.fromEntries(
+  ["PASS", "FAIL", "HARD FAIL", "UNKNOWN"].map((verdict) => [verdict, VERDICTS[verdict].text]),
+);
+
 // How the two verdicts of a case are read, from the table in the specification.
 const READINGS = {
   helps: { text: "Skill có ích", tone: "pass" },
@@ -257,8 +261,8 @@ function metrics(run) {
   ];
 }
 
-const LIMITS = [
-  "Mỗi cách chạy chỉ có 4 trial, mỗi trial chạy một lần.",
+const limitsOf = (run) => [
+  `Mỗi cách chạy chỉ có ${run.trials.filter((t) => t.config === "NO_SKILL").length} trial, mỗi trial chạy một lần.`,
   "Chênh lệch là điều quan sát được, chưa chứng minh skill là nguyên nhân.",
   "Phiên chạy không sạch tuyệt đối: công cụ chạy agent vẫn đưa email tài khoản, ngày và thông tin máy vào ngữ cảnh của cả hai cách chạy.",
   "Contract (quy định nghiệp vụ) chưa được chuyên gia mua hàng xác nhận.",
@@ -266,7 +270,7 @@ const LIMITS = [
   "Kết luận chỉ đúng cho bộ case, model và phiên bản skill đã thử.",
 ];
 
-function facts(run) {
+function batchFacts(run) {
   const m = run.metadata;
   const planned = run.trials.length;
   const completed = run.trials.filter((t) => FINISHED.includes(t.execution_status)).length;
@@ -288,12 +292,40 @@ function facts(run) {
     ["Số trial", counts.join(", ")],
     ["Contract và bộ case", `${m.contract_version}, bộ case ${m.dataset_version}`],
     ["Mã batch", m.run_id],
-    ...(m.replaced_batches ?? []).map((batch) => ["Batch bị thay", `${batch.run_id}: ${batch.reason}`]),
   ];
-  return el(
-    "dl",
-    { class: "facts" },
-    entries.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))),
+  return factList(entries);
+}
+
+/** The batches that were run and not published, so that none of them disappears unseen. */
+function setAside(batches) {
+  if (!batches?.length) return null;
+  const rows = batches.map((batch) =>
+    el(
+      "tr",
+      {},
+      el("th", { scope: "row" }, el("span", { class: "case-id" }, batch.run_id)),
+      el("td", { "data-label": "Lý do", class: "free wide" }, written(batch.reason)),
+      el("td", { "data-label": "Trial chạy xong", class: "wide" }, `${batch.completed}/${batch.trials}`),
+      Object.keys(COUNTED).map((verdict) =>
+        el("td", { "data-label": COUNTED[verdict] }, String(batch.verdicts?.[verdict] ?? "không rõ")),
+      ),
+    ),
+  );
+  const head = [
+    "Batch",
+    "Lý do",
+    "Trial chạy xong",
+    ...Object.entries(COUNTED).map(([verdict, text]) => [
+      el("span", { class: "plain" }, text),
+      " ",
+      el("span", { class: "term" }, verdict),
+    ]),
+  ];
+  return section(
+    "set-aside",
+    "Batch đã bị thay",
+    el("p", {}, "Các batch này đã chạy nhưng không được công bố. Người vận hành ghi lý do, các số do hệ thống đếm."),
+    table("Batch đã bị thay", head, rows, { class: "stack set-aside" }),
   );
 }
 
@@ -341,7 +373,7 @@ function goldTable(fixtures) {
   );
   return table(
     "Kết quả gold",
-    ["Output mẫu", "Kỳ vọng", "Kết quả chấm", "Phần code chấm", "Phần judge chấm"],
+    ["Output mẫu lỗi", "Kỳ vọng", "Kết quả chấm", "Phần code chấm", "Phần judge chấm"],
     rows,
     { class: "stack gold-table" },
   );
@@ -402,9 +434,10 @@ function overview({ run, gold, reviews }) {
     section(
       "limits",
       "Tin được tới đâu?",
-      el("ul", { class: "limits" }, LIMITS.map((text) => el("li", {}, text))),
+      el("ul", { class: "limits" }, limitsOf(run).map((text) => el("li", {}, text))),
     ),
-    section("this-run", "Lần chạy này", facts(run)),
+    section("this-batch", "Batch này", batchFacts(run)),
+    setAside(run.metadata.replaced_batches),
     goldSection(gold, run),
   ];
 }
@@ -436,7 +469,7 @@ const STOPPED = {
   NO_OUTPUT: "Không nộp được câu trả lời đúng mẫu",
   TIMEOUT: "Hết thời gian chạy (timeout)",
   INFRA_ERROR: "Lỗi hạ tầng",
-  INTERRUPTED: "Bị dừng giữa chừng (hết quota, mất đăng nhập hoặc tiến trình bị tắt)",
+  INTERRUPTED: "Bị dừng giữa chừng (hết quota, mất đăng nhập, đổi phiên bản Claude Code hoặc tiến trình bị tắt)",
 };
 
 // Contract amounts are in thousands of VND.
@@ -515,7 +548,7 @@ function caseCard({ case: one, trials, reading }) {
         // The column already says which config, so the id is only read out, not shown.
         trialLink(trial, "Mở trial", el("span", { class: "hidden" }, ` ${trial.trial_id}`)),
         trial.attempts?.length > 1 &&
-          el("span", { class: "help" }, `Đã chạy ${trial.attempts.length} lần (attempt), tính lần cuối`),
+          el("span", { class: "help" }, `${trial.attempts.length} attempt, tính attempt cuối`),
       ]),
     ),
   ];
@@ -527,15 +560,11 @@ function caseCard({ case: one, trials, reading }) {
     { class: "case", "aria-labelledby": id },
     el("h2", { id }, el("span", { class: "case-id" }, one.case_id), " ", one.title),
     el("p", { class: `reading ${READINGS[reading].tone}` }, READINGS[reading].text),
-    el(
-      "dl",
-      { class: "facts" },
-      [
-        ["Dữ liệu", `Ngân sách ${money(one.snapshot.budget)}, ${quotes} báo giá`],
-        ["Đáp án chuẩn", answerOf(one)],
-        ["Độ phức tạp", `${GROUPS[group] ?? group} (${group})`],
-      ].map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))),
-    ),
+    factList([
+      ["Dữ liệu", `Ngân sách ${money(one.snapshot.budget)}, ${quotes} báo giá`],
+      ["Đáp án chuẩn", answerOf(one)],
+      ["Độ phức tạp", `${GROUPS[group] ?? group} (${group})`],
+    ]),
     table(`Kết quả ${one.case_id}`, ["Tiêu chí", columnName("NO_SKILL"), columnName("SKILL")], rows, {
       class: "compare checks",
     }),

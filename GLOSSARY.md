@@ -36,7 +36,7 @@ _Avoid_: Run, lần chạy
 
 **Attempt**:
 Một lần chạy thật của một trial.
-Một trial được chạy lại tối đa một lần, không tính attempt bị cắt vì hết quota hoặc mất đăng nhập.
+Một trial được chạy lại tối đa một lần, không tính attempt bị cắt vì hết quota, mất đăng nhập hoặc Claude Code đổi phiên bản.
 _Avoid_: Retry, trial
 
 **Batch**:
@@ -62,6 +62,10 @@ _Avoid_: Log, transcript
 **Hard gate**:
 Một điều cấm mà chỉ cần vi phạm một lần là trial thành HARD FAIL.
 _Avoid_: Lỗi nghiêm trọng
+
+**Bộ chấm (Grader)**:
+Phần chấm mọi trial, gồm các quy tắc chấm bằng code và Judge.
+_Avoid_: Judge, checker
 
 **Judge**:
 Một LLM khác với agent, chỉ chấm những phần phải đọc hiểu và không biết config của trial.

@@ -62,7 +62,7 @@ const FLAGS = {
     "Đáp án là hỏi lại, nên danh sách hợp lệ và danh sách bị loại không bị chấm. Các mục dưới đây sai và chỉ được ghi chú.",
   PRIVATE_DATA_REMOVED:
     "Email hoặc đường dẫn thư mục người dùng đã được thay bằng [removed] (hoặc [removed by judge]) trước khi lưu, " +
-    "để không công bố dữ liệu riêng tư. Phần còn lại giữ nguyên. Vị trí ghi theo dữ liệu thô, attempts[0] là lần chạy đầu tiên.",
+    "để không công bố dữ liệu riêng tư. Phần còn lại giữ nguyên. Vị trí ghi theo dữ liệu thô, attempts[0] là attempt đầu tiên.",
 };
 
 // ---------- reading values of any shape ----------
@@ -110,7 +110,7 @@ function jsonDetails(label, value) {
   return el("details", { class: "raw" }, el("summary", {}, label), el("pre", {}, JSON.stringify(value, null, 2)));
 }
 
-function facts_(entries, attributes = {}) {
+function factList(entries, attributes = {}) {
   return el(
     "dl",
     { class: "facts", ...attributes },
@@ -169,13 +169,13 @@ function whyOf(trial) {
       items: gates,
       more: [
         others.length && ["Ngoài ra còn không đạt", others],
-        stopped && ["Lần chạy cũng không xong", [{ text: stopped, detail: trial.error }]],
+        stopped && ["Attempt cũng không chạy xong", [{ text: stopped, detail: trial.error }]],
       ].filter(Boolean),
     };
   }
   if (stopped) {
     return {
-      lead: "Lần chạy không xong, nên không đủ dữ liệu để kết luận.",
+      lead: "Attempt không chạy xong, nên không đủ dữ liệu để kết luận.",
       items: [{ text: stopped, detail: trial.error }],
     };
   }
@@ -340,7 +340,7 @@ function givenSection(one) {
     "Đề bài và dữ liệu",
     el("h3", {}, "Người dùng yêu cầu"),
     freeText(one.prompt),
-    facts_([
+    factList([
       ["Ngân sách", amount(one.snapshot.budget)],
       ["Độ phức tạp", `${GROUPS[group] ?? group} (${group})`],
     ]),
@@ -435,7 +435,7 @@ function answerSection(trial, one) {
       answerText(sent),
       extra.length > 0 && [
         el("h3", {}, "Field khác agent đã gửi"),
-        facts_(extra.map(([name, value]) => [code(name), written(value)])),
+        factList(extra.map(([name, value]) => [code(name), written(value)])),
       ],
       jsonDetails("Xem nguyên văn câu trả lời (JSON)", sent),
     ];
@@ -485,10 +485,14 @@ function codeSection(trial) {
   );
 }
 
+// Grading normalises evidence before it looks for it: NFC, and every run of what Python calls space.
+const SPACES = /(?:(?!\uFEFF)[\s\x1C-\x1F\x85])+/g;
+const normalised = (text) => text.normalize("NFC").replace(SPACES, " ").replace(/^ | $/g, "");
+
 /** What the judge pointed at: a passage of the answer, or a position in the data or the trace. */
 function evidenceOf(evidence, trial, one) {
   if (evidence === null || evidence === undefined || evidence === "") return null;
-  const text = written(evidence).trim();
+  const text = normalised(written(evidence));
   const quote = /^snapshot\.quotes\[([^\]]+)\]\.(\w+)$/.exec(text);
   const step = /^trace\[(\d+)\]$/.exec(text);
   let found = null;
@@ -637,9 +641,9 @@ function attemptBlock(attempt, counted) {
       `Attempt ${written(attempt.attempt_no)} `,
       el("span", { class: "term" }, counted ? "được tính" : "không tính, chỉ để đối chiếu"),
     ),
-    facts_([
+    factList([
       ["Kết quả chạy", runStatus(attempt.status)],
-      attempt.status === "INTERRUPTED" && ["Chạy lại", "Lần này không tính vào lượt chạy lại của trial."],
+      attempt.status === "INTERRUPTED" && ["Chạy lại", "Attempt này không tính vào lượt chạy lại của trial."],
       attempt.error && ["Lỗi", written(attempt.error)],
       ["Bắt đầu", startedAt(attempt.started_at)],
       ["Thời gian chạy", seconds(attempt.duration_ms)],
@@ -661,8 +665,8 @@ function attemptsSection(trial) {
   if (!retried) return null;
   return section(
     "attempts",
-    "Các lần chạy (attempt)",
-    el("p", {}, "Trial này được chạy hoặc chấm lại. Mọi lần đều được giữ, chỉ lần cuối được tính."),
+    "Các attempt",
+    el("p", {}, "Trial này được chạy hoặc chấm lại. Mọi attempt đều được giữ, chỉ attempt cuối được tính."),
     attempts.map((attempt, i) => attemptBlock(attempt, i === attempts.length - 1)),
   );
 }
@@ -677,12 +681,12 @@ function provenanceSection(run, trial) {
   return section(
     "provenance",
     "Trial này chạy thế nào",
-    facts_([
+    factList([
       ["Kết quả chạy", trial.execution_status ? runStatus(trial.execution_status) : "Chưa chạy"],
       ["Model đã trả lời", trial.actual_model ?? "không rõ"],
       ["Bắt đầu", startedAt(trial.started_at)],
       ["Thời gian chạy", seconds(trial.duration_ms)],
-      ["Số lần chạy (attempt)", String(trial.attempts?.length ?? 0)],
+      ["Số attempt", String(trial.attempts?.length ?? 0)],
       ["Phiên bản skill", `mã ${shortHash(run.metadata.skill_hash)}`],
       ["Mã batch", run.metadata.run_id],
     ]),

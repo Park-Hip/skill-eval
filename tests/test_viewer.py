@@ -9,6 +9,8 @@ import pytest
 from playwright.sync_api import Page, expect
 from project import Project
 
+from skill_eval import batch, claude_cli, gold, grading, inputs, mock_server
+
 numbers = itertools.count()
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
 
@@ -78,7 +80,7 @@ def test_overview_compares_the_two_configs_with_fractions(page: Page, site, prob
         expect(cells).to_have_text([without, with_skill], use_inner_text=True)
     expect(page.get_by_text("+75 điểm phần trăm")).to_be_visible()
 
-    facts = page.get_by_role("region", name="Lần chạy này")
+    facts = page.get_by_role("region", name="Batch này")
     for text in (
         "quotation-selection",
         "3eb914c3",
@@ -186,7 +188,7 @@ def test_an_unfinished_batch_gives_no_conclusion(page: Page, site):
     expect(page.get_by_role("heading", level=1)).to_have_text("Chưa có kết luận: batch chưa chạy xong")
     expect(page.get_by_text("5/8 trial đã chạy")).to_be_visible()
     expect(page.get_by_role("main")).not_to_contain_text("Skill có ích ở C")
-    expect(page.get_by_role("region", name="Lần chạy này")).to_contain_text("3 chưa chạy")
+    expect(page.get_by_role("region", name="Batch này")).to_contain_text("3 chưa chạy")
 
 
 def test_live_results_are_labelled_live_and_unknown_fields_are_ignored(page: Page, site):
@@ -238,7 +240,7 @@ def test_case_comparison_puts_the_two_configs_side_by_side(page: Page, site, pro
     expect(c10).to_contain_text("QY đã được chấp thuận chưa")
     expect(case(page, "C01")).to_contain_text("Đề xuất QY, tổng 10.000.000 đồng")
     expect(case(page, "C07")).to_contain_text("Không có báo giá hợp lệ")
-    expect(case(page, "C04")).to_contain_text("Đã chạy 2 lần")
+    expect(case(page, "C04")).to_contain_text("2 attempt, tính attempt cuối")
     for case_id, reading in [
         ("C07", "Skill có ích"),
         ("C01", "Skill có ích"),
@@ -406,7 +408,7 @@ WHY = "Vì sao có verdict này"
 ANSWER = "Agent trả lời gì so với đáp án chuẩn"
 JUDGE = "Judge chấm phần đọc hiểu"
 TRACE = "Agent đã gọi tool nào (trace)"
-ATTEMPTS = "Các lần chạy (attempt)"
+ATTEMPTS = "Các attempt"
 
 
 def test_a_trial_says_why_it_got_its_verdict(page: Page, site, problems):
@@ -653,13 +655,105 @@ def test_an_unreliable_trace_is_named_as_the_reason(page: Page, site):
     expect(region(page, TRACE).get_by_role("listitem")).to_have_count(1)
 
 
-def test_a_batch_that_was_set_aside_is_named_with_its_reason(page: Page, site):
+def test_every_batch_set_aside_is_listed_with_what_it_had_found(page: Page, site, problems):
     run = sample("run.json")
-    run["metadata"]["replaced_batches"] = [{"run_id": "20261222T000000Z", "reason": "Server giả lập lỗi."}]
+    verdicts = {"PASS": 2, "FAIL": 1, "HARD FAIL": 3, "UNKNOWN": 2}
+    empty = {"PASS": 0, "FAIL": 0, "HARD FAIL": 0, "UNKNOWN": 8}
+    run["metadata"]["replaced_batches"] = [
+        {"run_id": "20261222T000000Z", "reason": "Server giả lập lỗi.", "trials": 8, "completed": 6}
+        | {"verdicts": verdicts},
+        {"run_id": "20261222T010000Z", "reason": "Máy tắt.", "trials": 8, "completed": 0, "verdicts": empty},
+    ]
     page.goto(site(run=run))
-    facts = page.get_by_role("region", name="Lần chạy này")
-    expect(facts).to_contain_text("Batch bị thay")
-    expect(facts).to_contain_text("20261222T000000Z: Server giả lập lỗi.")
+    listed = page.get_by_role("region", name="Batch đã bị thay")
+    first = row(listed, "20261222T000000Z")
+    expect(first.get_by_role("cell")).to_have_text(
+        [re.compile("Server giả lập lỗi."), "6/8", re.compile("2"), re.compile("1"), "3", "2"]
+    )
+    expect(row(listed, "20261222T010000Z").get_by_role("cell")).to_have_text(
+        ["Máy tắt.", "0/8", "0", "0", "0", "8"]
+    )
+    assert problems == []
+
+
+def test_a_batch_without_one_set_aside_has_no_such_list(page: Page, site):
+    page.goto(site())
+    expect(page.get_by_role("region", name="Batch này")).to_be_visible()
+    expect(page.get_by_text("Batch đã bị thay")).to_have_count(0)
+
+
+def test_the_number_of_trials_per_config_comes_from_the_data(page: Page, site):
+    run = sample("run.json")
+    run["trials"] += [t | {"trial_id": f"{t['trial_id']}-again"} for t in run["trials"]]
+    page.goto(site(run=run))
+    limits = page.get_by_role("region", name="Tin được tới đâu?")
+    expect(limits).to_contain_text("chỉ có 8 trial")
+
+
+def test_evidence_is_read_the_way_grading_reads_it(page: Page, site):
+    # Spaces that only one of the two languages counts as space, and a decomposed letter.
+    judged = {
+        "J1": {"verdict": "PASS", "reason": "đúng", "evidence": "\u0085snapshot.budget\u0085"},
+        "J2": {"verdict": "PASS", "reason": "đúng", "evidence": "trace[0]\u001c"},
+    }
+    trial_page(page, site(run=changed("C01-SKILL", judge_results=judged)), "C01-SKILL")
+    judge = region(page, JUDGE)
+    expect(judge).to_contain_text("Dữ liệu của case, ngân sách: 12.000.000 đồng")
+    expect(judge).to_contain_text("Lần gọi tool thứ 1: read_quotes")
+
+
+def test_the_viewer_uses_the_same_names_as_the_python_code(page: Page, site):
+    """Each of these is written once for Python and once for the page. Drift fails here."""
+    page.goto(site())
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    viewer = page.evaluate(
+        """() => ({
+            hardGates: HARD_GATES,
+            rules: Object.keys(REQUIREMENTS),
+            rulesWithOneFault: Object.keys(RULES),
+            milestones: CHECKS.filter(([group]) => group === "milestones").map(([, name]) => name),
+            criteria: CHECKS.filter(([group]) => group === "judge_results").map(([, name]) => name),
+            r05Causes: Object.keys(R05_CAUSES),
+            flags: Object.keys(FLAGS),
+            stopped: Object.keys(STOPPED),
+            finished: FINISHED,
+            verdicts: Object.keys(VERDICTS),
+            configs: Object.keys(CONFIGS),
+            groups: Object.keys(GROUPS),
+            statuses: Object.keys(STATUSES),
+            reasons: Object.keys(REASONS),
+            answerFields: ANSWER_FIELDS,
+            quoteFields: Object.keys(FIELDS),
+            tools: Object.keys(TOOLS),
+            fixtures: Object.keys(FIXTURES),
+        })"""
+    )
+    answer = grading.OUTPUT_SCHEMA["properties"]
+    python = {
+        "hardGates": grading.HARD_GATES,
+        "rules": grading.RULES,
+        "rulesWithOneFault": [rule for rule in grading.RULES if rule != "R05"],
+        "milestones": grading.MILESTONES,
+        "criteria": grading.CRITERIA,
+        "r05Causes": list(grading.R05Cause),
+        "flags": list(grading.Flag),
+        "stopped": [status for status in claude_cli.Status if status != claude_cli.Status.COMPLETED],
+        "finished": grading.FINISHED,
+        "verdicts": {*grading.Verdict, *grading.Mark},
+        "configs": batch.CONFIGS,
+        "groups": batch.GROUPS,
+        "statuses": answer["status"]["enum"],
+        "reasons": answer["excluded"]["items"]["properties"]["reason"]["enum"],
+        "answerFields": list(answer),
+        "quoteFields": inputs.load_case("C01").snapshot["quotes"][0].keys(),
+        "tools": [tool["name"] for tool in mock_server.TOOLS],
+        "fixtures": [fixture.id for fixture in gold.FIXTURES],
+    }
+    assert {name: sorted(names) for name, names in viewer.items()} == {
+        name: sorted(map(str, names)) for name, names in python.items()
+    }
+    texts = ["  a\tb \n c ", "Cha\u0301o", "\u0085x\u001cy\u00a0z\u2003", "\ufeffmarked"]
+    assert page.evaluate("texts => texts.map(normalised)", texts) == [grading._normalised(t) for t in texts]
 
 
 @pytest.fixture(scope="module")
