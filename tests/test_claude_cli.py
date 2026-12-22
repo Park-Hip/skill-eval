@@ -1,5 +1,7 @@
+import _thread
 import json
 import sys
+import threading
 import time
 
 import pytest
@@ -149,20 +151,44 @@ def test_run_passes_the_isolation_flags_and_unicode_prompts(tmp_path):
     assert config == {"mcpServers": {"procurement": {"command": "python", "args": ["mock.py"]}}}
 
 
-def test_timeout_kills_the_whole_tree_and_keeps_the_partial_stream(tmp_path):
+def beating_cli(tmp_path, then=""):
+    """A CLI that starts a child, which keeps writing to a file for as long as it lives, and hangs."""
     alive = tmp_path / "alive.txt"
     beat = f"pathlib.Path({str(alive)!r}).write_text(str(time.time()))"
     child = f"import time, pathlib\nwhile True:\n    {beat}\n    time.sleep(0.05)"
     body = (
-        f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {child!r}])\n"
-        f"print(json.dumps({init()!r}), flush=True)\n"
-        "print('{\"type\": \"assis', end='', flush=True)\ntime.sleep(60)\n"
+        f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {child!r}])\n{then}time.sleep(60)\n"
     )
-    request = Request("p", "s", MODEL, "medium", {}, 5, ["python"], ["read_quotes"])
-    result = run(request, tmp_path / "evidence", fake_cli(tmp_path, body))
-    assert result.status is Status.TIMEOUT
-    assert result.cli_version == "2.1.355"
-    assert 5000 <= result.duration_ms < 20000
+    return alive, fake_cli(tmp_path, body)
+
+
+def assert_stopped(alive):
     last_beat = alive.read_text()
     time.sleep(0.5)
     assert alive.read_text() == last_beat
+
+
+def test_timeout_kills_the_whole_tree_and_keeps_the_partial_stream(tmp_path):
+    then = f"print(json.dumps({init()!r}), flush=True)\nprint('{{\"type\": \"assis', end='', flush=True)\n"
+    alive, cli = beating_cli(tmp_path, then)
+    request = Request("p", "s", MODEL, "medium", {}, 5, ["python"], ["read_quotes"])
+    result = run(request, tmp_path / "evidence", cli)
+    assert result.status is Status.TIMEOUT
+    assert result.cli_version == "2.1.355"
+    assert 5000 <= result.duration_ms < 20000
+    assert_stopped(alive)
+
+
+def test_stopping_the_command_with_ctrl_c_leaves_no_agent_running(tmp_path):
+    alive, cli = beating_cli(tmp_path)
+
+    def press_ctrl_c():
+        while not alive.exists():
+            time.sleep(0.05)
+        _thread.interrupt_main()
+
+    threading.Thread(target=press_ctrl_c, daemon=True).start()
+    request = Request("p", "s", MODEL, "medium", {}, 8, ["python"], ["read_quotes"])
+    with pytest.raises(KeyboardInterrupt):
+        run(request, tmp_path / "evidence", cli)
+    assert_stopped(alive)
