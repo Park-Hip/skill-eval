@@ -172,8 +172,9 @@ def _read(path: Path) -> Any:
         raise Refused(f"{_name(path)} is not valid JSON: {error}") from None
 
 
-def _refuse_sample(path: Path, data: dict[str, Any], sources: set[str], expected: str) -> None:
-    if "sample_note" in data or sources - {expected}:
+def _refuse_sample(path: Path, data: dict[str, Any], *other_sources: str) -> None:
+    """Sample files say so in a note, and their results are not labelled as what they claim to be."""
+    if "sample_note" in data or other_sources:
         raise Refused(f"{_name(path)} holds sample data, which is never published.")
 
 
@@ -199,7 +200,8 @@ def _batch_to_report() -> tuple[dict[str, Any], list[dict[str, str]]]:
     if not finished:
         raise Refused("no batch has finished. Run `skill-eval batch` until it says it is done.")
     path, run = min(finished, key=lambda item: item[1]["metadata"]["started_at"])
-    _refuse_sample(path, run["metadata"], {trial["source_type"] for trial in run["trials"]}, "LIVE")
+    sources = (trial["source_type"] for trial in run["trials"])
+    _refuse_sample(path, run["metadata"], *(source for source in sources if source != "LIVE"))
     return run, replaced
 
 
@@ -208,7 +210,7 @@ def _gold_of(run: dict[str, Any]) -> dict[str, Any]:
     if not GOLD_ARTIFACT.exists():
         raise Refused(f"no gold result in {name}. Put back the one the batch started on.")
     gold = _read(GOLD_ARTIFACT)
-    _refuse_sample(GOLD_ARTIFACT, gold, {gold.get("source_type")}, "GOLD")
+    _refuse_sample(GOLD_ARTIFACT, gold, *([] if gold.get("source_type") == "GOLD" else ["not GOLD"]))
     if gold["input_hashes"] != run["metadata"]["input_hashes"]:
         raise Refused(f"{name} was graded on other inputs than the batch. Put back the one it started on.")
     return gold
@@ -220,7 +222,9 @@ def _reviews_of(run: dict[str, Any]) -> dict[str, Any]:
         return {"trials": {}}
     reviews = _read(REVIEWS)
     name, run_id = _name(REVIEWS), run["metadata"]["run_id"]
-    _refuse_sample(REVIEWS, reviews, set(), "")
+    if not isinstance(reviews, dict) or not isinstance(reviews.get("trials", {}), dict):
+        raise Refused(f'{name} must be an object with "run_id", "what_to_fix" and "trials".')
+    _refuse_sample(REVIEWS, reviews)
     if reviews.get("run_id") != run_id:
         raise Refused(f'{name} is not about the batch being published. Its "run_id" must be "{run_id}".')
     notes = reviews.get("trials", {})

@@ -1,12 +1,12 @@
 """Serve the viewer with some data, under a subpath as GitHub Pages does.
 
-    uv run python tests/preview.py
-
-With no publish step involved, the data is the sample files, so the page says it shows sample data.
+    uv run python tests/preview.py          the viewer on the sample files, which the page says
+    uv run python tests/preview.py site     a folder written by `skill-eval publish`, as it will be deployed
 """
 
 import functools
 import shutil
+import sys
 import tempfile
 import threading
 from collections.abc import Iterator
@@ -59,7 +59,11 @@ def serve(folder: Path, port: int = 0) -> Iterator[str]:
 
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="viewer-", ignore_cleanup_errors=True) as folder:
-        build(Path(folder) / "skill-eval", sample_data())
+        site = Path(folder) / "skill-eval"
+        if len(sys.argv) > 1:
+            shutil.copytree(sys.argv[1], site)
+        else:
+            build(site, sample_data())
         with serve(Path(folder), 8000) as url:
             print(f"Open {url}skill-eval/ and stop with Ctrl+C.", flush=True)
             with suppress(KeyboardInterrupt):

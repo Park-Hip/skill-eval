@@ -221,10 +221,18 @@ def test_review_notes_that_would_be_lost_or_misplaced_are_refused(project, batch
     assert message in refused(project)
 
 
-def test_a_review_file_that_cannot_be_read_is_refused(project, batch):
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ('{"trials": {,}}', "artifacts/reviews.json is not valid JSON"),
+        ("[]", "must be an object"),
+        ('{"trials": []}', "must be an object"),
+    ],
+)
+def test_a_review_file_that_cannot_be_read_is_refused(project, batch, text, message):
     put(project, batch)
-    project.write("artifacts/reviews.json", '{"trials": {,}}')
-    assert "artifacts/reviews.json is not valid JSON" in refused(project)
+    project.write("artifacts/reviews.json", text)
+    assert message in refused(project)
 
 
 # --- private data ---
