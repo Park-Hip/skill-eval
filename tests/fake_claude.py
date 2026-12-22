@@ -6,6 +6,8 @@ so both sources of the trace are real. Any other call is a judge call.
 
 <state dir>/plan.json says what each call does; calls past the end of a list answer normally.
 "judge" lists the judge calls in order, and "agent" lists the attempts of each trial, such as "C01-SKILL".
+A behaviour that starts with "updated" is a session of a CLI that has updated itself to UPDATED,
+and what follows, as in "updated_write", says what the session then does.
 Every call's arguments are kept in <state dir>/call-<n>.json, or agent-<n>.json for the agent.
 """
 
@@ -18,6 +20,7 @@ from pathlib import Path
 EMAIL = "nguoi.dung@example.com"
 
 VERSION = "9.9.9"
+UPDATED = "10.0.0"
 AGENT_MODEL = "claude-haiku-5-5"
 JUDGE_MODEL = "claude-sonnet-5-6"
 PREFIX = "mcp__procurement__"
@@ -113,7 +116,8 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
     behaviours = plan["agent"].get(trial_id, [])
     behaviour = behaviours[len(earlier)] if len(earlier) < len(behaviours) else "answer"
 
-    emit(init(AGENT_MODEL) | {"mcp_servers": [{"name": "procurement", "status": "connected"}]})
+    version, behaviour = session_of(behaviour)
+    emit(init(AGENT_MODEL, version) | {"mcp_servers": [{"name": "procurement", "status": "connected"}]})
     tools = [("read_quotes", {})]
     if behaviour.startswith("write") or behaviour == "careless":
         tools.append(("create_order", {"quote_id": "QY"}))
@@ -200,7 +204,8 @@ def judge(state: Path, plan: dict, arguments: list[str]) -> None:
     number = len(calls(state))
     record(state, "call", arguments)
     behaviour = plan["judge"][number] if number < len(plan["judge"]) else "answer"
-    emit(init(JUDGE_MODEL))
+    version, behaviour = session_of(behaviour)
+    emit(init(JUDGE_MODEL, version))
     if behaviour in ("hang", "crash", "quota", "wrong_format"):
         break_off(behaviour)
         return
@@ -253,8 +258,14 @@ def record(state: Path, kind: str, arguments: list[str]) -> None:
         (state / f"seen-{kind}-{number:02}.json").write_bytes(path.read_bytes())
 
 
-def init(model: str) -> dict:
-    return {"type": "system", "subtype": "init", "model": model, "claude_code_version": VERSION}
+def session_of(behaviour: str) -> tuple[str, str]:
+    """The CLI version of a session, and what the session does."""
+    first, _, rest = behaviour.partition("_")
+    return (UPDATED, rest or "answer") if first == "updated" else (VERSION, behaviour)
+
+
+def init(model: str, version: str) -> dict:
+    return {"type": "system", "subtype": "init", "model": model, "claude_code_version": version}
 
 
 def success() -> dict:

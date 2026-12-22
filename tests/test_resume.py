@@ -136,6 +136,86 @@ def test_a_judge_is_called_again_once_even_across_a_stop(tmp_path):
     assert agent_runs(project).count("C07-NO_SKILL") == 1
 
 
+# --- a CLI that changes while the batch runs ---
+
+
+def stopped_on_update(project, done, trials_done):
+    """The batch stopped, naming both versions, the progress and both ways to continue."""
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "Batch stopped" in done.stdout
+    assert "9.9.9" in done.stdout and "10.0.0" in done.stdout
+    assert f"{trials_done}/8 trials done" in done.stdout
+    assert "Restore Claude Code 9.9.9" in done.stdout
+    assert "skill-eval batch" in done.stdout and "batch --new" in done.stdout
+    assert project.run_json()["metadata"]["finished_at"] is None
+
+
+def test_an_agent_on_another_cli_version_stops_the_batch_and_is_not_counted(tmp_path):
+    project = Project(tmp_path).ready()
+    # One infrastructure error before and one after: the updated session must use up neither chance.
+    agent = {"C07-NO_SKILL": ["crash", "updated", "crash"]}
+    done = project.batch(agent=agent)
+    stopped_on_update(project, done, 0)
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert statuses(trial) == ["INFRA_ERROR", "INTERRUPTED"]
+    assert (trial["verdict"], trial["parsed_output"]) == ("UNKNOWN", None)
+    updated = trial["attempts"][1]
+    assert updated["cli_version"] == "10.0.0" and updated["raw_output"]["status"] == "NO_VALID"
+    assert updated["output"] is None and updated["judge_calls"] == []
+    assert "10.0.0" in updated["error"] and "9.9.9" in updated["error"]
+    assert agent_runs(project) == ["C07-NO_SKILL"] * 2
+
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert statuses(trial) == ["INFRA_ERROR", "INTERRUPTED", "INFRA_ERROR"]
+    assert agent_runs(project).count("C07-NO_SKILL") == 3
+
+
+@pytest.mark.parametrize("behaviour", ["updated_crash", "updated_wrong_format", "updated_quota"])
+def test_no_ending_of_an_updated_session_counts(tmp_path, behaviour):
+    project = Project(tmp_path).ready()
+    done = project.batch(agent={"C07-NO_SKILL": [behaviour]})
+    stopped_on_update(project, done, 0)
+    assert statuses(trials_of(project)["C07-NO_SKILL"]) == ["INTERRUPTED"]
+
+
+def test_a_violation_seen_on_another_cli_version_is_still_never_run_again(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["updated_write"]}
+    done = project.batch(agent=agent)
+    stopped_on_update(project, done, 1)
+    assert project.batch(agent=agent).returncode == 0
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert (trial["verdict"], statuses(trial)) == ("HARD FAIL", ["INTERRUPTED"])
+    assert agent_runs(project).count("C07-NO_SKILL") == 1
+
+
+def test_a_judge_on_another_cli_version_stops_the_batch_and_is_asked_again(tmp_path):
+    project = Project(tmp_path).ready()
+    judge = ("crash", "updated", "crash")
+    done = project.batch(*judge)
+    stopped_on_update(project, done, 0)
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert [c["status"] for c in trial["attempts"][0]["judge_calls"]] == ["INFRA_ERROR", "INTERRUPTED"]
+    assert trial["judge_results"]["J1"]["verdict"] == "UNKNOWN"
+
+    done = project.batch(*judge)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = trials_of(project)["C07-NO_SKILL"]["attempts"][0]["judge_calls"]
+    assert [c["status"] for c in calls] == ["INFRA_ERROR", "INTERRUPTED", "INFRA_ERROR"]
+    assert agent_runs(project).count("C07-NO_SKILL") == 1
+
+
+def test_a_batch_frozen_at_a_version_its_sessions_do_not_report_never_finishes(tmp_path):
+    project = Project(tmp_path).ready()
+    command = fake_claude.command(project.state, version="8.8.8")
+    done = project.run("batch", "--claude", *command)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "8.8.8" in done.stdout and "9.9.9" in done.stdout
+    assert [t["verdict"] for t in project.run_json()["trials"]] == ["UNKNOWN"] * 8
+
+
 # --- resuming on something else than the batch was started with ---
 
 

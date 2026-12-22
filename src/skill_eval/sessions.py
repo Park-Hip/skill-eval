@@ -17,6 +17,11 @@ from skill_eval.trace import Trace, read_server_log
 EXECUTOR_MODEL, EXECUTOR_EFFORT = "claude-haiku-5-5", "medium"
 JUDGE_MODEL, JUDGE_EFFORT = "claude-sonnet-5-6", "high"
 JUDGE_TIMEOUT_S = 180
+INFRA_TRIES = 2
+"""How often an agent or a judge is tried before an infrastructure error stands.
+
+Sessions that did not count, because they were interrupted, are not among them.
+"""
 JUDGE_RETRY = (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT)
 """Judge calls that are worth one more call. A judge that only took too long is one of them."""
 
@@ -29,7 +34,7 @@ class Judgement:
 
     @property
     def interrupted(self) -> bool:
-        """Out of quota or logged out. The answer is still waiting to be judged, so stop and resume."""
+        """The last call does not count. The answer is still waiting to be judged, so stop and resume."""
         return self.calls[-1].status is claude_cli.Status.INTERRUPTED
 
     @property
@@ -44,9 +49,11 @@ def run_executor(
     timeout_s: float,
     evidence_dir: Path,
     executable: Sequence[str] = ("claude",),
+    cli_version: str | None = None,
 ) -> tuple[claude_cli.Result, Trace]:
     evidence_dir.mkdir(parents=True, exist_ok=True)
     request = _executor_request(case, config, timeout_s, evidence_dir)
+    request = replace(request, cli_version=cli_version)
     result = claude_cli.run(request, evidence_dir, executable)
     return result, _executor_trace(result, evidence_dir)
 
@@ -96,6 +103,7 @@ def run_judge(
     executable: Sequence[str] = ("claude",),
     after_call: Callable[[claude_cli.Result], None] = lambda call: None,
     failed_before: int = 0,
+    cli_version: str | None = None,
 ) -> Judgement:
     """Judge one answer. Only an infrastructure error or a timeout is called again, once.
 
@@ -109,9 +117,10 @@ def run_judge(
         effort=JUDGE_EFFORT,
         schema=json.loads(inputs.read(inputs.JUDGE_SCHEMA)),
         timeout_s=JUDGE_TIMEOUT_S,
+        cli_version=cli_version,
     )
     calls: list[claude_cli.Result] = []
-    for number in range(failed_before + 1, 3):
+    for number in range(failed_before + 1, INFRA_TRIES + 1):
         calls.append(claude_cli.run(request, evidence_dir / f"call-{number}", executable))
         after_call(calls[-1])
         if calls[-1].status not in JUDGE_RETRY:

@@ -12,7 +12,7 @@ import json
 import subprocess
 import tempfile
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -37,16 +37,12 @@ PLAN: tuple[tuple[str, Config], ...] = tuple(
     for config in (CONFIGS if i % 2 == 0 else CONFIGS[::-1])
 )
 """The eight trials in the order they run."""
-INFRA_TRIES = 2
-"""One infrastructure error is run again, the second one stands. Interrupted runs do not count."""
-
-
 class Refused(Exception):
     """The batch may not start. The message lists every reason."""
 
 
 class Stopped(Exception):
-    """Out of quota or logged out. Everything so far is saved, and the same command continues."""
+    """The batch stopped part of the way. The message says why, how far it got and how to continue."""
 
 
 def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Path:
@@ -101,16 +97,13 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
         label = f"[{number}/{len(PLAN)}] {trial['case_id']} {trial['config']}"
         print(f"{label}: running", flush=True)
         evidence = EVIDENCE / path.parent.name
-        interrupted = _run_trial(cases[trial["case_id"]], trial, timeout_s, evidence, executable, save)
+        stop = _run_trial(cases[trial["case_id"]], trial, record["metadata"], evidence, executable, save)
         if _is_done(trial):
             seconds = trial["duration_ms"] / 1000
             print(f"{label}: {trial['verdict']} ({trial['execution_status']}, {seconds:.1f} s)", flush=True)
-        if interrupted and done() < len(PLAN):
-            saved = path.relative_to(inputs.ROOT).as_posix()
-            raise Stopped(
-                f"{interrupted}\n{done()}/{len(PLAN)} trials done, saved in {saved}\n"
-                "Once the account works again, run the same command to continue: skill-eval batch"
-            )
+        # A changed CLI stops the batch even when nothing is left to do, so that it cannot go unseen.
+        if stop and (stop.changed_version or done() < len(PLAN)):
+            raise Stopped(_stop_message(stop.reason, stop.advice, path, done()))
     record["metadata"]["finished_at"] = _stamp(datetime.now(UTC))
     save()
     return path
@@ -346,7 +339,7 @@ def _needs_agent(trial: dict[str, Any]) -> bool:
     statuses = [attempt["status"] for attempt in attempts]
     if statuses[-1] == Status.INTERRUPTED:
         return True
-    return statuses[-1] == Status.INFRA_ERROR and statuses.count(Status.INFRA_ERROR) < INFRA_TRIES
+    return statuses[-1] == Status.INFRA_ERROR and statuses.count(Status.INFRA_ERROR) < sessions.INFRA_TRIES
 
 
 def _judge_failures(attempt: dict[str, Any]) -> int:
@@ -360,22 +353,55 @@ def _needs_judge(trial: dict[str, Any]) -> bool:
     calls = attempt["judge_calls"]
     if not calls or calls[-1]["status"] == Status.INTERRUPTED:
         return True
-    return calls[-1]["status"] in sessions.JUDGE_RETRY and _judge_failures(attempt) < INFRA_TRIES
+    return calls[-1]["status"] in sessions.JUDGE_RETRY and _judge_failures(attempt) < sessions.INFRA_TRIES
 
 
 def _is_done(trial: dict[str, Any]) -> bool:
     return not _needs_agent(trial) and not _needs_judge(trial)
 
 
+@dataclass(frozen=True)
+class _Stop:
+    """Why a session ended the run of the batch, and what the operator has to do."""
+
+    reason: str
+    advice: str
+    changed_version: bool
+
+
+def _why_stop(who: str, session: dict[str, Any], frozen_version: str) -> _Stop:
+    """Read an interrupted session: the CLI is on another version, or the account does not work."""
+    version = session["cli_version"]
+    if version and version != frozen_version:
+        return _Stop(
+            f"Claude Code changed during the batch: the batch is frozen at {frozen_version}, "
+            f"but the {who} ran {version}. That session does not count.",
+            f"Restore Claude Code {frozen_version} and run the same command to continue: skill-eval batch\n"
+            "Or keep this batch as it is and start another with: skill-eval batch --new",
+            True,
+        )
+    return _Stop(
+        f"The {who} is out of quota or logged out ({session['error']}).",
+        "Once the account works again, run the same command to continue: skill-eval batch",
+        False,
+    )
+
+
+def _stop_message(reason: str, advice: str, path: Path, done: int) -> str:
+    saved = path.relative_to(inputs.ROOT).as_posix()
+    return f"{reason}\n{done}/{len(PLAN)} trials done, saved in {saved}\n{advice}"
+
+
 def _run_trial(
     case: Case,
     trial: dict[str, Any],
-    timeout_s: float,
+    frozen: dict[str, Any],
     evidence: Path,
     executable: Sequence[str],
     save,
-) -> str | None:
+) -> _Stop | None:
     """Do what is left of one trial. Return why the batch has to stop, if it has to."""
+    timeout_s, version = frozen["runtime_limits"]["agent_timeout_s"], frozen["runtime_version"]
     folder = evidence / trial["trial_id"]
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -384,11 +410,13 @@ def _run_trial(
         # A fresh folder each time: a run that was killed must not leave calls in a later server log.
         attempt_folder = Path(tempfile.mkdtemp(prefix=f"attempt-{number}-", dir=folder))
         started_at = datetime.now(UTC)
-        result, trace = sessions.run_executor(case, trial["config"], timeout_s, attempt_folder, executable)
+        result, trace = sessions.run_executor(
+            case, trial["config"], timeout_s, attempt_folder, executable, version
+        )
         _add_attempt(case, trial, attempt_folder, started_at, result, trace)
         save()
         if result.status is Status.INTERRUPTED:
-            return f"The agent is out of quota or logged out ({trial['error']})."
+            return _why_stop("agent", trial["attempts"][-1], version)
 
     if not _needs_judge(trial):
         return None
@@ -413,9 +441,10 @@ def _run_trial(
         executable,
         after_call=judged,
         failed_before=_judge_failures(attempt),
+        cli_version=version,
     )
     if judgement.interrupted:
-        return f"The judge is out of quota or logged out ({attempt['judge_calls'][-1]['error']})."
+        return _why_stop("judge", attempt["judge_calls"][-1], version)
     return None
 
 

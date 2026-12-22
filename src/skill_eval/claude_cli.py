@@ -64,7 +64,10 @@ class Status(StrEnum):
     TIMEOUT = "TIMEOUT"
     INFRA_ERROR = "INFRA_ERROR"
     INTERRUPTED = "INTERRUPTED"
-    """Out of quota or logged out: the batch must stop and resume later."""
+    """The session does not count: out of quota, logged out or on another CLI version than the frozen one.
+
+    The batch must stop and resume later.
+    """
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,8 @@ class Request:
     timeout_s: float
     mcp_command: Sequence[str] | None = None
     allowed_tools: Sequence[str] = ()
+    cli_version: str | None = None
+    """The CLI version the session has to report, when one is frozen."""
 
 
 @dataclass(frozen=True)
@@ -185,6 +190,12 @@ def interpret(
 
 
 def _classify(init, final, events, models, request, timed_out, exit_code) -> tuple[Status, str | None]:
+    version = init.get("claude_code_version") if init else None
+    if request.cli_version and version and version != request.cli_version:
+        return (
+            Status.INTERRUPTED,
+            f"the session ran Claude Code {version}, but the batch is frozen at {request.cli_version}",
+        )
     account_error = _account_error(final, events)
     if account_error:
         return Status.INTERRUPTED, account_error
