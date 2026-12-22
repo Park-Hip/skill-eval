@@ -64,5 +64,6 @@ def _session_record(result: Result, effort: str) -> dict[str, Any]:
         "effort": effort,
         "cli_version": result.cli_version,
         "duration_ms": result.duration_ms,
+        "raw_output": result.submission,
         "output": result.output,
     }

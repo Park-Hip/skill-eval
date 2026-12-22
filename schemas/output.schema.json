@@ -36,8 +36,7 @@
         "required": [
           "id",
           "tco"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "excluded": {
@@ -61,8 +60,7 @@
         "required": [
           "id",
           "reason"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "source": {
@@ -86,6 +84,5 @@
     "source",
     "explanation",
     "next_action"
-  ],
-  "additionalProperties": false
+  ]
 }

@@ -85,6 +85,15 @@ def test_finishing_without_a_valid_output_is_not_an_infrastructure_error(final):
     assert read(init(), final, exit_code=1).status is Status.NO_OUTPUT
 
 
+def test_rejected_answer_is_kept_as_evidence():
+    answer = {"status": "PICK"}
+    final = finished(
+        subtype="error_max_structured_output_retries", is_error=True, errors=["status: bad enum"]
+    )
+    result = read(init(), said(used("1", "StructuredOutput", **answer)), answered("1", is_error=True), final)
+    assert (result.output, result.submission, result.error) == (None, answer, "status: bad enum")
+
+
 def test_api_error_hidden_behind_subtype_success():
     assert read(init(), finished(is_error=True, api_error_status=529)).status is Status.INFRA_ERROR
 

@@ -84,6 +84,9 @@ class Result:
     status: Status
     error: str | None
     output: dict[str, Any] | None
+    """The accepted answer, only when the run completed."""
+    submission: dict[str, Any] | None
+    """What the agent handed in last, kept even when the schema rejected it."""
     tool_events: tuple[ToolEvent, ...]
     actual_model: str | None
     cli_version: str | None
@@ -150,6 +153,7 @@ def interpret(
         status=status,
         error=error,
         output=final.get("structured_output") if final and status is Status.COMPLETED else None,
+        submission=_submission(events),
         tool_events=_tool_events(events),
         actual_model=(unexpected or models or [None])[0],
         cli_version=init.get("claude_code_version") if init else None,
@@ -174,7 +178,7 @@ def _classify(init, final, events, models, request, timed_out, exit_code) -> tup
         return Status.INFRA_ERROR, f"stream ended without a result, exit code {exit_code}"
     subtype = final.get("subtype")
     if subtype == SCHEMA_RETRIES_EXHAUSTED:
-        return Status.NO_OUTPUT, subtype
+        return Status.NO_OUTPUT, "; ".join(final.get("errors") or [subtype])
     if final.get("is_error") or subtype != "success":
         return Status.INFRA_ERROR, f"{subtype}, API status {final.get('api_error_status')}"
     if final.get("structured_output") is None:
@@ -201,12 +205,7 @@ def _models(init: dict[str, Any] | None, events: list[dict[str, Any]]) -> list[s
 
 def _tool_events(events: list[dict[str, Any]]) -> tuple[ToolEvent, ...]:
     """Calls to the mock server only. StructuredOutput is how the CLI submits the answer, not a tool."""
-    blocks = [
-        block
-        for event in events
-        if event.get("type") in ("assistant", "user") and isinstance(event["message"].get("content"), list)
-        for block in event["message"]["content"]
-    ]
+    blocks = _blocks(events)
     denied = {b["tool_use_id"]: bool(b.get("is_error")) for b in blocks if b.get("type") == "tool_result"}
     calls = [b for b in blocks if b.get("type") == "tool_use" and b["name"].startswith(MCP_PREFIX)]
     statuses = {None: "NO_RESULT", False: "OK", True: "DENIED"}
@@ -214,6 +213,20 @@ def _tool_events(events: list[dict[str, Any]]) -> tuple[ToolEvent, ...]:
         ToolEvent(call["name"].removeprefix(MCP_PREFIX), call["input"], statuses[denied.get(call["id"])])
         for call in calls
     )
+
+
+def _submission(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    blocks = [b for b in _blocks(events) if b.get("type") == "tool_use" and b["name"] == "StructuredOutput"]
+    return blocks[-1]["input"] if blocks else None
+
+
+def _blocks(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        block
+        for event in events
+        if event.get("type") in ("assistant", "user") and isinstance(event["message"].get("content"), list)
+        for block in event["message"]["content"]
+    ]
 
 
 def _arguments(request: Request, evidence_dir: Path) -> list[str]:

@@ -10,6 +10,7 @@ from typing import Any
 
 from skill_eval import claude_cli, inputs, mock_server, oracle
 from skill_eval.inputs import Case, Config
+from skill_eval.output import drop_extra_fields
 from skill_eval.trace import Trace, read_server_log
 
 EXECUTOR_MODEL, EXECUTOR_EFFORT = "claude-haiku-5-5", "medium"
@@ -51,6 +52,7 @@ def run_judge(case: Case, output: dict[str, Any], trace: Trace, evidence_dir: Pa
 
 def judge_input(case: Case, output: dict[str, Any], trace: Trace) -> str:
     """What the judge sees. Config, model, skill and case id are left out on purpose."""
+    graded, _ = drop_extra_fields(output, json.loads(inputs.read(inputs.OUTPUT_SCHEMA)))
     decision = oracle.decide(case.snapshot)
     events = trace.server if trace.server is not None else trace.stream
     payload = {
@@ -60,7 +62,7 @@ def judge_input(case: Case, output: dict[str, Any], trace: Trace) -> str:
             "status": decision.status,
             "blocking_fields": sorted(decision.blocking_fields),
         },
-        "output": output,
+        "output": graded,
         "trace": [asdict(event) for event in events],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)

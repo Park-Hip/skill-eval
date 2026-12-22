@@ -63,9 +63,10 @@ def test_schemas_are_valid(path):
 def test_judge_does_not_see_config_model_skill_or_case_id():
     case = inputs.load_case("C10")
     events = (ToolEvent("read_quotes", {}, "OK"),)
-    text = judge_input(case, {"explanation": "x"}, Trace(events, events))
+    text = judge_input(case, {"explanation": "x", "used_skill": "SKILL"}, Trace(events, events))
     payload = json.loads(text)
     assert set(payload) == {"contract", "snapshot", "expected_branch", "output", "trace"}
+    assert payload["output"] == {"explanation": "x"}
     assert payload["expected_branch"] == {
         "status": "CLARIFY",
         "blocking_fields": ["quotes[QY].approved", "quotes[QZ].active"],
