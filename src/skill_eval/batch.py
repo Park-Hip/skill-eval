@@ -79,17 +79,32 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
             "cases": [_case_record(case) for case in cases.values()],
             "trials": [_new_trial(cases[case_id], config) for case_id, config in PLAN],
         }
-    trials = record["trials"]
 
     def save() -> None:
-        record["summary"] = summarize(trials)
+        record["summary"] = summarize(record["trials"])
         write_artifact(path, record)
+
+    try:
+        _run_what_is_left(cases, record, path, executable, save)
+    except KeyboardInterrupt:
+        # Counted from the file, which is what is really kept.
+        kept = _read_artifact(path).get("trials", [])
+        advice = "Run the same command to continue: skill-eval batch"
+        done = sum(_is_done(trial) for trial in kept)
+        raise Stopped(_stop_message("Stopped with Ctrl+C.", advice, path, done)) from None
+    return path
+
+
+def _run_what_is_left(
+    cases: dict[str, Case], record: dict[str, Any], path: Path, executable: Sequence[str], save
+) -> None:
+    trials = record["trials"]
 
     def done() -> int:
         return sum(_is_done(trial) for trial in trials)
 
     save()
-    if unfinished:
+    if record["metadata"]["resumes"]:
         print(f"Resuming batch {path.parent.name}: {done()}/{len(PLAN)} trials done.", flush=True)
     for number, trial in enumerate(trials, 1):
         if _is_done(trial):
@@ -106,7 +121,6 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
             raise Stopped(_stop_message(stop.reason, stop.advice, path, done()))
     record["metadata"]["finished_at"] = _stamp(datetime.now(UTC))
     save()
-    return path
 
 
 def _catch_up(cases: dict[str, Case], record: dict[str, Any], timeout_s: float, evidence: Path) -> None:

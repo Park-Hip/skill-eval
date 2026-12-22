@@ -12,6 +12,7 @@ Every call's arguments are kept in <state dir>/call-<n>.json, or agent-<n>.json 
 """
 
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -131,7 +132,7 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
         )
         return
     ending = behaviour.removeprefix("private_").removeprefix("write_")
-    if ending in ("hang", "crash", "quota", "wrong_format"):
+    if ending in ("hang", "deaf_hang", "crash", "quota", "wrong_format"):
         break_off(ending)
         return
 
@@ -221,7 +222,10 @@ def judge(state: Path, plan: dict, arguments: list[str]) -> None:
 
 def break_off(behaviour: str) -> None:
     """The ways a session can end without an answer."""
-    if behaviour == "hang":
+    if behaviour == "deaf_hang":
+        # A CLI that takes no notice of Ctrl+C.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if behaviour in ("hang", "deaf_hang"):
         time.sleep(60)
     elif behaviour == "crash":
         sys.exit(1)

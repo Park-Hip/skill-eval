@@ -450,6 +450,44 @@ def test_a_resume_grades_every_trial_with_the_grader_it_has(tmp_path):
     assert agent_runs(project).count("C07-NO_SKILL") == 1
 
 
+# --- stopped with Ctrl+C ---
+
+
+def press_ctrl_c_when(project, happened, *judge, agent=None):
+    """Start the batch, press Ctrl+C as soon as `happened` is true, and return what it printed."""
+    command = fake_claude.command(project.state, *judge, agent=agent)
+    process = project.start_in_a_terminal("batch", "--claude", *command)
+    try:
+        deadline = time.monotonic() + 60
+        while not happened():
+            assert process.poll() is None and time.monotonic() < deadline
+            time.sleep(0.05)
+        project.ctrl_c(process)
+        # Well before the hanging session would end by itself.
+        output, errors = process.communicate(timeout=30)
+    finally:
+        if process.poll() is None:
+            project.kill(process)
+    return process.returncode, output, errors
+
+
+@pytest.mark.parametrize("behaviour", ["hang", "deaf_hang"])
+def test_ctrl_c_says_why_how_far_and_how_to_continue(tmp_path, behaviour):
+    project = Project(tmp_path).ready()
+    agent = {"C01-SKILL": [behaviour]}
+    started = (project.state / "seen-agent-02.json").exists
+    code, output, errors = press_ctrl_c_when(project, started, agent=agent)
+    assert code == 3, output + errors
+    assert "Traceback" not in output + errors
+    assert "Batch stopped" in output and "Ctrl+C" in output
+    assert "2/8 trials done" in output
+    assert "Run the same command to continue: skill-eval batch" in output
+
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert statuses(trials_of(project)["C01-SKILL"]) == ["INTERRUPTED", "COMPLETED"]
+
+
 # --- private data in what a model wrote ---
 
 EMAIL = "nguoi.dung@example.com"

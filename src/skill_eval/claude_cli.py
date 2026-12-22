@@ -119,11 +119,9 @@ def run(request: Request, evidence_dir: Path, executable: Sequence[str] = ("clau
             start_new_session=sys.platform != "win32",
         )
         try:
-            process.wait(request.timeout_s)
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            _kill_tree(process)
+            timed_out = not _ended_within(process, request.timeout_s)
+            if timed_out:
+                _kill_tree(process)
         except BaseException:
             # Ctrl+C: outside Windows the session has a group of its own and would keep running.
             _kill_tree(process)
@@ -131,6 +129,19 @@ def run(request: Request, evidence_dir: Path, executable: Sequence[str] = ("clau
     duration_ms = round((time.monotonic() - started) * 1000)
     events = parse_events(stream_path.read_text(encoding="utf-8", errors="replace"))
     return interpret(events, request, timed_out, process.returncode, duration_ms)
+
+
+def _ended_within(process: subprocess.Popen, timeout_s: float) -> bool:
+    """Wait for the session in short steps, so that Ctrl+C is heard at once.
+
+    On Windows one long wait is deaf to it, and a CLI that carries on would hold the command up.
+    """
+    deadline = time.monotonic() + timeout_s
+    while process.poll() is None:
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
 
 
 def version(executable: Sequence[str] = ("claude",)) -> str | None:

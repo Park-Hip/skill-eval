@@ -25,6 +25,20 @@ PILOT_PASSED = {
 }
 
 
+# Ctrl+C reaches every process of a console, so on Windows the command gets a console of its own,
+# and a process that joins that console presses it.
+_PRESS = """
+import ctypes, sys
+kernel32 = ctypes.windll.kernel32
+kernel32.FreeConsole()
+assert kernel32.AttachConsole(int(sys.argv[1]))
+kernel32.SetConsoleCtrlHandler(None, True)
+assert kernel32.GenerateConsoleCtrlEvent(0, 0)
+"""
+# Whoever started the tests may have switched Ctrl+C off, and children inherit that.
+_LISTEN = "import ctypes, runpy; ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False); "
+
+
 def _family(root: int) -> list[int]:
     """A process and everything it started, parents first. For systems without `taskkill /T`."""
     table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, check=True)
@@ -79,6 +93,25 @@ class Project:
             **self._process(("batch", "--claude", *command)),
             stdout=subprocess.DEVNULL,
         )
+
+    def start_in_a_terminal(self, *arguments: str) -> subprocess.Popen:
+        """A command that `ctrl_c` can reach, as one an operator typed."""
+        options = self._process(arguments)
+        if sys.platform == "win32":
+            python, _, _, *command = options["args"]
+            code = _LISTEN + "runpy.run_module('skill_eval', run_name='__main__')"
+            options["args"] = [python, "-c", code, *command]
+            hidden = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW)
+            options |= {"creationflags": subprocess.CREATE_NEW_CONSOLE, "startupinfo": hidden}
+        else:
+            options["start_new_session"] = True
+        return subprocess.Popen(**options, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+
+    def ctrl_c(self, process: subprocess.Popen) -> None:
+        if sys.platform == "win32":
+            subprocess.run([sys.executable, "-c", _PRESS, str(process.pid)], check=True, timeout=30)
+        else:
+            os.killpg(process.pid, signal.SIGINT)
 
     def kill(self, process: subprocess.Popen) -> None:
         """Kill it with everything it started, as closing the terminal or the machine would."""

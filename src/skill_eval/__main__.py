@@ -47,6 +47,10 @@ def main() -> int:
         except Stopped as stop:
             print(f"Batch stopped: {stop}")
             return 3
+        except KeyboardInterrupt:
+            # Before the batch had anything to save: the checks had not passed yet.
+            print("Batch stopped with Ctrl+C before it started. Run the same command again: skill-eval batch")
+            return 3
         print(f"Batch done. See {path.relative_to(inputs.ROOT).as_posix()}")
         return 0
     if arguments.command == "gold":
