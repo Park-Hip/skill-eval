@@ -17,6 +17,9 @@ EMAIL = re.compile(r"[\w.+-]+" + DOMAIN)
 # Also a domain right after a line break or tab, which the scan of the written JSON reads as an
 # address, because the letter of the escape sequence stands before the @.
 EMAIL_IN_TEXT = re.compile(r"(?:[\w.+-]+|(?<=[\x00-\x1f]))" + DOMAIN)
+REMOVED, REMOVED_BY_JUDGE = "[removed]", "[removed by judge]"
+"""What private text becomes. The two differ so that private text in a judge's evidence can never
+pass for a quote of an answer that had something removed from it."""
 
 
 class PrivateDataError(ValueError):

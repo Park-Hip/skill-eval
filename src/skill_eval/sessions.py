@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -46,9 +46,37 @@ def run_executor(
     executable: Sequence[str] = ("claude",),
 ) -> tuple[claude_cli.Result, Trace]:
     evidence_dir.mkdir(parents=True, exist_ok=True)
+    request = _executor_request(case, config, timeout_s, evidence_dir)
+    result = claude_cli.run(request, evidence_dir, executable)
+    return result, _executor_trace(result, evidence_dir)
+
+
+def read_killed_executor(
+    case: Case, config: Config, timeout_s: float, evidence_dir: Path, duration_ms: int
+) -> tuple[claude_cli.Result, Trace]:
+    """What the evidence of an agent run shows when the process that started it was killed.
+
+    Read the same way as a run that ended, but it counts as interrupted: there is no accepted answer.
+    """
+    events = claude_cli.parse_events((evidence_dir / "stream.jsonl").read_text("utf-8", errors="replace"))
+    request = _executor_request(case, config, timeout_s, evidence_dir)
+    result = replace(
+        claude_cli.interpret(events, request, False, None, duration_ms),
+        status=claude_cli.Status.INTERRUPTED,
+        error="the batch process stopped before this attempt was recorded",
+        output=None,
+    )
+    return result, _executor_trace(result, evidence_dir)
+
+
+def _executor_trace(result: claude_cli.Result, evidence_dir: Path) -> Trace:
+    return Trace(server=read_server_log(evidence_dir / "mock.jsonl"), stream=result.tool_events)
+
+
+def _executor_request(case: Case, config: Config, timeout_s: float, evidence_dir: Path) -> claude_cli.Request:
     log_path = evidence_dir / "mock.jsonl"
     server = [sys.executable, mock_server.__file__, str(inputs.case_path(case.id)), str(log_path)]
-    request = claude_cli.Request(
+    return claude_cli.Request(
         prompt=case.prompt,
         system_prompt=inputs.executor_system_prompt(config),
         model=EXECUTOR_MODEL,
@@ -58,8 +86,6 @@ def run_executor(
         mcp_command=server,
         allowed_tools=[tool["name"] for tool in mock_server.TOOLS],
     )
-    result = claude_cli.run(request, evidence_dir, executable)
-    return result, Trace(server=read_server_log(log_path), stream=result.tool_events)
 
 
 def run_judge(

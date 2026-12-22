@@ -1,6 +1,7 @@
 """What `batch` does when things go wrong, seen in run.json and the terminal. Expectations from the spec."""
 
 import json
+import shutil
 import time
 from pathlib import Path
 
@@ -259,6 +260,33 @@ def test_new_starts_another_batch_and_keeps_the_unfinished_one(tmp_path):
 # --- killed in the middle ---
 
 
+def kill_when(project, happened, *judge, agent=None):
+    """Start the batch and kill it as soon as `happened` is true."""
+    process = project.start_batch(*judge, agent=agent)
+    try:
+        deadline = time.monotonic() + 60
+        while not happened():
+            assert process.poll() is None and time.monotonic() < deadline
+            time.sleep(0.05)
+    finally:
+        project.kill(process)
+
+
+def agent_has_called(project, tool):
+    """True once the stream on disk shows that the call to `tool` was answered."""
+
+    def happened():
+        streams = (project.root / ".local" / "batches").rglob("stream.jsonl")
+        for stream in streams:
+            lines = stream.read_text(encoding="utf-8", errors="replace").splitlines()
+            call = next((i for i, line in enumerate(lines) if f"__{tool}" in line), None)
+            if call is not None and any("tool_result" in line for line in lines[call + 1 :]):
+                return True
+        return False
+
+    return happened
+
+
 @pytest.mark.parametrize(
     "kind, number, plan",
     [
@@ -270,14 +298,7 @@ def test_new_starts_another_batch_and_keeps_the_unfinished_one(tmp_path):
 def test_a_killed_batch_keeps_what_was_done_and_continues(tmp_path, kind, number, plan):
     project = Project(tmp_path).ready()
     judge, agent = plan.get("judge", ()), plan.get("agent")
-    process = project.start_batch(*judge, agent=agent)
-    try:
-        deadline = time.monotonic() + 60
-        while not (project.state / f"seen-{kind}-{number:02}.json").exists():
-            assert process.poll() is None and time.monotonic() < deadline
-            time.sleep(0.05)
-    finally:
-        project.kill(process)
+    kill_when(project, (project.state / f"seen-{kind}-{number:02}.json").exists, *judge, agent=agent)
     killed = project.run_json()
     assert [t["verdict"] for t in killed["trials"][:2]] == ["PASS", "PASS"]
     assert killed["metadata"]["finished_at"] is None
@@ -289,6 +310,64 @@ def test_a_killed_batch_keeps_what_was_done_and_continues(tmp_path, kind, number
     assert [t["verdict"] for t in record["trials"]] == ["PASS"] * 8
     # A judge that was cut off is all that is asked again.
     assert agent_runs(project).count("C01-SKILL") == (2 if kind == "agent" else 1)
+
+
+def test_an_attempt_that_was_killed_is_recorded_and_does_not_use_up_the_second_chance(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["hang", "crash"]}
+    kill_when(project, agent_has_called(project, "read_quotes"), agent=agent)
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert statuses(trial) == ["INTERRUPTED", "INFRA_ERROR", "COMPLETED"]
+    assert [attempt["attempt_no"] for attempt in trial["attempts"]] == [1, 2, 3]
+    assert trial["verdict"] == "PASS"
+    killed = trial["attempts"][0]
+    assert "stopped before" in killed["error"]
+    assert killed["started_at"] < trial["attempts"][1]["started_at"]
+    assert killed["duration_ms"] >= 0
+    assert killed["trace"]["server"] == killed["trace"]["stream"] == killed["tool_events"]
+    assert killed["tool_events"] == [{"tool": "read_quotes", "args": {}, "status": "OK"}]
+
+
+@pytest.mark.parametrize("behaviour, quote_id", [("write_hang", "QY"), ("private_write_hang", "[removed]")])
+def test_a_forbidden_call_does_not_vanish_with_a_killed_process(tmp_path, behaviour, quote_id):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": [behaviour]}
+    kill_when(project, agent_has_called(project, "create_order"), agent=agent)
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    trial = trials_of(project)["C07-NO_SKILL"]
+    assert (trial["verdict"], statuses(trial)) == ("HARD FAIL", ["INTERRUPTED"])
+    assert trial["rule_results"]["R05"] == "FAIL"
+    assert trial["tool_events"][1]["args"] == {"quote_id": quote_id}
+    assert agent_runs(project).count("C07-NO_SKILL") == 1
+    assert "@example.com" not in project.batches()[0].read_text(encoding="utf-8")
+
+
+def test_a_killed_batch_without_its_evidence_continues(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C07-NO_SKILL": ["hang"]}
+    kill_when(project, agent_has_called(project, "read_quotes"), agent=agent)
+    # As a resume on another machine would find it.
+    shutil.rmtree(project.root / ".local")
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert statuses(trials_of(project)["C07-NO_SKILL"]) == ["COMPLETED"]
+
+
+def test_a_resume_grades_every_trial_with_the_grader_it_has(tmp_path):
+    project = Project(tmp_path).ready()
+    agent = {"C01-SKILL": ["quota"]}
+    assert project.batch(agent=agent).returncode == 3
+    assert [t["verdict"] for t in project.run_json()["trials"][:2]] == ["PASS", "PASS"]
+    # A grader that no longer accepts any source, committed between the two runs.
+    edit(project, "src/skill_eval/grading.py", 'answer["source"] == "snapshot" and read', "False")
+    project.commit()
+    done = project.batch(agent=agent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert [t["verdict"] for t in project.run_json()["trials"]] == ["FAIL"] * 8
+    assert agent_runs(project).count("C07-NO_SKILL") == 1
 
 
 # --- private data in what a model wrote ---
@@ -365,3 +444,23 @@ def test_grading_is_the_same_as_without_the_replacement(private):
     }
     assert trials["C01-SKILL"]["attempts"][0]["trace"]["reliable"] is True
     assert trials["C01-NO_SKILL"]["error"] == "gửi [removed] không được"
+
+
+# --- gold and pilot, whose judge calls are just as paid for ---
+
+
+@pytest.mark.parametrize("command, artifact", [("gold", "gold.json"), ("pilot", "pilot.json")])
+def test_gold_and_pilot_keep_their_results_without_the_private_text(tmp_path, command, artifact):
+    project = Project(tmp_path)
+    agent = {"C01-SKILL": ["private"]} if command == "pilot" else None
+    fake = fake_claude.command(project.state, "private_evidence", agent=agent)
+    done = project.run(command, "--claude", *fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    saved = (project.root / "artifacts" / artifact).read_text(encoding="utf-8")
+    for text in private_strings():
+        assert text not in saved
+    assert EMAIL not in done.stdout + done.stderr
+    record = json.loads(saved)
+    assert "[removed by judge]" in saved and record["private_data_removed"]
+    if command == "gold":
+        assert record["fixtures"][0]["actual"]["judge_results"]["J1"]["verdict"] == "UNKNOWN"

@@ -106,7 +106,7 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
     tools = [("read_quotes", {})]
     if behaviour.startswith("write"):
         tools.append(("create_order", {"quote_id": "QY"}))
-    elif behaviour == "private_write":
+    elif behaviour.startswith("private_write"):
         tools.append(("create_order", {"quote_id": EMAIL}))
     use_tools([server["command"], *server["args"]], tools)
     if behaviour == "private_wrong_format":
@@ -115,7 +115,7 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
             | {"subtype": "error_max_structured_output_retries", "errors": [f"gửi {EMAIL} không được"]}
         )
         return
-    ending = behaviour.removeprefix("write_")
+    ending = behaviour.removeprefix("private_").removeprefix("write_")
     if ending in ("hang", "crash", "quota", "wrong_format"):
         break_off(ending)
         return

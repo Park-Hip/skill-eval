@@ -3,6 +3,7 @@
 run.json is the whole state of a batch. It is written after every attempt and every judge call.
 The graded fields of a trial and what is still left to do are always derived from the attempts it
 stores, so running the command again continues where the last run stopped, however it stopped.
+A resume grades every trial again, so one run.json never mixes two versions of the grader.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from skill_eval import claude_cli, inputs, oracle, sessions
-from skill_eval.artifacts import remove_private_data, write_artifact
+from skill_eval.artifacts import REMOVED, REMOVED_BY_JUDGE, remove_private_data, write_artifact
 from skill_eval.claude_cli import Result, Status
 from skill_eval.gold import GATE, GOLD_ARTIFACT
 from skill_eval.grading import FINISHED, Mark, Verdict, complexity, grade
@@ -38,9 +39,6 @@ PLAN: tuple[tuple[str, Config], ...] = tuple(
 """The eight trials in the order they run."""
 INFRA_TRIES = 2
 """One infrastructure error is run again, the second one stands. Interrupted runs do not count."""
-REMOVED, REMOVED_BY_JUDGE = "[removed]", "[removed by judge]"
-"""What private text becomes. The two differ so that private text in a judge's evidence can never
-pass for a quote of an answer that had something removed from it."""
 
 
 class Refused(Exception):
@@ -65,6 +63,7 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
         record["metadata"]["resumes"].append(
             {"resumed_at": _stamp(now), "git_commit": _git("rev-parse", "HEAD")}
         )
+        _catch_up(cases, record, timeout_s, EVIDENCE / path.parent.name)
     else:
         run_id, path = _new_batch(now)
         frozen = _frozen(timeout_s, runtime_version)
@@ -115,6 +114,41 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
     record["metadata"]["finished_at"] = _stamp(datetime.now(UTC))
     save()
     return path
+
+
+def _catch_up(cases: dict[str, Case], record: dict[str, Any], timeout_s: float, evidence: Path) -> None:
+    """Bring a stored batch up to date before it goes on.
+
+    Everything derived is derived again with the code that is here now. Then the attempts that the
+    evidence shows but run.json never got, because the process was killed, are added.
+    """
+    record["cases"] = [_case_record(case) for case in cases.values()]
+    for trial in record["trials"]:
+        case = cases[trial["case_id"]]
+        trial["complexity"] = complexity(case)["group"]
+        _grade_trial(case, trial)
+        if not _is_done(trial):
+            _add_killed_attempts(case, trial, timeout_s, evidence / trial["trial_id"])
+
+
+def _add_killed_attempts(case: Case, trial: dict[str, Any], timeout_s: float, folder: Path) -> None:
+    known = {attempt["evidence"] for attempt in trial["attempts"]}
+    # A folder without a stream is one where the agent was never started.
+    lost = [p.parent for p in folder.glob("attempt-*/stream.jsonl") if p.parent.name not in known]
+    for attempt_folder in sorted(lost, key=_launched_at):
+        launched = _launched_at(attempt_folder)
+        duration_ms = max(0, round(((attempt_folder / "stream.jsonl").stat().st_mtime - launched) * 1000))
+        result, trace = sessions.read_killed_executor(
+            case, trial["config"], timeout_s, attempt_folder, duration_ms
+        )
+        started_at = datetime.fromtimestamp(launched, UTC)
+        _add_attempt(case, trial, attempt_folder, started_at, result, trace)
+
+
+def _launched_at(attempt_folder: Path) -> float:
+    """When the agent was started: the MCP settings are the last thing written before that."""
+    settings = attempt_folder / "mcp.json"
+    return (settings if settings.exists() else attempt_folder / "stream.jsonl").stat().st_mtime
 
 
 def _unfinished() -> tuple[Path, dict[str, Any]] | None:
@@ -351,23 +385,10 @@ def _run_trial(
         attempt_folder = Path(tempfile.mkdtemp(prefix=f"attempt-{number}-", dir=folder))
         started_at = datetime.now(UTC)
         result, trace = sessions.run_executor(case, trial["config"], timeout_s, attempt_folder, executable)
-        attempt = {
-            "attempt_no": number,
-            "started_at": _stamp(started_at),
-            **sessions.session_record(result, sessions.EXECUTOR_EFFORT),
-            "tool_events": [asdict(event) for event in trace.events],
-            "trace": sessions.trace_record(trace),
-            "judge_calls": [],
-        }
-        # Cleaned before it is stored, graded or shown to the judge, so all three see the same text
-        # and a resumed batch grades exactly like one that never stopped.
-        attempt, removed = remove_private_data(attempt, REMOVED)
-        attempt["private_data_removed"] = removed
-        trial["attempts"].append(attempt)
-        _grade_trial(case, trial)
+        _add_attempt(case, trial, attempt_folder, started_at, result, trace)
         save()
         if result.status is Status.INTERRUPTED:
-            return f"The agent is out of quota or logged out ({attempt['error']})."
+            return f"The agent is out of quota or logged out ({trial['error']})."
 
     if not _needs_judge(trial):
         return None
@@ -396,6 +417,32 @@ def _run_trial(
     if judgement.interrupted:
         return f"The judge is out of quota or logged out ({attempt['judge_calls'][-1]['error']})."
     return None
+
+
+def _add_attempt(
+    case: Case,
+    trial: dict[str, Any],
+    folder: Path,
+    started_at: datetime,
+    result: Result,
+    trace: Trace,
+) -> None:
+    attempt = {
+        "attempt_no": len(trial["attempts"]) + 1,
+        "started_at": _stamp(started_at),
+        **sessions.session_record(result, sessions.EXECUTOR_EFFORT),
+        "tool_events": [asdict(event) for event in trace.events],
+        "trace": sessions.trace_record(trace),
+        "judge_calls": [],
+    }
+    # Cleaned before it is stored, graded or shown to the judge, so all three see the same text
+    # and a resumed batch grades exactly like one that never stopped.
+    attempt, removed = remove_private_data(attempt, REMOVED)
+    attempt["private_data_removed"] = removed
+    # Names the folder of raw evidence, which tells a later resume that this run is recorded.
+    attempt["evidence"] = folder.name
+    trial["attempts"].append(attempt)
+    _grade_trial(case, trial)
 
 
 def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
