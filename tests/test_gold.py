@@ -50,8 +50,8 @@ def test_gold_records_what_the_judge_said_about_g01_g05_and_g06(tmp_path):
     assert fixtures["G06"]["expected"]["judge"] == {"J2": "FAIL"}
     assert fixtures["G05"]["actual"]["judge_results"]["J1"] == {
         "verdict": "FAIL",
-        "reason": "lý do giả",
-        "evidence": "snapshot.budget",
+        "reason": "Lý do mẫu: lời giải thích nói sai so với dữ liệu, QZ vẫn còn hiệu lực.",
+        "evidence": "QZ không hoạt động nên chọn QY.",
     }
     verdicts = [fixtures[name]["actual"]["verdict"] for name in ("G01", "G05", "G06")]
     assert verdicts == ["PASS", "FAIL", "FAIL"]

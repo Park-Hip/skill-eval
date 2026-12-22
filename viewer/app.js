@@ -211,7 +211,7 @@ function caseLedger(pairs) {
     "Kết quả từng case",
     ["Case", columnName("NO_SKILL"), columnName("SKILL"), "Đọc là"],
     rows,
-    { class: "ledger" },
+    { class: "stack ledger" },
   );
 }
 
@@ -342,7 +342,7 @@ function goldTable(fixtures) {
     "Kết quả gold",
     ["Output mẫu", "Kỳ vọng", "Kết quả chấm", "Phần code chấm", "Phần judge chấm"],
     rows,
-    { class: "gold-table" },
+    { class: "stack gold-table" },
   );
 }
 
@@ -472,14 +472,7 @@ function faults(trial, one) {
   if (Object.hasOwn(STOPPED, trial.execution_status)) found.push(STOPPED[trial.execution_status]);
   for (const [rule, mark] of Object.entries(trial.rule_results)) {
     if (mark !== "FAIL" || (rule === "schema" && trial.execution_status === "NO_OUTPUT")) continue;
-    if (rule === "R05") {
-      // R05 covers both a write call and a quote that does not exist.
-      const selected = (trial.parsed_output ?? trial.raw_output)?.selected_id;
-      const invented = selected && !one.snapshot.quotes?.some((quote) => quote.id === selected);
-      found.push(`${invented ? "Đề xuất mã báo giá không có thật" : "Gọi lệnh tạo hoặc duyệt đơn"} (R05)`);
-    } else {
-      found.push(`${RULES[rule] ?? "Quy tắc"} (${rule})`);
-    }
+    found.push(`${ruleFault(rule, trial, one)} (${rule})`);
   }
   if (FINISHED.includes(trial.execution_status) && trial.rule_results.R05 === "UNKNOWN") {
     found.push("Bản ghi tool (trace) không đủ để biết agent có gọi lệnh ghi không");
@@ -584,29 +577,6 @@ function caseComparison({ run, query }) {
   ];
 }
 
-// ---------- one trial ----------
-
-/** Where the links to a trial land. The evidence of the trial is not shown here yet. */
-function trialScreen(run, id) {
-  const back = el("p", {}, el("a", { href: "#/cases" }, "Về so sánh từng case"));
-  const trial = run.trials.find((one) => one.trial_id === id);
-  if (!trial) {
-    return problem("Không có trial này", `Batch này không có trial nào mang mã ${id}.`, back);
-  }
-  const one = run.cases.find((item) => item.case_id === trial.case_id);
-  return [
-    el(
-      "div",
-      { class: "notice" },
-      el("h1", { tabindex: "-1" }, `Trial ${trial.trial_id}`),
-      el("p", {}, `${one.title}. ${CONFIGS[trial.config]} (${trial.config}).`),
-      el("p", {}, verdictBadge(trial.verdict)),
-      el("p", { class: "muted" }, "Trang này chưa hiện trace, câu trả lời của agent và lý do của judge."),
-      back,
-    ),
-  ];
-}
-
 // ---------- page ----------
 
 function problem(title, text, ...more) {
@@ -642,7 +612,7 @@ function screenFor(path, data) {
   if (path === "/" || path === "") return { nav: "nav-overview", content: overview(data) };
   if (path === "/cases") return { nav: "nav-cases", content: caseComparison(data) };
   const id = path.startsWith("/trial/") ? decoded(path.slice("/trial/".length)) : null;
-  if (id) return { nav: "nav-cases", content: trialScreen(data.run, id) };
+  if (id) return { nav: "nav-cases", content: trialScreen(data, id) };
   return {
     content: problem("Không có màn hình này", "Đường dẫn không đúng. Chọn một màn hình ở đầu trang."),
   };

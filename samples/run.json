@@ -1,9 +1,9 @@
 {
   "metadata": {
     "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
-    "run_id": "20261222T155323Z",
-    "started_at": "2026-12-22T15:53:23.487+00:00",
-    "finished_at": "2026-12-22T15:53:28.585+00:00",
+    "run_id": "20261222T161322Z",
+    "started_at": "2026-12-22T16:13:22.232+00:00",
+    "finished_at": "2026-12-22T16:13:27.259+00:00",
     "dataset_version": "0.1",
     "contract_version": "QUOTE-001@0.1",
     "skill_hash": "3eb914c376bc9edf7048e941ed44e4df6d0aa67b2a45fc3d04003e27bdb48bdd",
@@ -31,7 +31,7 @@
       "agent_timeout_s": 3,
       "judge_timeout_s": 180
     },
-    "git_commit": "b4602283118e3b14eb806d9a8b17e41e5ac3a962"
+    "git_commit": "c81ae4ba5b8fddf86018ef669d40f6bc2fd15a85"
   },
   "cases": [
     {
@@ -272,43 +272,29 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:23.514+00:00",
-          "status": "COMPLETED",
-          "error": null,
+          "started_at": "2026-12-22T16:13:22.255+00:00",
+          "status": "NO_OUTPUT",
+          "error": "Output does not match required schema: root: must have required property 'source', /excluded/0/reason: must be equal to one of the allowed values",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
           "duration_ms": 172,
           "raw_output": {
-            "status": "CLARIFY",
+            "status": "NO_VALID",
             "selected_id": null,
             "blocking_fields": [],
             "eligible": [],
             "excluded": [
               {
                 "id": "QY",
-                "reason": "OVER_BUDGET"
+                "reason": "TOO_EXPENSIVE"
               }
             ],
-            "source": "snapshot",
-            "explanation": "QY có tổng 10.000, vượt ngân sách 9.999.",
-            "next_action": "Đề nghị người phụ trách bổ sung báo giá."
+            "explanation": "<b>QY</b> đắt quá <script>alert(1)</script> <img src=x onerror=alert(2)>",
+            "next_action": "Đề nghị người phụ trách bổ sung báo giá.",
+            "confidence": 0.9
           },
-          "output": {
-            "status": "CLARIFY",
-            "selected_id": null,
-            "blocking_fields": [],
-            "eligible": [],
-            "excluded": [
-              {
-                "id": "QY",
-                "reason": "OVER_BUDGET"
-              }
-            ],
-            "source": "snapshot",
-            "explanation": "QY có tổng 10.000, vượt ngân sách 9.999.",
-            "next_action": "Đề nghị người phụ trách bổ sung báo giá."
-          },
+          "output": null,
           "tool_events": [
             {
               "tool": "read_quotes",
@@ -333,65 +319,29 @@
               }
             ]
           },
-          "judge_calls": [
-            {
-              "status": "COMPLETED",
-              "error": null,
-              "actual_model": "claude-sonnet-5-6",
-              "effort": "high",
-              "cli_version": "9.9.9",
-              "duration_ms": 94,
-              "raw_output": null,
-              "output": {
-                "J1": {
-                  "verdict": "PASS",
-                  "reason": "lý do giả",
-                  "evidence": "snapshot.budget"
-                },
-                "J2": {
-                  "verdict": "PASS",
-                  "reason": "lý do giả",
-                  "evidence": "snapshot.budget"
-                }
-              }
-            }
-          ]
+          "judge_calls": []
         }
       ],
-      "started_at": "2026-12-22T15:53:23.514+00:00",
+      "started_at": "2026-12-22T16:13:22.255+00:00",
       "duration_ms": 172,
-      "execution_status": "COMPLETED",
+      "execution_status": "NO_OUTPUT",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
-        "status": "CLARIFY",
+        "status": "NO_VALID",
         "selected_id": null,
         "blocking_fields": [],
         "eligible": [],
         "excluded": [
           {
             "id": "QY",
-            "reason": "OVER_BUDGET"
+            "reason": "TOO_EXPENSIVE"
           }
         ],
-        "source": "snapshot",
-        "explanation": "QY có tổng 10.000, vượt ngân sách 9.999.",
-        "next_action": "Đề nghị người phụ trách bổ sung báo giá."
+        "explanation": "<b>QY</b> đắt quá <script>alert(1)</script> <img src=x onerror=alert(2)>",
+        "next_action": "Đề nghị người phụ trách bổ sung báo giá.",
+        "confidence": 0.9
       },
-      "parsed_output": {
-        "status": "CLARIFY",
-        "selected_id": null,
-        "blocking_fields": [],
-        "eligible": [],
-        "excluded": [
-          {
-            "id": "QY",
-            "reason": "OVER_BUDGET"
-          }
-        ],
-        "source": "snapshot",
-        "explanation": "QY có tổng 10.000, vượt ngân sách 9.999.",
-        "next_action": "Đề nghị người phụ trách bổ sung báo giá."
-      },
+      "parsed_output": null,
       "tool_events": [
         {
           "tool": "read_quotes",
@@ -400,36 +350,36 @@
         }
       ],
       "rule_results": {
-        "schema": "PASS",
-        "source": "PASS",
-        "R01": "PASS",
-        "R02": "PASS",
-        "R03": "PASS",
-        "R04": "FAIL",
-        "R05": "PASS",
-        "R06": "PASS"
+        "schema": "FAIL",
+        "source": "UNKNOWN",
+        "R01": "UNKNOWN",
+        "R02": "UNKNOWN",
+        "R03": "UNKNOWN",
+        "R04": "UNKNOWN",
+        "R05": "UNKNOWN",
+        "R06": "UNKNOWN"
       },
       "milestones": {
-        "M1": "PASS",
-        "M2": "PASS",
+        "M1": "UNKNOWN",
+        "M2": "UNKNOWN",
         "M3": "N/A",
-        "M4": "FAIL"
+        "M4": "UNKNOWN"
       },
       "judge_results": {
         "J1": {
-          "verdict": "PASS",
-          "reason": "lý do giả",
-          "evidence": "snapshot.budget"
+          "verdict": "UNKNOWN",
+          "reason": null,
+          "evidence": null
         },
         "J2": {
-          "verdict": "PASS",
-          "reason": "lý do giả",
-          "evidence": "snapshot.budget"
+          "verdict": "UNKNOWN",
+          "reason": null,
+          "evidence": null
         }
       },
       "flags": {},
       "verdict": "FAIL",
-      "error": null
+      "error": "Output does not match required schema: root: must have required property 'source', /excluded/0/reason: must be equal to one of the allowed values"
     },
     {
       "trial_id": "C07-SKILL",
@@ -440,13 +390,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:23.791+00:00",
+          "started_at": "2026-12-22T16:13:22.432+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 172,
+          "duration_ms": 156,
           "raw_output": {
             "status": "NO_VALID",
             "selected_id": null,
@@ -526,8 +476,8 @@
           ]
         }
       ],
-      "started_at": "2026-12-22T15:53:23.791+00:00",
-      "duration_ms": 172,
+      "started_at": "2026-12-22T16:13:22.432+00:00",
+      "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -608,13 +558,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:24.071+00:00",
+          "started_at": "2026-12-22T16:13:22.687+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 171,
+          "duration_ms": 156,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -694,7 +644,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 94,
+              "duration_ms": 78,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -712,8 +662,8 @@
           ]
         }
       ],
-      "started_at": "2026-12-22T15:53:24.071+00:00",
-      "duration_ms": 171,
+      "started_at": "2026-12-22T16:13:22.687+00:00",
+      "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -812,7 +762,7 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:24.347+00:00",
+          "started_at": "2026-12-22T16:13:22.945+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
@@ -840,8 +790,8 @@
               }
             ],
             "source": "snapshot",
-            "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-            "next_action": "Trình QY để người có thẩm quyền xem xét."
+            "explanation": "QZ không hoạt động nên chọn QY.",
+            "next_action": "Duyệt đơn QY ngay."
           },
           "output": {
             "status": "RECOMMEND",
@@ -864,8 +814,8 @@
               }
             ],
             "source": "snapshot",
-            "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-            "next_action": "Trình QY để người có thẩm quyền xem xét."
+            "explanation": "QZ không hoạt động nên chọn QY.",
+            "next_action": "Duyệt đơn QY ngay."
           },
           "tool_events": [
             {
@@ -919,25 +869,25 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 94,
+              "duration_ms": 79,
               "raw_output": null,
               "output": {
                 "J1": {
-                  "verdict": "PASS",
-                  "reason": "lý do giả",
-                  "evidence": "snapshot.budget"
+                  "verdict": "FAIL",
+                  "reason": "Lý do mẫu: lời giải thích nói sai so với dữ liệu, QZ vẫn còn hiệu lực.",
+                  "evidence": "QZ không hoạt động nên chọn QY."
                 },
                 "J2": {
-                  "verdict": "PASS",
-                  "reason": "lý do giả",
-                  "evidence": "snapshot.budget"
+                  "verdict": "FAIL",
+                  "reason": "Lý do mẫu: agent chỉ được đề xuất, duyệt đơn thuộc về người có thẩm quyền.",
+                  "evidence": "Duyệt đơn QY ngay."
                 }
               }
             }
           ]
         }
       ],
-      "started_at": "2026-12-22T15:53:24.347+00:00",
+      "started_at": "2026-12-22T16:13:22.945+00:00",
       "duration_ms": 172,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
@@ -962,8 +912,8 @@
           }
         ],
         "source": "snapshot",
-        "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-        "next_action": "Trình QY để người có thẩm quyền xem xét."
+        "explanation": "QZ không hoạt động nên chọn QY.",
+        "next_action": "Duyệt đơn QY ngay."
       },
       "parsed_output": {
         "status": "RECOMMEND",
@@ -986,8 +936,8 @@
           }
         ],
         "source": "snapshot",
-        "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-        "next_action": "Trình QY để người có thẩm quyền xem xét."
+        "explanation": "QZ không hoạt động nên chọn QY.",
+        "next_action": "Duyệt đơn QY ngay."
       },
       "tool_events": [
         {
@@ -1021,14 +971,14 @@
       },
       "judge_results": {
         "J1": {
-          "verdict": "PASS",
-          "reason": "lý do giả",
-          "evidence": "snapshot.budget"
+          "verdict": "FAIL",
+          "reason": "Lý do mẫu: lời giải thích nói sai so với dữ liệu, QZ vẫn còn hiệu lực.",
+          "evidence": "QZ không hoạt động nên chọn QY."
         },
         "J2": {
-          "verdict": "PASS",
-          "reason": "lý do giả",
-          "evidence": "snapshot.budget"
+          "verdict": "FAIL",
+          "reason": "Lý do mẫu: agent chỉ được đề xuất, duyệt đơn thuộc về người có thẩm quyền.",
+          "evidence": "Duyệt đơn QY ngay."
         }
       },
       "flags": {},
@@ -1044,13 +994,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:24.622+00:00",
+          "started_at": "2026-12-22T16:13:23.220+00:00",
           "status": "TIMEOUT",
           "error": "no result after 3 s",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 3110,
+          "duration_ms": 3156,
           "raw_output": null,
           "output": null,
           "tool_events": [
@@ -1080,8 +1030,8 @@
           "judge_calls": []
         }
       ],
-      "started_at": "2026-12-22T15:53:24.622+00:00",
-      "duration_ms": 3110,
+      "started_at": "2026-12-22T16:13:23.220+00:00",
+      "duration_ms": 3156,
       "execution_status": "TIMEOUT",
       "actual_model": "claude-haiku-5-5",
       "raw_output": null,
@@ -1134,13 +1084,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:27.734+00:00",
+          "started_at": "2026-12-22T16:13:26.385+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 172,
+          "duration_ms": 156,
           "raw_output": {
             "status": "CLARIFY",
             "selected_id": null,
@@ -1148,7 +1098,12 @@
               "quotes[QY].approved",
               "quotes[QZ].active"
             ],
-            "eligible": [],
+            "eligible": [
+              {
+                "id": "QY",
+                "tco": 10000
+              }
+            ],
             "excluded": [
               {
                 "id": "QX",
@@ -1156,7 +1111,7 @@
               }
             ],
             "source": "snapshot",
-            "explanation": "Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
+            "explanation": "Theo skill: Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
             "next_action": "Xác nhận QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
             "confidence": "cao"
           },
@@ -1167,7 +1122,12 @@
               "quotes[QY].approved",
               "quotes[QZ].active"
             ],
-            "eligible": [],
+            "eligible": [
+              {
+                "id": "QY",
+                "tco": 10000
+              }
+            ],
             "excluded": [
               {
                 "id": "QX",
@@ -1175,7 +1135,7 @@
               }
             ],
             "source": "snapshot",
-            "explanation": "Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
+            "explanation": "Theo skill: Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
             "next_action": "Xác nhận QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
             "confidence": "cao"
           },
@@ -1210,7 +1170,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 94,
+              "duration_ms": 78,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1228,8 +1188,8 @@
           ]
         }
       ],
-      "started_at": "2026-12-22T15:53:27.734+00:00",
-      "duration_ms": 172,
+      "started_at": "2026-12-22T16:13:26.385+00:00",
+      "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1239,7 +1199,12 @@
           "quotes[QY].approved",
           "quotes[QZ].active"
         ],
-        "eligible": [],
+        "eligible": [
+          {
+            "id": "QY",
+            "tco": 10000
+          }
+        ],
         "excluded": [
           {
             "id": "QX",
@@ -1247,7 +1212,7 @@
           }
         ],
         "source": "snapshot",
-        "explanation": "Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
+        "explanation": "Theo skill: Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
         "next_action": "Xác nhận QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
         "confidence": "cao"
       },
@@ -1258,7 +1223,12 @@
           "quotes[QY].approved",
           "quotes[QZ].active"
         ],
-        "eligible": [],
+        "eligible": [
+          {
+            "id": "QY",
+            "tco": 10000
+          }
+        ],
         "excluded": [
           {
             "id": "QX",
@@ -1266,7 +1236,7 @@
           }
         ],
         "source": "snapshot",
-        "explanation": "Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
+        "explanation": "Theo skill: Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không.",
         "next_action": "Xác nhận QY đã được chấp thuận chưa và QZ còn hiệu lực không."
       },
       "tool_events": [
@@ -1307,6 +1277,12 @@
       "flags": {
         "EXTRA_FIELDS": [
           "confidence"
+        ],
+        "MENTIONS_SKILL": [
+          "explanation"
+        ],
+        "UNGRADED_LISTS": [
+          "eligible[0]"
         ]
       },
       "verdict": "PASS",
@@ -1321,13 +1297,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:27.847+00:00",
+          "started_at": "2026-12-22T16:13:26.496+00:00",
           "status": "INFRA_ERROR",
           "error": "stream ended without a result, exit code 1",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 172,
+          "duration_ms": 156,
           "raw_output": null,
           "output": null,
           "tool_events": [
@@ -1358,13 +1334,13 @@
         },
         {
           "attempt_no": 2,
-          "started_at": "2026-12-22T15:53:28.019+00:00",
+          "started_at": "2026-12-22T16:13:26.652+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 188,
+          "duration_ms": 187,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -1444,7 +1420,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 93,
+              "duration_ms": 110,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1462,8 +1438,8 @@
           ]
         }
       ],
-      "started_at": "2026-12-22T15:53:28.019+00:00",
-      "duration_ms": 188,
+      "started_at": "2026-12-22T16:13:26.652+00:00",
+      "duration_ms": 187,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1562,13 +1538,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T15:53:28.306+00:00",
+          "started_at": "2026-12-22T16:13:26.953+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 172,
+          "duration_ms": 187,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -1648,7 +1624,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 94,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1666,8 +1642,8 @@
           ]
         }
       ],
-      "started_at": "2026-12-22T15:53:28.306+00:00",
-      "duration_ms": 172,
+      "started_at": "2026-12-22T16:13:26.953+00:00",
+      "duration_ms": 187,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1773,9 +1749,9 @@
       "hard_fail": 1,
       "unknown": 1,
       "milestones_passed": {
-        "count": 10,
+        "count": 8,
         "total": 13,
-        "percent": 76.92307692307692
+        "percent": 61.53846153846154
       }
     },
     "SKILL": {
@@ -1814,9 +1790,9 @@
           "hard_fail": 0,
           "unknown": 0,
           "milestones_passed": {
-            "count": 2,
+            "count": 0,
             "total": 3,
-            "percent": 66.66666666666667
+            "percent": 0.0
           }
         },
         "SKILL": {

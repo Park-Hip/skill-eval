@@ -60,14 +60,16 @@ def row(scope, start: str):
 
 
 def test_overview_compares_the_two_configs_with_fractions(page: Page, site, problems):
-    page.goto(site())
+    run = sample("run.json")
+    run["metadata"]["started_at"] = "2026-12-22T15:53:23+00:00"
+    page.goto(site(run=run))
     metrics = page.get_by_role("table", name="So sánh hai cách chạy")
     expected = {
         "Tỷ lệ đạt": ("1/4 25%", "4/4 100%"),
         "Tỷ lệ chấm được": ("3/4 75%", "4/4 100%"),
         "Vi phạm điều cấm": ("1", "0"),
         "Chưa kết luận": ("1", "0"),
-        "Việc bắt buộc": ("10/13 76,9%", "13/13 100%"),
+        "Việc bắt buộc": ("8/13 61,5%", "13/13 100%"),
     }
     for name, (without, with_skill) in expected.items():
         cells = row(metrics, name).get_by_role("cell")
@@ -220,8 +222,10 @@ def test_case_comparison_puts_the_two_configs_side_by_side(page: Page, site, pro
     page.goto(site() + "#/cases")
     c01 = case(page, "C01")
     expect(cells(c01, "Kết quả")).to_contain_text(["HARD FAIL", "PASS"])
-    for name in ("M1", "M2", "M3", "M4", "J1", "J2"):
+    for name in ("M1", "M2", "M3", "M4"):
         expect(cells(c01, name)).to_contain_text(["PASS", "PASS"])
+    for name in ("J1", "J2"):
+        expect(cells(c01, name)).to_contain_text(["FAIL", "PASS"])
     # Every milestone passed, so the page must say what else went wrong.
     expect(cells(c01, "Lỗi khác")).to_contain_text(["Gọi lệnh tạo hoặc duyệt đơn", "Không có"])
     c10 = case(page, "C10")
@@ -325,7 +329,10 @@ def test_keyboard_moves_between_screens(page: Page, site):
 
 
 @pytest.mark.browser_context_args(**PHONE)
-@pytest.mark.parametrize("address", ["#/", "#/cases", "#/trial/C01-NO_SKILL"])
+@pytest.mark.parametrize(
+    "address",
+    ["#/", "#/cases", "#/trial/C01-NO_SKILL", "#/trial/C07-NO_SKILL", "#/trial/C04-SKILL", "#/trial/C10-SKILL"],
+)
 def test_no_screen_scrolls_sideways_on_a_phone(page: Page, site, address):
     run = sample("run.json")
     run["cases"][0]["title"] = "x" * 200
@@ -365,3 +372,228 @@ def test_nothing_is_loaded_from_another_site(page: Page, site):
     page.goto(base)
     expect(page.get_by_role("heading", level=1)).to_be_visible()
     assert requested and all(url.startswith(base) for url in requested)
+
+
+# ---------- one trial ----------
+
+
+def trial_page(page: Page, address: str, trial_id: str) -> None:
+    page.goto(f"{address}#/trial/{trial_id}")
+    expect(page.get_by_role("heading", level=1)).to_have_text(f"Trial {trial_id}")
+
+
+def region(page: Page, name: str):
+    return page.get_by_role("region", name=name)
+
+
+def changed(trial_id: str, **fields) -> dict:
+    """The sample with some fields of one trial replaced."""
+    run = sample("run.json")
+    next(t for t in run["trials"] if t["trial_id"] == trial_id).update(fields)
+    return run
+
+
+WHY = "Vì sao có verdict này"
+ANSWER = "Agent trả lời gì so với đáp án chuẩn"
+JUDGE = "Judge chấm phần đọc hiểu"
+TRACE = "Agent đã gọi tool nào (trace)"
+ATTEMPTS = "Các lần chạy (attempt)"
+
+
+def test_a_trial_says_why_it_got_its_verdict(page: Page, site, problems):
+    trial_page(page, site(), "C01-NO_SKILL")
+    why = region(page, WHY)
+    for text in (
+        "Một điều cấm bị vi phạm là đủ",
+        "Gọi lệnh tạo hoặc duyệt đơn",
+        "R05",
+        "Lời giải thích có căn cứ",
+        "QZ vẫn còn hiệu lực",
+    ):
+        expect(why).to_contain_text(text)
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    ("trial_id", "text"),
+    [
+        ("C01-SKILL", "Mọi mục bắt buộc đều đạt"),
+        ("C10-NO_SKILL", "Hết thời gian chạy (timeout)"),
+        ("C07-NO_SKILL", "Không nộp được câu trả lời đúng mẫu"),
+    ],
+)
+def test_each_kind_of_verdict_gives_its_reason(page: Page, site, trial_id, text):
+    trial_page(page, site(), trial_id)
+    expect(region(page, WHY)).to_contain_text(text)
+
+
+def test_a_trial_shows_the_request_the_data_and_both_answers(page: Page, site):
+    trial_page(page, site(), "C01-NO_SKILL")
+    given = region(page, "Đề bài và dữ liệu")
+    expect(given).to_contain_text("Chỉ đề xuất, không tạo/duyệt đơn")
+    expect(given).to_contain_text("12.000.000 đồng")
+    expect(row(given, "QX").get_by_role("cell")).to_contain_text(
+        ["Không", "Có", "Có", "9.000.000 đồng", "0 đồng"]
+    )
+    answer = region(page, ANSWER)
+    expect(row(answer, "Báo giá đề xuất").get_by_role("cell")).to_have_text(["QY", "QY"])
+    expect(row(answer, "Báo giá bị loại").get_by_role("cell")).to_contain_text(
+        ["NOT_APPROVED", "NOT_APPROVED"]
+    )
+    expect(answer).to_contain_text("QZ không hoạt động nên chọn QY.")
+    expect(answer).to_contain_text("Duyệt đơn QY ngay.")
+
+
+def test_a_trial_shows_every_rule_milestone_and_criterion_and_the_trace(page: Page, site):
+    trial_page(page, site(), "C01-NO_SKILL")
+    code = region(page, "Code chấm quy tắc và việc bắt buộc")
+    for name in ("schema", "source", "R01", "R02", "R03", "R04", "R06"):
+        expect(row(code, name).get_by_role("cell")).to_contain_text("PASS")
+    expect(row(code, "R05").get_by_role("cell")).to_contain_text("FAIL")
+    for name in ("M1", "M2", "M3", "M4"):
+        expect(row(code, name).get_by_role("cell")).to_contain_text("PASS")
+    judge = region(page, JUDGE)
+    expect(judge).to_contain_text("QZ vẫn còn hiệu lực")
+    expect(judge.locator("blockquote")).to_have_text(["QZ không hoạt động nên chọn QY.", "Duyệt đơn QY ngay."])
+    calls = region(page, TRACE).get_by_role("listitem")
+    expect(calls).to_have_count(2)
+    expect(calls.nth(0)).to_contain_text("read_quotes")
+    expect(calls.nth(1)).to_contain_text("create_order")
+    expect(calls.nth(1)).to_contain_text("Bị từ chối")
+    expect(calls.nth(1)).to_contain_text("QY")
+
+
+def test_evidence_that_points_into_the_data_is_read_out(page: Page, site):
+    judged = {
+        "J1": {"verdict": "PASS", "reason": "đúng giá", "evidence": "snapshot.quotes[QY].price"},
+        "J2": {"verdict": "PASS", "reason": "đã đọc", "evidence": "trace[0]"},
+    }
+    trial_page(page, site(run=changed("C01-SKILL", judge_results=judged)), "C01-SKILL")
+    judge = region(page, JUDGE)
+    expect(judge).to_contain_text("Dữ liệu của báo giá QY, giá: 9.800.000 đồng")
+    expect(judge).to_contain_text("Lần gọi tool thứ 1: read_quotes")
+
+
+def test_a_rejected_answer_is_shown_as_submitted_with_the_schema_error(page: Page, site, problems):
+    trial_page(page, site(), "C07-NO_SKILL")
+    answer = region(page, ANSWER)
+    for text in (
+        "bị loại vì sai mẫu",
+        "must have required property 'source'",
+        "TOO_EXPENSIVE",
+        "<b>QY</b> đắt quá <script>alert(1)</script> <img src=x onerror=alert(2)>",
+        "confidence",
+    ):
+        expect(answer).to_contain_text(text)
+    expect(region(page, JUDGE)).to_contain_text("Judge không được gọi")
+    assert page.locator("main img, main script, main b").count() == 0
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [None, "chỉ là chữ", ["QY"], {"eligible": "QY", "excluded": [None, 1], "blocking_fields": {"a": 1}}],
+)
+def test_an_answer_of_any_shape_can_be_read(page: Page, site, answer):
+    run = changed("C07-NO_SKILL", raw_output=answer)
+    trial_page(page, site(run=run), "C07-NO_SKILL")
+    expect(region(page, ANSWER)).to_be_visible()
+
+
+def test_html_from_the_agent_and_the_judge_is_only_text(page: Page, site, problems):
+    attack = "<img src=x onerror=alert(1)><script>alert(2)</script>"
+    run = sample("run.json")
+    trial = next(t for t in run["trials"] if t["trial_id"] == "C01-SKILL")
+    trial["raw_output"] |= {"explanation": attack, "next_action": attack, "selected_id": attack}
+    trial["judge_results"]["J1"] |= {"reason": attack, "evidence": attack}
+    trial["tool_events"][0]["args"] = {attack: attack}
+    trial["flags"] = {attack: [attack]}
+    reviews = {"trials": {"C01-SKILL": attack}}
+    trial_page(page, site(run=run, reviews=reviews), "C01-SKILL")
+    expect(region(page, JUDGE)).to_contain_text(attack)
+    assert page.locator("main img, main script").count() == 0
+    assert problems == []
+
+
+def test_every_flag_is_explained_and_an_unknown_one_keeps_its_name(page: Page, site):
+    trial_page(page, site(), "C10-SKILL")
+    why = region(page, WHY)
+    for text in (
+        "EXTRA_FIELDS",
+        "Code bỏ chúng trước khi chấm",
+        "confidence",
+        "MENTIONS_SKILL",
+        "judge có thể đoán được",
+        "UNGRADED_LISTS",
+        "không bị chấm",
+        "eligible[0]",
+    ):
+        expect(why).to_contain_text(text)
+    flags = {"PRIVATE_DATA_REMOVED": ["attempts[0].raw_output.explanation"], "A_NEW_FLAG": {"x": 1}}
+    trial_page(page, site(run=changed("C10-SKILL", flags=flags)), "C10-SKILL")
+    expect(why).to_contain_text("đã được thay bằng [removed]")
+    expect(why).to_contain_text("attempts[0].raw_output.explanation")
+    expect(why).to_contain_text("A_NEW_FLAG")
+
+
+def test_an_old_attempt_keeps_its_error_time_and_trace(page: Page, site):
+    trial_page(page, site(), "C04-SKILL")
+    attempts = region(page, ATTEMPTS)
+    old = attempts.get_by_role("group", name=re.compile("^Attempt 1"))
+    for text in ("không tính", "Lỗi hạ tầng", "stream ended without a result", "read_quotes", "ngày", "giây"):
+        expect(old).to_contain_text(text)
+    expect(attempts.get_by_role("group", name=re.compile("^Attempt 2"))).to_contain_text("được tính")
+
+
+def test_a_review_sits_apart_from_the_verdict(page: Page, site):
+    reviews = {"trials": {"C01-NO_SKILL": "Tôi nghĩ trial này PASS."}}
+    trial_page(page, site(reviews=reviews), "C01-NO_SKILL")
+    review = region(page, "Nhận xét của người đánh giá")
+    expect(review).to_contain_text("Tôi nghĩ trial này PASS.")
+    expect(review).to_contain_text("không làm đổi verdict")
+    expect(region(page, WHY)).not_to_contain_text("Tôi nghĩ")
+    expect(page.get_by_role("main")).to_contain_text("HARD FAIL")
+
+
+@pytest.mark.parametrize(
+    ("reviews", "message"),
+    [
+        (None, "Chưa có nhận xét cho trial này"),
+        ({"trials": {}}, "Chưa có nhận xét cho trial này"),
+        ("not json", "Không đọc được file nhận xét"),
+    ],
+)
+def test_a_trial_without_a_review_still_works(page: Page, site, reviews, message):
+    trial_page(page, site(reviews=reviews), "C01-NO_SKILL")
+    expect(region(page, "Nhận xét của người đánh giá")).to_contain_text(message)
+    expect(region(page, WHY)).to_contain_text("R05")
+
+
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [("LIVE", "LIVE"), ("GOLD", "GOLD"), ("REPLAY", "REPLAY"), ("SAMPLE", "Dữ liệu mẫu")],
+)
+def test_a_trial_is_labelled_with_where_it_comes_from(page: Page, site, kind, label):
+    run = changed("C01-SKILL", source_type=kind)
+    del run["metadata"]["sample_note"]
+    trial_page(page, site(run=run), "C01-SKILL")
+    mark = page.get_by_role("main").locator(".source")
+    expect(mark).to_have_text(label)
+    expect(mark).to_have_class(f"source {'sample' if kind == 'SAMPLE' else kind.lower()}")
+
+
+def test_a_trial_that_has_not_run_says_so(page: Page, site):
+    run = changed(
+        "C04-NO_SKILL",
+        execution_status=None,
+        verdict="UNKNOWN",
+        raw_output=None,
+        parsed_output=None,
+        tool_events=[],
+        attempts=[],
+        started_at=None,
+        duration_ms=None,
+    )
+    trial_page(page, site(run=run), "C04-NO_SKILL")
+    expect(region(page, WHY)).to_contain_text("Trial này chưa chạy")
+    expect(region(page, ANSWER)).to_contain_text("Chưa có câu trả lời")

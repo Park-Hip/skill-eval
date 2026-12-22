@@ -72,6 +72,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: 
 }
 .source.live { color: var(--paper); background: var(--ink); border-color: var(--ink); }
 .source.sample { color: var(--gold); background: var(--gold-bg); border-style: dashed; }
+.source.gold { color: var(--paper); background: var(--gold); border-color: var(--gold); }
+.source.replay { color: var(--ink); background: var(--paper); border-style: double; border-width: 4px; padding: 4px 6px; }
 
 /* ---------- layout ---------- */
 
@@ -136,6 +138,8 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); }
 thead th { font-size: 14px; font-weight: 600; vertical-align: bottom; padding-block: 0 8px; border-bottom: 2px solid var(--ink); }
 th:last-child, td:last-child { padding-right: 0; }
+/* A divider separates rows, so none is drawn under the last one. */
+tbody tr:last-child > * { border-bottom: 0; padding-bottom: 0; }
 tbody th { font-weight: 400; }
 .term { color: var(--soft); font-weight: 400; font-size: 13px; }
 .badge .term { color: inherit; }
@@ -190,15 +194,105 @@ section > table + p { margin-top: 16px; }
 .checks tbody th .plain { font-weight: 700; }
 .checks .check { font-size: 15px; }
 /* Only the verdict is boxed. Milestones and criteria are quieter, so the verdict reads first. */
-.checks tr:not(.verdict-row) .badge { padding: 0; border: 0; background: none; color: var(--soft); }
-.checks tr:not(.verdict-row) .badge.pass { color: var(--pass); }
-.checks tr:not(.verdict-row) .badge.fail { color: var(--fail); }
-.checks tr:not(.verdict-row) .badge .term { display: inline; margin-left: 4px; }
-.checks tr:not(.verdict-row) .badge .plain { display: inline; }
+.checks tr:not(.verdict-row) .badge, .quiet .badge { padding: 0; border: 0; background: none; color: var(--soft); }
+.checks tr:not(.verdict-row) .badge.pass, .quiet .badge.pass { color: var(--pass); }
+.checks tr:not(.verdict-row) .badge.fail, .quiet .badge.fail { color: var(--fail); }
+.checks tr:not(.verdict-row) .badge .term, .quiet .badge .term { display: inline; margin-left: 4px; }
+.checks tr:not(.verdict-row) .badge .plain, .quiet .badge .plain { display: inline; }
 .faults { margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .faults li + li { margin-top: 6px; }
 .checks td .trial-link { display: inline-block; position: relative; text-decoration: underline; font-size: 14px; }
 .checks td .help { display: block; color: var(--soft); font-size: 13px; }
+
+/* ---------- one trial ---------- */
+
+code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+code { overflow-wrap: anywhere; }
+
+.back { font-size: 14px; }
+.about { font-size: 17px; }
+.marks { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.why { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+.why h2 { margin-bottom: 8px; }
+.why h3 { margin-top: 20px; }
+.why > :last-child { margin-bottom: 0; }
+.other { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+
+.reasons { margin: 0 0 12px; padding-left: 20px; max-width: 76ch; }
+.reasons li + li { margin-top: 8px; }
+.detail { display: block; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gate {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--hard);
+  background: var(--hard-bg);
+}
+
+.flags { margin: 0; }
+.flags div + div { margin-top: 10px; }
+.flags dt { font-weight: 700; }
+.flags dd { margin: 0; max-width: 76ch; }
+.where { display: block; color: var(--soft); font-size: 14px; }
+
+section h3 { margin-bottom: 6px; }
+.quoted, blockquote {
+  margin: 0 0 16px;
+  max-width: none;
+  padding: 8px 12px;
+  border-left: 4px solid var(--line);
+  background: var(--ground);
+}
+blockquote p { margin: 0; max-width: none; }
+.cited { margin-bottom: 6px; }
+.cited code { color: var(--soft); }
+.warn > :last-child { margin-bottom: 0; }
+.warn { margin-bottom: 16px; }
+.error { font-size: 14px; }
+
+.plain-list { margin: 0; padding: 0; list-style: none; }
+.plain-list li + li { margin-top: 4px; }
+
+.quotes { margin-top: 16px; }
+.versus { margin-bottom: 20px; }
+.versus th:first-child { width: 24%; }
+.versus th:not(:first-child) { width: 38%; }
+
+.marked + .marked { margin-top: 24px; }
+.marked th:last-child { width: 150px; }
+.marked tbody th { display: flex; gap: 8px; }
+.code-name { font-weight: 700; flex: none; min-width: 52px; }
+
+.criterion + .criterion { border-top: 1px solid var(--line); padding-top: 16px; }
+.criterion p { margin-bottom: 8px; }
+.criterion > :last-child { margin-bottom: 12px; }
+.criterion:last-child > :last-child { margin-bottom: 0; }
+
+.calls { margin: 0; padding-left: 20px; }
+.calls li + li { margin-top: 10px; }
+.outcome { margin-left: 4px; font-size: 14px; font-weight: 600; color: var(--pass); }
+.outcome.refused { color: var(--hard); }
+.calls .help { display: block; color: var(--soft); font-size: 14px; }
+
+.attempt { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+.attempt > :last-child { margin-bottom: 0; }
+.attempt .facts { margin-bottom: 12px; }
+
+.raw { margin-top: 16px; }
+.raw summary { cursor: pointer; color: var(--link); font-size: 14px; }
+.raw pre {
+  margin: 8px 0 0;
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+  background: var(--ground);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 /* ---------- gold, kept apart from the results ---------- */
 
@@ -238,25 +332,30 @@ section.gold { margin-top: 48px; border: 2px dashed var(--gold); background: var
   .facts div, .case .facts div { grid-template-columns: 1fr; gap: 0; }
   .checks th:first-child { width: 32%; }
   .checks th:not(:first-child) { width: 34%; }
-  .checks tr:not(.verdict-row) .badge .term { display: block; margin-left: 0; }
+  .checks tr:not(.verdict-row) .badge .term, .quiet .badge .term { display: block; margin-left: 0; }
   .checks tbody th > .term { display: block; }
   .checks .check { display: block; font-size: 13px; line-height: 1.4; }
 
   /* Rows of the wide tables become blocks, each value under its column name. */
-  .ledger, .ledger tbody, .gold-table, .gold-table tbody { display: block; }
-  .ledger thead, .gold-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ledger tr, .gold-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding-block: 14px; border-bottom: 1px solid var(--line); }
-  .ledger tr:first-child, .gold-table tr:first-child { border-top: 2px solid var(--ink); }
+  .stack, .stack tbody { display: block; }
+  .stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding-block: 14px; border-bottom: 1px solid var(--line); }
+  .stack tr:first-child { border-top: 2px solid var(--ink); }
+  .stack tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
   .gold-table tr { border-bottom-color: #dfd1a3; }
   .gold-table tr:first-child { border-top-color: var(--gold); }
-  .ledger th, .ledger td, .gold-table th, .gold-table td { display: block; width: auto; padding: 0; border: 0; }
-  .ledger th:first-child, .gold-table th:first-child, .ledger th:nth-child(2) { width: auto; }
-  .ledger tbody th, .gold-table tbody th, .ledger .reading-cell { grid-column: 1 / -1; }
-  .ledger td[data-label]::before, .gold-table td[data-label]::before {
+  .stack th, .stack td { display: block; width: auto; padding: 0; border: 0; }
+  .stack th:first-child, .stack th:nth-child(2), .stack th:not(:first-child) { width: auto; }
+  .stack tbody th, .ledger .reading-cell { grid-column: 1 / -1; }
+  .stack td[data-label]::before {
     content: attr(data-label);
     display: block;
     font-size: 13px;
     color: var(--soft);
     margin-bottom: 4px;
   }
+  .versus tbody th { font-weight: 700; }
+  .marked th:last-child { width: 108px; }
+  .marked tbody th { display: table-cell; }
+  .marked .code-name { display: block; }
 }

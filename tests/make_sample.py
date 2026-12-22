@@ -28,10 +28,10 @@ def main() -> None:
     crashed, _ = records_of({"C04-SKILL": ["crash"]})
     record, gold = records_of(
         {
-            "C07-NO_SKILL": ["wrong"],
-            "C01-NO_SKILL": ["write"],
+            "C07-NO_SKILL": ["rejected"],
+            "C01-NO_SKILL": ["careless"],
             "C10-NO_SKILL": ["hang"],
-            "C10-SKILL": ["extra_field"],
+            "C10-SKILL": ["noisy"],
         }
     )
     record["metadata"] = {"sample_note": NOTE} | record["metadata"]
