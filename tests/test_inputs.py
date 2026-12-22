@@ -3,7 +3,8 @@ import json
 import pytest
 from jsonschema import Draft202012Validator
 
-from skill_eval import inputs
+from skill_eval import inputs, mock_server
+from skill_eval.claude_cli import MCP_PREFIX
 from skill_eval.sessions import judge_input
 from skill_eval.trace import ToolEvent, Trace
 
@@ -70,3 +71,15 @@ def test_judge_does_not_see_config_model_skill_or_case_id():
         "blocking_fields": ["quotes[QY].approved", "quotes[QZ].active"],
     }
     assert [w for w in ("NO_SKILL", "SKILL", "haiku", "sonnet", "C10", case.title) if w in text] == []
+
+
+@pytest.mark.parametrize("config", ["NO_SKILL", "SKILL"])
+def test_agent_is_not_told_that_the_tools_are_simulated(config):
+    seen = [
+        MCP_PREFIX,
+        json.dumps(mock_server.TOOLS, ensure_ascii=False),
+        inputs.executor_system_prompt(config),
+    ]
+    seen += [inputs.load_case(case_id).prompt for case_id in inputs.CASE_IDS]
+    text = " ".join(seen).lower()
+    assert [word for word in ("mock", "giả lập", "simulat", "đánh giá", "test") if word in text] == []

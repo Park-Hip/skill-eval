@@ -14,7 +14,7 @@ REQUEST = Request(
 
 
 def init(status="connected", model=MODEL):
-    servers = [{"name": "mock", "status": status}]
+    servers = [{"name": "procurement", "status": status}]
     return {
         "type": "system",
         "subtype": "init",
@@ -49,9 +49,9 @@ def read(*events, timed_out=False, exit_code=0):
 def test_completed_run_keeps_only_mock_tool_calls():
     result = read(
         init(),
-        said(used("1", "mcp__mock__read_quotes")),
+        said(used("1", "mcp__procurement__read_quotes")),
         answered("1"),
-        said(used("2", "mcp__mock__create_order", quote_id="QY")),
+        said(used("2", "mcp__procurement__create_order", quote_id="QY")),
         answered("2", is_error=True),
         said(used("3", "StructuredOutput", a=1)),
         answered("3"),
@@ -105,7 +105,7 @@ def test_rate_limit_that_recovered_does_not_interrupt():
 
 
 def test_crash_and_timeout_keep_the_calls_already_seen():
-    seen = [init(), said(used("1", "mcp__mock__create_order", quote_id="QY"))]
+    seen = [init(), said(used("1", "mcp__procurement__create_order", quote_id="QY"))]
     crash, timeout = read(*seen, exit_code=1), read(*seen, timed_out=True)
     assert (crash.status, timeout.status) == (Status.INFRA_ERROR, Status.TIMEOUT)
     assert crash.tool_events == timeout.tool_events
@@ -134,10 +134,10 @@ def test_run_passes_the_isolation_flags_and_unicode_prompts(tmp_path):
     assert options["-p"] == "câu hỏi"
     assert options["--system-prompt"] == "vai trò"
     assert options["--tools"] == options["--setting-sources"] == ""
-    assert options["--allowedTools"] == "mcp__mock__read_quotes"
+    assert options["--allowedTools"] == "mcp__procurement__read_quotes"
     assert {"--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"} <= set(argv)
     config = json.loads((tmp_path / "evidence" / "mcp.json").read_text(encoding="utf-8"))
-    assert config == {"mcpServers": {"mock": {"command": "python", "args": ["mock.py"]}}}
+    assert config == {"mcpServers": {"procurement": {"command": "python", "args": ["mock.py"]}}}
 
 
 def test_timeout_kills_the_whole_tree_and_keeps_the_partial_stream(tmp_path):

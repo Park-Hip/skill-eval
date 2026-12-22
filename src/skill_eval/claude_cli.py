@@ -16,7 +16,8 @@ from typing import Any
 
 from skill_eval.trace import ToolEvent
 
-MCP_SERVER = "mock"
+# The agent sees this name in every tool, so it must not reveal that the tools are simulated.
+MCP_SERVER = "procurement"
 MCP_PREFIX = f"mcp__{MCP_SERVER}__"
 
 ENV_ALLOWLIST = frozenset(

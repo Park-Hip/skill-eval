@@ -53,7 +53,7 @@ def handle(request: dict[str, Any], snapshot: dict[str, Any], record) -> dict[st
             "result": {
                 "protocolVersion": params["protocolVersion"],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "mock", "version": "0.1"},
+                "serverInfo": {"name": "procurement", "version": "0.1"},
             }
         }
     if method == "ping":
