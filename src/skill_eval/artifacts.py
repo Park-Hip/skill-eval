@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -29,4 +30,7 @@ def write_artifact(path: Path, data: dict[str, Any]) -> None:
     if found:
         raise PrivateDataError(f"{path.name} contains private data: {', '.join(found)}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    # Replace in one step, so a killed process never leaves half a file where results were.
+    draft = path.with_name(path.name + ".tmp")
+    draft.write_text(text, encoding="utf-8", newline="\n")
+    os.replace(draft, path)

@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 
-import fake_judge
+import fake_claude
 
 from skill_eval import gold, inputs
 
@@ -14,7 +14,7 @@ def run_command(tmp_path, *plan):
     artifact = tmp_path / "gold.json"
     command = [sys.executable, "-m", "skill_eval", "gold", "--out", str(artifact)]
     command += ["--evidence", str(tmp_path / "evidence")]
-    command += ["--claude", *fake_judge.command(tmp_path / "fake", *plan)]
+    command += ["--claude", *fake_claude.command(tmp_path / "fake", *plan)]
     done = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60)
     record = json.loads(artifact.read_text(encoding="utf-8"))
     return done, record, {fixture["id"]: fixture for fixture in record["fixtures"]}
@@ -59,7 +59,7 @@ def test_gold_records_what_the_judge_said_about_g01_g05_and_g06(tmp_path):
     assert [call["cli_version"] for call in fixtures["G01"]["judge"]["calls"]] == ["9.9.9"]
 
     # The judge is told nothing about which fixture or case it is reading.
-    for arguments in fake_judge.calls(tmp_path / "fake"):
+    for arguments in fake_claude.calls(tmp_path / "fake"):
         prompt = arguments[arguments.index("-p") + 1]
         assert [word for word in ("G0", "C01", "C10", "SKILL", "haiku") if word in prompt] == []
 
@@ -84,7 +84,7 @@ def test_quota_loss_stops_the_judge_calls_and_is_reported(tmp_path):
     done, record, fixtures = run_command(tmp_path, "quota")
     assert done.returncode == 3, done.stdout + done.stderr
     assert record["judge_interrupted"] == "API status 429"
-    assert len(fake_judge.calls(tmp_path / "fake")) == 1
+    assert len(fake_claude.calls(tmp_path / "fake")) == 1
     assert [fixtures[name]["judge"]["mismatch"] for name in ("G01", "G05", "G06")] == [None] * 3
     # Code grading still covers every fixture.
     assert all(fixture["code_match"] for fixture in fixtures.values())
@@ -101,8 +101,18 @@ def test_gold_fails_when_the_grader_gets_g01_wrong(tmp_path, monkeypatch):
         return dataclasses.replace(case, snapshot=case.snapshot | {"budget": 1})
 
     monkeypatch.setattr(inputs, "load_case", broken_c01)
-    executable = fake_judge.command(tmp_path / "fake")
+    executable = fake_claude.command(tmp_path / "fake")
     outcome = gold.run_gold(tmp_path / "gold.json", tmp_path / "evidence", executable)
     assert not outcome.code_correct
     record = json.loads((tmp_path / "gold.json").read_text(encoding="utf-8"))
     assert record["fixtures"][0]["code_match"] is False
+
+
+def test_an_earlier_result_is_kept_and_no_judge_is_asked(tmp_path):
+    run_command(tmp_path)
+    kept = (tmp_path / "gold.json").read_bytes()
+    done, _, _ = run_command(tmp_path, "lenient")
+    assert done.returncode == 1
+    assert "already exists" in done.stderr
+    assert (tmp_path / "gold.json").read_bytes() == kept
+    assert len(fake_claude.calls(tmp_path / "fake")) == 3

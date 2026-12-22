@@ -124,6 +124,25 @@ def run(request: Request, evidence_dir: Path, executable: Sequence[str] = ("clau
     return interpret(events, request, timed_out, process.returncode, duration_ms)
 
 
+def version(executable: Sequence[str] = ("claude",)) -> str | None:
+    """The CLI version, asked without starting a session. None when the CLI does not answer."""
+    try:
+        done = subprocess.run(
+            [*executable, "--version"],
+            env=session_env(os.environ),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    words = done.stdout.split()
+    return words[0] if words else None
+
+
 def session_env(parent: Any) -> dict[str, str]:
     kept = {name: value for name, value in parent.items() if name.upper() in ENV_ALLOWLIST}
     return kept | ENV_FIXED

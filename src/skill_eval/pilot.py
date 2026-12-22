@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from datetime import UTC, datetime
 
 from skill_eval import inputs, sessions
@@ -46,11 +45,7 @@ def run_pilot() -> bool:
         "gate": gate,
         "batch_timeout_s": batch_timeout_s(executor.duration_ms) if completed else None,
         "executor": sessions.session_record(executor, sessions.EXECUTOR_EFFORT),
-        "trace": {
-            "reliable": trace.reliable,
-            "server": None if trace.server is None else [asdict(event) for event in trace.server],
-            "stream": [asdict(event) for event in trace.stream],
-        },
+        "trace": sessions.trace_record(trace),
         "judge": None if judge is None else sessions.session_record(judge, sessions.JUDGE_EFFORT),
     }
     write_artifact(PILOT_ARTIFACT, record)

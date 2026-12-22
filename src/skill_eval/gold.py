@@ -86,6 +86,10 @@ class Outcome:
 
 def run_gold(artifact: Path, evidence_dir: Path, executable: Sequence[str]) -> Outcome:
     """Grade every fixture, asking the real judge about those that expect something of it."""
+    if artifact.exists():
+        raise SystemExit(
+            f"{artifact} already exists. Rename it first, like gold-1.json, so no evidence is lost."
+        )
     started_at = datetime.now(UTC)
     evidence_dir = evidence_dir / started_at.strftime("%Y%m%dT%H%M%SZ")
     records, interrupted = [], None

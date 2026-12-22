@@ -19,6 +19,9 @@ OUTPUT_SCHEMA = ROOT / "schemas" / "output.schema.json"
 JUDGE_SCHEMA = ROOT / "schemas" / "judge.schema.json"
 
 CASE_IDS = ("C07", "C01", "C10", "C04")
+DATASET_VERSION = "0.1"
+CONTRACT_VERSION = "QUOTE-001@0.1"
+RUBRIC_VERSION = "JUDGE-001@0.1"
 Config = Literal["NO_SKILL", "SKILL"]
 
 

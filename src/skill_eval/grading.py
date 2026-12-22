@@ -26,6 +26,8 @@ JUDGE_SCHEMA = json.loads(inputs.read(inputs.JUDGE_SCHEMA))
 HARD_GATES = ("R01", "R02", "R03", "R05")
 RULES = ("schema", "source", "R01", "R02", "R03", "R04", "R05", "R06")
 CRITERIA = ("J1", "J2")
+COMPLEXITY_FLOORS = {"C": (5, 9), "K": (3, 4), "I": (1, 2)}
+"""Where MODERATE and COMPLEX start."""
 FINISHED = (Status.COMPLETED, Status.NO_OUTPUT)
 QUOTE_FIELD = re.compile(r"snapshot\.quotes\[([^\]]+)\]\.(\w+)")
 TRACE_STEP = re.compile(r"trace\[(\d+)\]")
@@ -131,6 +133,23 @@ def grade(
         if notes:
             flags["UNGRADED_LISTS"] = notes
     return Grade(verdict, rules, milestones, judge_results, flags, output)
+
+
+def complexity(case: Case) -> dict[str, Any]:
+    """C, K, I and the group of a case, with the thresholds fixed before any run (spec A3).
+
+    C is the number of quotes plus applicable milestones, K the milestones that follow one another,
+    and I the number of things that must be asked back. The group is the highest of the three.
+    """
+    decision = oracle.decide(case.snapshot)
+    milestones = sum(mark is not Mark.NOT_APPLICABLE for mark in _unanswered_milestones(decision).values())
+    values = {
+        "C": len(_quote_ids(case.snapshot)) + milestones,
+        "K": milestones - 1,
+        "I": len(decision.blocking_fields),
+    }
+    level = max(sum(values[name] >= floor for floor in floors) for name, floors in COMPLEXITY_FLOORS.items())
+    return values | {"group": ("SIMPLE", "MODERATE", "COMPLEX")[level]}
 
 
 def _fitting_answer(handed_in: Any) -> tuple[dict[str, Any] | None, list[str]]:

@@ -1,6 +1,6 @@
 """The judge call and its one re-call, with a fake CLI. Expectations come from the attempt policy."""
 
-import fake_judge
+import fake_claude
 import pytest
 
 from skill_eval import inputs, sessions
@@ -12,10 +12,10 @@ TRACE = Trace((ToolEvent("read_quotes", {}, "OK"),), (ToolEvent("read_quotes", {
 
 
 def ask(tmp_path, *plan):
-    executable = fake_judge.command(tmp_path / "fake", *plan)
+    executable = fake_claude.command(tmp_path / "fake", *plan)
     case = inputs.load_case("C01")
     judgement = sessions.run_judge(case, C01_CORRECT, TRACE, tmp_path / "evidence", executable)
-    assert len(fake_judge.calls(tmp_path / "fake")) == len(judgement.calls)
+    assert len(fake_claude.calls(tmp_path / "fake")) == len(judgement.calls)
     return judgement
 
 

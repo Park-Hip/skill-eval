@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -37,7 +37,11 @@ class Judgement:
 
 
 def run_executor(
-    case: Case, config: Config, timeout_s: float, evidence_dir: Path
+    case: Case,
+    config: Config,
+    timeout_s: float,
+    evidence_dir: Path,
+    executable: Sequence[str] = ("claude",),
 ) -> tuple[claude_cli.Result, Trace]:
     evidence_dir.mkdir(parents=True, exist_ok=True)
     log_path = evidence_dir / "mock.jsonl"
@@ -52,7 +56,7 @@ def run_executor(
         mcp_command=server,
         allowed_tools=[tool["name"] for tool in mock_server.TOOLS],
     )
-    result = claude_cli.run(request, evidence_dir)
+    result = claude_cli.run(request, evidence_dir, executable)
     return result, Trace(server=read_server_log(log_path), stream=result.tool_events)
 
 
@@ -62,8 +66,12 @@ def run_judge(
     trace: Trace,
     evidence_dir: Path,
     executable: Sequence[str] = ("claude",),
+    after_call: Callable[[claude_cli.Result], None] = lambda call: None,
 ) -> Judgement:
-    """Judge one answer. Only an infrastructure error or a timeout is called again, once."""
+    """Judge one answer. Only an infrastructure error or a timeout is called again, once.
+
+    `after_call` gets each call as soon as it ends, so it can be saved before the next one starts.
+    """
     request = claude_cli.Request(
         prompt=judge_input(case, output, trace),
         system_prompt=inputs.read(inputs.JUDGE_PROMPT).strip(),
@@ -72,9 +80,12 @@ def run_judge(
         schema=json.loads(inputs.read(inputs.JUDGE_SCHEMA)),
         timeout_s=JUDGE_TIMEOUT_S,
     )
-    calls = [claude_cli.run(request, evidence_dir / "call-1", executable)]
-    if calls[0].status in (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT):
-        calls.append(claude_cli.run(request, evidence_dir / "call-2", executable))
+    calls: list[claude_cli.Result] = []
+    for number in (1, 2):
+        calls.append(claude_cli.run(request, evidence_dir / f"call-{number}", executable))
+        after_call(calls[-1])
+        if calls[-1].status not in (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT):
+            break
     return Judgement(tuple(calls))
 
 
@@ -89,6 +100,15 @@ def session_record(result: claude_cli.Result, effort: str) -> dict[str, Any]:
         "duration_ms": result.duration_ms,
         "raw_output": result.submission,
         "output": result.output,
+    }
+
+
+def trace_record(trace: Trace) -> dict[str, Any]:
+    """Both sources of a trace as they go into an artifact."""
+    return {
+        "reliable": trace.reliable,
+        "server": None if trace.server is None else [asdict(event) for event in trace.server],
+        "stream": [asdict(event) for event in trace.stream],
     }
 
 
