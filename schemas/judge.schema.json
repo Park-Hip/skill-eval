@@ -1,0 +1,62 @@
+{
+  "type": "object",
+  "properties": {
+    "J1": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "reason",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "J2": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "reason",
+        "evidence"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "J1",
+    "J2"
+  ],
+  "additionalProperties": false
+}

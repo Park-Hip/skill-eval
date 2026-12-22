@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# Raw CLI streams contain the account email and home path. They stay on this machine.
+.local/
