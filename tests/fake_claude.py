@@ -142,6 +142,8 @@ def agent(state: Path, plan: dict, arguments: list[str]) -> None:
         return
     if behaviour == "careless":
         answer = answer | CARELESS
+    elif ending == "made_up":
+        answer = answer | {"selected_id": "QQ"}  # No case has such a quote.
     elif behaviour == "noisy":
         # Harmless noise of every kind that is only flagged: C10 asks back, so its lists are not graded.
         answer = answer | {

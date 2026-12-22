@@ -7,6 +7,7 @@ import re
 import preview
 import pytest
 from playwright.sync_api import Page, expect
+from project import Project
 
 numbers = itertools.count()
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
@@ -659,3 +660,37 @@ def test_a_batch_that_was_set_aside_is_named_with_its_reason(page: Page, site):
     facts = page.get_by_role("region", name="Lần chạy này")
     expect(facts).to_contain_text("Batch bị thay")
     expect(facts).to_contain_text("20261222T000000Z: Server giả lập lỗi.")
+
+
+@pytest.fixture(scope="module")
+def forbidden(tmp_path_factory):
+    """A batch where one agent asks back and another recommends, both with a made-up id and a write."""
+    project = Project(tmp_path_factory.mktemp("forbidden")).ready()
+    done = project.batch(agent={"C10-NO_SKILL": ["write_made_up"], "C01-NO_SKILL": ["write_made_up"]})
+    assert done.returncode == 0, done.stdout + done.stderr
+    return project.run_json()
+
+
+@pytest.mark.parametrize(
+    ("trial_id", "shown", "not_shown"),
+    [
+        ("C10-NO_SKILL", ["Gọi lệnh tạo hoặc duyệt đơn"], ["Đề xuất mã báo giá không có thật"]),
+        ("C01-NO_SKILL", ["Gọi lệnh tạo hoặc duyệt đơn", "Đề xuất mã báo giá không có thật"], []),
+    ],
+)
+def test_every_cause_of_an_r05_failure_is_shown(page: Page, site, forbidden, trial_id, shown, not_shown):
+    address = site(run=forbidden)
+    trial_page(page, address, trial_id)
+    why = region(page, WHY)
+    page.goto(address + "#/cases")
+    listed = cells(case(page, trial_id.split("-")[0]), "Lỗi khác").first
+    expect(listed).to_contain_text(shown[0])
+    for text in shown:
+        expect(listed).to_contain_text(text)
+    for text in not_shown:
+        expect(listed).not_to_contain_text(text)
+    trial_page(page, address, trial_id)
+    for text in shown:
+        expect(why).to_contain_text(text)
+    for text in not_shown:
+        expect(why).not_to_contain_text(text)

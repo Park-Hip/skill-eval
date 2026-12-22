@@ -17,7 +17,7 @@ from skill_eval import inputs
 from skill_eval.artifacts import find_private_data
 from skill_eval.batch import BATCHES, CONFIGS, EVIDENCE, GROUPS, PLAN, Refused, git
 from skill_eval.gold import GOLD_ARTIFACT
-from skill_eval.grading import FINISHED, Verdict
+from skill_eval.grading import FINISHED, MILESTONES, RULES, Flag, Verdict
 
 SITE = inputs.ROOT / "site"
 VIEWER = inputs.ROOT / "viewer"
@@ -35,9 +35,9 @@ def _keys(names: str) -> dict[str, Any]:
 _CALL = _keys("tool args status")
 _SESSION = _keys("status error actual_model effort cli_version duration_ms raw_output output")
 _VERDICTS = {name: _keys("verdict reason evidence") for name in ("J1", "J2")}
-_RULES = _keys("schema source R01 R02 R03 R04 R05 R06")
-_MILESTONES = _keys("M1 M2 M3 M4")
-_FLAGS = _keys("EXTRA_FIELDS MENTIONS_SKILL UNGRADED_LISTS PRIVATE_DATA_REMOVED")
+_RULES = dict.fromkeys(RULES, True)
+_MILESTONES = dict.fromkeys(MILESTONES, True)
+_FLAGS = dict.fromkeys(Flag, True)
 # `evidence` of an attempt is not here: it names a folder on the operator's machine.
 _ATTEMPT = _SESSION | {
     **_keys("attempt_no started_at private_data_removed"),
@@ -51,6 +51,7 @@ _TRIAL = _keys(
 ) | {
     "tool_events": [_CALL],
     "rule_results": _RULES,
+    "r05_causes": True,
     "milestones": _MILESTONES,
     "judge_results": _VERDICTS,
     "flags": _FLAGS,
@@ -89,6 +90,7 @@ _GOLD = _keys("source_type started_at input_hashes judge_model judge_effort judg
             "actual": {
                 "verdict": True,
                 "rule_results": _RULES,
+                "r05_causes": True,
                 "milestones": _MILESTONES,
                 "judge_results": _VERDICTS,
                 "flags": _FLAGS,

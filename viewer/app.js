@@ -471,13 +471,13 @@ const traceInDoubt = (trial) =>
   trial.rule_results.R05 === "UNKNOWN" && trial.attempts?.at(-1)?.trace?.reliable === false;
 
 /** Why a trial is not a PASS, apart from the milestones and judge criteria shown on their own rows. */
-function faults(trial, one) {
+function faults(trial) {
   const found = [];
   if (!trial.execution_status) return ["Chưa chạy"];
   if (Object.hasOwn(STOPPED, trial.execution_status)) found.push(STOPPED[trial.execution_status]);
   for (const [rule, mark] of Object.entries(trial.rule_results)) {
     if (mark !== "FAIL" || (rule === "schema" && trial.execution_status === "NO_OUTPUT")) continue;
-    found.push(`${ruleFault(rule, trial, one)} (${rule})`);
+    found.push(...ruleFaults(rule, trial).map((text) => `${text} (${rule})`));
   }
   if (traceInDoubt(trial)) {
     found.push("Bản ghi tool (trace) không đủ để biết agent có gọi lệnh ghi không");
@@ -502,7 +502,7 @@ function caseCard({ case: one, trials, reading }) {
       {},
       header("Lỗi khác đã thấy"),
       perSide((trial) => {
-        const found = faults(trial, one);
+        const found = faults(trial);
         if (!found.length) return el("span", { class: "muted" }, "Không có");
         return el("ul", { class: "faults" }, found.map((text) => el("li", {}, text)));
       }),

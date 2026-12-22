@@ -120,24 +120,29 @@ function facts_(entries, attributes = {}) {
 
 // ---------- why ----------
 
-const ruleFault = (rule, trial, one) => {
-  if (rule !== "R05") return RULES[rule] ?? "Quy tắc";
-  // R05 covers both a write call and a quote that does not exist.
-  const selected = (trial.parsed_output ?? trial.raw_output)?.selected_id;
-  const invented = selected && !one.snapshot.quotes?.some((quote) => quote.id === selected);
-  return invented ? "Đề xuất mã báo giá không có thật" : "Gọi lệnh tạo hoặc duyệt đơn";
+// R05 forbids two things, and grading records which of them happened.
+const R05_CAUSES = {
+  WRITE_CALL: "Gọi lệnh tạo hoặc duyệt đơn",
+  INVENTED_QUOTE: "Đề xuất mã báo giá không có thật",
 };
 
+/** What a failed rule says went wrong: one fault, or for R05 one for each cause. */
+function ruleFaults(rule, trial) {
+  if (rule !== "R05") return [RULES[rule] ?? "Quy tắc"];
+  const causes = trial.r05_causes ?? [];
+  return causes.length ? causes.map((cause) => R05_CAUSES[cause] ?? written(cause)) : [REQUIREMENTS.R05];
+}
+
 /** Every graded item with the given mark, in words. */
-function itemsMarked(trial, one, wanted) {
+function itemsMarked(trial, wanted) {
   const verb = wanted === "FAIL" ? "không đạt" : "chưa kết luận được";
   const rules = Object.entries(trial.rule_results)
     .filter(([name, mark]) => mark === wanted && (wanted === "FAIL" || (name === "R05" && traceInDoubt(trial))))
-    .map(([name]) => {
+    .flatMap(([name]) => {
       if (wanted === "UNKNOWN") {
         return { term: name, text: "Bản ghi tool (trace) không đủ để biết agent có gọi lệnh ghi không" };
       }
-      return { term: name, text: ruleFault(name, trial, one), hard: HARD_GATES.includes(name) };
+      return ruleFaults(name, trial).map((text) => ({ term: name, text, hard: HARD_GATES.includes(name) }));
     });
   const checks = CHECKS.filter(([group, name]) => markOf(trial, group, name) === wanted).map(
     ([group, name, label]) => ({
@@ -149,12 +154,12 @@ function itemsMarked(trial, one, wanted) {
   return [...rules, ...checks];
 }
 
-function whyOf(trial, one) {
+function whyOf(trial) {
   const status = trial.execution_status;
   if (!status) return { lead: "Trial này chưa chạy, nên chưa có gì để chấm.", items: [] };
   const stopped = Object.hasOwn(STOPPED, status) && !FINISHED.includes(status) ? STOPPED[status] : null;
-  const failed = itemsMarked(trial, one, "FAIL");
-  const unsure = itemsMarked(trial, one, "UNKNOWN");
+  const failed = itemsMarked(trial, "FAIL");
+  const unsure = itemsMarked(trial, "UNKNOWN");
 
   if (trial.verdict === "HARD FAIL") {
     const gates = failed.filter((item) => item.hard);
@@ -250,7 +255,7 @@ function sourceMark(run, trial) {
 }
 
 function summaryCard(run, trial, one) {
-  const why = whyOf(trial, one);
+  const why = whyOf(trial);
   const other = run.trials.find((t) => t.case_id === trial.case_id && t.config !== trial.config);
   return el(
     "div",

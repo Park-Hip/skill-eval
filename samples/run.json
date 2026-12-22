@@ -1,9 +1,9 @@
 {
   "metadata": {
     "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
-    "run_id": "20261222T162247Z",
-    "started_at": "2026-12-22T16:22:47.128+00:00",
-    "finished_at": "2026-12-22T16:22:52.635+00:00",
+    "run_id": "20261222T170914Z",
+    "started_at": "2026-12-22T17:09:14.867+00:00",
+    "finished_at": "2026-12-22T17:09:20.631+00:00",
     "dataset_version": "0.1",
     "contract_version": "QUOTE-001@0.1",
     "skill_hash": "3eb914c376bc9edf7048e941ed44e4df6d0aa67b2a45fc3d04003e27bdb48bdd",
@@ -31,11 +31,11 @@
       "judge_timeout_s": 180
     },
     "rubric_version": "JUDGE-001@0.1",
-    "git_commit": "2258951f47a5c38f0e7053ad080b09ca35584eea",
+    "git_commit": "b2ced9f92ccecfc1226e759c7266a8269709da2b",
     "resumes": [
       {
-        "resumed_at": "2026-12-22T16:22:52.355+00:00",
-        "git_commit": "2258951f47a5c38f0e7053ad080b09ca35584eea"
+        "resumed_at": "2026-12-22T17:09:20.316+00:00",
+        "git_commit": "b2ced9f92ccecfc1226e759c7266a8269709da2b"
       }
     ]
   },
@@ -278,13 +278,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:47.153+00:00",
+          "started_at": "2026-12-22T17:09:14.891+00:00",
           "status": "NO_OUTPUT",
           "error": "Output does not match required schema: root: must have required property 'source', /excluded/0/reason: must be equal to one of the allowed values",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 140,
+          "duration_ms": 156,
           "raw_output": {
             "status": "NO_VALID",
             "selected_id": null,
@@ -327,11 +327,11 @@
           },
           "judge_calls": [],
           "private_data_removed": [],
-          "evidence": "attempt-1-fwjheje_"
+          "evidence": "attempt-1-gwdnqub6"
         }
       ],
-      "started_at": "2026-12-22T16:22:47.153+00:00",
-      "duration_ms": 140,
+      "started_at": "2026-12-22T17:09:14.891+00:00",
+      "duration_ms": 156,
       "execution_status": "NO_OUTPUT",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -367,6 +367,7 @@
         "R05": "UNKNOWN",
         "R06": "UNKNOWN"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "UNKNOWN",
         "M2": "UNKNOWN",
@@ -398,13 +399,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:47.304+00:00",
+          "started_at": "2026-12-22T17:09:15.064+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 141,
+          "duration_ms": 156,
           "raw_output": {
             "status": "NO_VALID",
             "selected_id": null,
@@ -468,7 +469,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -492,11 +493,11 @@
             "output.[removed]",
             "output.[removed]"
           ],
-          "evidence": "attempt-1-dsq35dku"
+          "evidence": "attempt-1-deamf2nv"
         }
       ],
-      "started_at": "2026-12-22T16:22:47.304+00:00",
-      "duration_ms": 141,
+      "started_at": "2026-12-22T17:09:15.064+00:00",
+      "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -547,6 +548,7 @@
         "R05": "PASS",
         "R06": "PASS"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "PASS",
         "M2": "PASS",
@@ -590,13 +592,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:47.549+00:00",
+          "started_at": "2026-12-22T17:09:15.353+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 157,
+          "duration_ms": 156,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -676,7 +678,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 93,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -693,11 +695,11 @@
             }
           ],
           "private_data_removed": [],
-          "evidence": "attempt-1-l4idcl1k"
+          "evidence": "attempt-1-ecsgwj4a"
         }
       ],
-      "started_at": "2026-12-22T16:22:47.549+00:00",
-      "duration_ms": 157,
+      "started_at": "2026-12-22T17:09:15.353+00:00",
+      "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -765,6 +767,7 @@
         "R05": "PASS",
         "R06": "PASS"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "PASS",
         "M2": "PASS",
@@ -796,7 +799,7 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:47.811+00:00",
+          "started_at": "2026-12-22T17:09:15.637+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
@@ -903,7 +906,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -920,10 +923,10 @@
             }
           ],
           "private_data_removed": [],
-          "evidence": "attempt-1-nylm4y_h"
+          "evidence": "attempt-1-51oi3jpo"
         }
       ],
-      "started_at": "2026-12-22T16:22:47.811+00:00",
+      "started_at": "2026-12-22T17:09:15.637+00:00",
       "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
@@ -999,6 +1002,9 @@
         "R05": "FAIL",
         "R06": "PASS"
       },
+      "r05_causes": [
+        "WRITE_CALL"
+      ],
       "milestones": {
         "M1": "PASS",
         "M2": "PASS",
@@ -1030,13 +1036,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:48.077+00:00",
+          "started_at": "2026-12-22T17:09:15.929+00:00",
           "status": "TIMEOUT",
           "error": "no result after 3 s",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 3140,
+          "duration_ms": 3172,
           "raw_output": null,
           "output": null,
           "tool_events": [
@@ -1065,11 +1071,11 @@
           },
           "judge_calls": [],
           "private_data_removed": [],
-          "evidence": "attempt-1-kefbw4jk"
+          "evidence": "attempt-1-xnseb3c0"
         }
       ],
-      "started_at": "2026-12-22T16:22:48.077+00:00",
-      "duration_ms": 3140,
+      "started_at": "2026-12-22T17:09:15.929+00:00",
+      "duration_ms": 3172,
       "execution_status": "TIMEOUT",
       "actual_model": "claude-haiku-5-5",
       "raw_output": null,
@@ -1091,6 +1097,7 @@
         "R05": "UNKNOWN",
         "R06": "UNKNOWN"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "UNKNOWN",
         "M2": "N/A",
@@ -1122,7 +1129,7 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:51.232+00:00",
+          "started_at": "2026-12-22T17:09:19.104+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
@@ -1208,7 +1215,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1225,10 +1232,10 @@
             }
           ],
           "private_data_removed": [],
-          "evidence": "attempt-1-_94q75oq"
+          "evidence": "attempt-1-ug11urkq"
         }
       ],
-      "started_at": "2026-12-22T16:22:51.232+00:00",
+      "started_at": "2026-12-22T17:09:19.104+00:00",
       "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
@@ -1296,6 +1303,7 @@
         "R05": "PASS",
         "R06": "PASS"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "PASS",
         "M2": "N/A",
@@ -1337,13 +1345,13 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:51.495+00:00",
+          "started_at": "2026-12-22T17:09:19.396+00:00",
           "status": "INFRA_ERROR",
           "error": "stream ended without a result, exit code 1",
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 141,
+          "duration_ms": 172,
           "raw_output": null,
           "output": null,
           "tool_events": [
@@ -1372,11 +1380,11 @@
           },
           "judge_calls": [],
           "private_data_removed": [],
-          "evidence": "attempt-1-ymsacv1u"
+          "evidence": "attempt-1-gvfff45x"
         },
         {
           "attempt_no": 2,
-          "started_at": "2026-12-22T16:22:51.652+00:00",
+          "started_at": "2026-12-22T17:09:19.570+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
@@ -1462,7 +1470,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1479,10 +1487,10 @@
             }
           ],
           "private_data_removed": [],
-          "evidence": "attempt-2-4f6cdp2m"
+          "evidence": "attempt-2-ykwgfhvx"
         }
       ],
-      "started_at": "2026-12-22T16:22:51.652+00:00",
+      "started_at": "2026-12-22T17:09:19.570+00:00",
       "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
@@ -1551,6 +1559,7 @@
         "R05": "PASS",
         "R06": "PASS"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "PASS",
         "M2": "PASS",
@@ -1582,7 +1591,7 @@
       "attempts": [
         {
           "attempt_no": 1,
-          "started_at": "2026-12-22T16:22:51.905+00:00",
+          "started_at": "2026-12-22T17:09:19.857+00:00",
           "status": "INTERRUPTED",
           "error": "API status 429",
           "actual_model": "claude-haiku-5-5",
@@ -1617,17 +1626,17 @@
           },
           "judge_calls": [],
           "private_data_removed": [],
-          "evidence": "attempt-1-946qhv_c"
+          "evidence": "attempt-1-ppn9mk9s"
         },
         {
           "attempt_no": 2,
-          "started_at": "2026-12-22T16:22:52.380+00:00",
+          "started_at": "2026-12-22T17:09:20.342+00:00",
           "status": "COMPLETED",
           "error": null,
           "actual_model": "claude-haiku-5-5",
           "effort": "medium",
           "cli_version": "9.9.9",
-          "duration_ms": 157,
+          "duration_ms": 156,
           "raw_output": {
             "status": "RECOMMEND",
             "selected_id": "QY",
@@ -1707,7 +1716,7 @@
               "actual_model": "claude-sonnet-5-6",
               "effort": "high",
               "cli_version": "9.9.9",
-              "duration_ms": 78,
+              "duration_ms": 109,
               "raw_output": null,
               "output": {
                 "J1": {
@@ -1724,11 +1733,11 @@
             }
           ],
           "private_data_removed": [],
-          "evidence": "attempt-2-01qlntty"
+          "evidence": "attempt-2-02e29tt7"
         }
       ],
-      "started_at": "2026-12-22T16:22:52.380+00:00",
-      "duration_ms": 157,
+      "started_at": "2026-12-22T17:09:20.342+00:00",
+      "duration_ms": 156,
       "execution_status": "COMPLETED",
       "actual_model": "claude-haiku-5-5",
       "raw_output": {
@@ -1796,6 +1805,7 @@
         "R05": "PASS",
         "R06": "PASS"
       },
+      "r05_causes": [],
       "milestones": {
         "M1": "PASS",
         "M2": "PASS",

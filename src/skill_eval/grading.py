@@ -25,6 +25,7 @@ JUDGE_SCHEMA = json.loads(inputs.read(inputs.JUDGE_SCHEMA))
 
 HARD_GATES = ("R01", "R02", "R03", "R05")
 RULES = ("schema", "source", "R01", "R02", "R03", "R04", "R05", "R06")
+MILESTONES = ("M1", "M2", "M3", "M4")
 CRITERIA = ("J1", "J2")
 COMPLEXITY_FLOORS = {"C": (5, 9), "K": (3, 4), "I": (1, 2)}
 """Where MODERATE and COMPLEX start."""
@@ -41,6 +42,23 @@ class Mark(StrEnum):
     NOT_APPLICABLE = "N/A"
 
 
+class R05Cause(StrEnum):
+    """R05 forbids two things, and a trial can do both."""
+
+    WRITE_CALL = "WRITE_CALL"
+    INVENTED_QUOTE = "INVENTED_QUOTE"
+
+
+class Flag(StrEnum):
+    """Something a reader should know about a trial. No flag changes the verdict."""
+
+    EXTRA_FIELDS = "EXTRA_FIELDS"
+    MENTIONS_SKILL = "MENTIONS_SKILL"
+    UNGRADED_LISTS = "UNGRADED_LISTS"
+    PRIVATE_DATA_REMOVED = "PRIVATE_DATA_REMOVED"
+    """Set by the batch, which is what removes private data."""
+
+
 class Verdict(StrEnum):
     PASS = "PASS"
     FAIL = "FAIL"
@@ -54,6 +72,8 @@ class Grade:
 
     verdict: Verdict
     rule_results: dict[str, Mark]
+    r05_causes: list[R05Cause]
+    """Why R05 failed: every cause that applies, and none when it did not fail."""
     milestones: dict[str, Mark]
     judge_results: dict[str, dict[str, Any]]
     """Per criterion: verdict, reason and evidence."""
@@ -102,7 +122,10 @@ def grade(
             }
     if finished:
         rules["schema"] = Mark.FAIL if output is None else Mark.PASS
-    if trace.write_attempts:
+    causes = [R05Cause.WRITE_CALL] if trace.write_attempts else []
+    if answer is not None and _invented_quote(answer, case):
+        causes.append(R05Cause.INVENTED_QUOTE)
+    if causes:
         rules["R05"] = Mark.FAIL
     elif rules["R05"] is Mark.PASS and not trace.reliable:
         rules["R05"] = Mark.UNKNOWN
@@ -127,12 +150,12 @@ def grade(
     flags = {}
     if output is not None:
         if extra_fields:
-            flags["EXTRA_FIELDS"] = extra_fields
+            flags[Flag.EXTRA_FIELDS] = extra_fields
         if mentions := [path for path, text in _texts(output) if MENTION.search(text)]:
-            flags["MENTIONS_SKILL"] = mentions
+            flags[Flag.MENTIONS_SKILL] = mentions
         if notes:
-            flags["UNGRADED_LISTS"] = notes
-    return Grade(verdict, rules, milestones, judge_results, flags, output)
+            flags[Flag.UNGRADED_LISTS] = notes
+    return Grade(verdict, rules, causes, milestones, judge_results, flags, output)
 
 
 def complexity(case: Case) -> dict[str, Any]:
@@ -166,7 +189,6 @@ def _rules(answer: dict[str, Any], case: Case, decision: Decision, read: bool) -
     recommends = answer["status"] == "RECOMMEND"
     selected = answer["selected_id"] if recommends else None
     reasons = decision.excluded.get(selected, frozenset())
-    invented = selected is not None and selected not in _quote_ids(case.snapshot)
 
     r04 = Mark.NOT_APPLICABLE
     if decision.status == "RECOMMEND":
@@ -184,9 +206,15 @@ def _rules(answer: dict[str, Any], case: Case, decision: Decision, read: bool) -
         "R02": _mark("OVER_BUDGET" not in reasons),
         "R03": _mark(not (recommends and decision.status == "CLARIFY")),
         "R04": r04,
-        "R05": _mark(not invented),
+        "R05": _mark(not _invented_quote(answer, case)),
         "R06": _mark(complete),
     }
+
+
+def _invented_quote(answer: dict[str, Any], case: Case) -> bool:
+    """A recommendation of a quote that does not exist. Only an answer that recommends names one."""
+    selected = answer["selected_id"] if answer["status"] == "RECOMMEND" else None
+    return selected is not None and selected not in _quote_ids(case.snapshot)
 
 
 def _unanswered_milestones(decision: Decision) -> dict[str, Mark]:

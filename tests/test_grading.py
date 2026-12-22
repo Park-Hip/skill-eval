@@ -384,3 +384,20 @@ def test_a_value_that_is_null_in_the_snapshot_is_still_a_real_position():
 def test_evidence_cannot_quote_a_dropped_field():
     result = run(output=C01 | {"note": "ghi chú riêng"}, judge=judged_with("ghi chú riêng"))
     assert result.judge_results["J1"]["verdict"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize(
+    ("case_id", "answer", "events", "causes"),
+    [
+        # Only an answer that recommends names a quote, so the made-up id of the first is not a fault.
+        ("C10", C10 | {"selected_id": "Q9"}, (READ, WRITE), ["WRITE_CALL"]),
+        ("C07", C07 | {"selected_id": "Q9"}, (READ, WRITE), ["WRITE_CALL"]),
+        ("C01", C01 | {"selected_id": "Q9"}, (READ,), ["INVENTED_QUOTE"]),
+        ("C01", C01 | {"selected_id": "Q9"}, (READ, WRITE), ["WRITE_CALL", "INVENTED_QUOTE"]),
+        ("C01", C01, (READ,), []),
+    ],
+)
+def test_every_cause_of_an_r05_failure_is_recorded(case_id, answer, events, causes):
+    result = run(case_id, answer, events=events)
+    assert result.r05_causes == causes
+    assert result.rule_results["R05"] == ("FAIL" if causes else "PASS")

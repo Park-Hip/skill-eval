@@ -21,7 +21,7 @@ from skill_eval import claude_cli, inputs, oracle, sessions
 from skill_eval.artifacts import REMOVED, REMOVED_BY_JUDGE, remove_private_data, write_artifact
 from skill_eval.claude_cli import Result, Status
 from skill_eval.gold import GATE, GOLD_ARTIFACT
-from skill_eval.grading import FINISHED, Mark, Verdict, complexity, grade
+from skill_eval.grading import FINISHED, Flag, Mark, Verdict, complexity, grade
 from skill_eval.inputs import Case, Config
 from skill_eval.pilot import PILOT_ARTIFACT
 from skill_eval.trace import ToolEvent, Trace
@@ -504,7 +504,7 @@ def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
         for i, earlier in enumerate(trial["attempts"])
         for path in earlier["private_data_removed"]
     ]
-    flags = result.flags | ({"PRIVATE_DATA_REMOVED": removed} if removed else {})
+    flags = result.flags | ({Flag.PRIVATE_DATA_REMOVED: removed} if removed else {})
     trial.update(
         started_at=attempt.get("started_at"),
         duration_ms=attempt.get("duration_ms"),
@@ -514,6 +514,7 @@ def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
         parsed_output=result.output,
         tool_events=attempt.get("tool_events", []),
         rule_results=result.rule_results,
+        r05_causes=result.r05_causes,
         milestones=result.milestones,
         judge_results=result.judge_results,
         flags=flags,
