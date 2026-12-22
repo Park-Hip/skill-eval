@@ -84,3 +84,39 @@ def test_agent_is_not_told_that_the_tools_are_simulated(config):
     seen += [inputs.load_case(case_id).prompt for case_id in inputs.CASE_IDS]
     text = " ".join(seen).lower()
     assert [word for word in ("mock", "giả lập", "simulat", "đánh giá", "test") if word in text] == []
+
+
+FROZEN = [
+    "skill",
+    "contract",
+    "case:C07",
+    "case:C01",
+    "case:C10",
+    "case:C04",
+    "executor_prompt",
+    "judge_prompt",
+    "output_schema",
+    "judge_schema",
+    "mock_server",
+    "mcp_config",
+]
+
+
+def test_every_frozen_input_has_a_hash():
+    hashes = inputs.input_hashes()
+    assert list(hashes) == FROZEN
+    assert all(len(value) == 64 for value in hashes.values())
+
+
+def test_hash_ignores_line_endings_but_not_content(tmp_path, monkeypatch):
+    before = inputs.input_hashes()
+    copy = tmp_path / "contract.md"
+    text = inputs.CONTRACT.read_bytes().replace(b"\r\n", b"\n")
+    monkeypatch.setattr(inputs, "CONTRACT", copy)
+
+    copy.write_bytes(text.replace(b"\n", b"\r\n"))
+    assert inputs.input_hashes() == before
+
+    copy.write_bytes(text + b"x")
+    changed = inputs.input_hashes()
+    assert [name for name in before if before[name] != changed[name]] == ["contract"]

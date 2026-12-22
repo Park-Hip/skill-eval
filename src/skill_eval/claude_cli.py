@@ -229,15 +229,20 @@ def _blocks(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def mcp_config(command: Sequence[str]) -> dict[str, Any]:
+    """The MCP settings of a session, which start the server with `command`."""
+    program, *args = command
+    return {"mcpServers": {MCP_SERVER: {"command": program, "args": args}}}
+
+
 def _arguments(request: Request, evidence_dir: Path) -> list[str]:
     arguments = ["-p", request.prompt, "--model", request.model, "--effort", request.effort]
     arguments += ["--system-prompt", request.system_prompt]
     arguments += ["--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"]
     arguments += ["--tools", "", "--strict-mcp-config"]
     if request.mcp_command:
-        command, *args = request.mcp_command
         config_path = evidence_dir / "mcp.json"
-        config = {"mcpServers": {MCP_SERVER: {"command": command, "args": args}}}
+        config = mcp_config(request.mcp_command)
         config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
         arguments += ["--mcp-config", str(config_path)]
         arguments += ["--allowedTools", ",".join(MCP_PREFIX + tool for tool in request.allowed_tools)]

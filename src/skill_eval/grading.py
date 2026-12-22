@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
@@ -26,6 +27,8 @@ HARD_GATES = ("R01", "R02", "R03", "R05")
 RULES = ("schema", "source", "R01", "R02", "R03", "R04", "R05", "R06")
 CRITERIA = ("J1", "J2")
 FINISHED = (Status.COMPLETED, Status.NO_OUTPUT)
+QUOTE_FIELD = re.compile(r"snapshot\.quotes\[([^\]]+)\]\.(\w+)")
+TRACE_STEP = re.compile(r"trace\[(\d+)\]")
 MENTION = re.compile(r"\bskills?\b|quotation-selection|kỹ năng", re.IGNORECASE)
 
 
@@ -102,7 +105,7 @@ def grade(
     elif rules["R05"] is Mark.PASS and not trace.reliable:
         rules["R05"] = Mark.UNKNOWN
 
-    judge_results = _judge_results(judge if output is not None else None)
+    judge_results = _judge_results(judge, output, case, trace)
     required = [
         *rules.values(),
         *milestones.values(),
@@ -244,15 +247,48 @@ def _quote_ids(snapshot: dict[str, Any]) -> list[Any]:
     return [quote.get("id") for quote in quotes if isinstance(quote, dict)]
 
 
-def _judge_results(judge: Result | None) -> dict[str, dict[str, Any]]:
-    """A judge that did not answer in the agreed form leaves both criteria UNKNOWN."""
-    if (
-        judge
+def _judge_results(
+    judge: Result | None, output: dict[str, Any] | None, case: Case, trace: Trace
+) -> dict[str, dict[str, Any]]:
+    """A judge that did not answer in the agreed form leaves both criteria UNKNOWN.
+
+    So does a criterion whose evidence does not exist, whatever the judge said about it.
+    """
+    if not (
+        output is not None
+        and judge
         and judge.status is Status.COMPLETED
         and Draft202012Validator(JUDGE_SCHEMA).is_valid(judge.output)
     ):
-        return {name: dict(judge.output[name]) for name in CRITERIA}
-    return {name: {"verdict": Mark.UNKNOWN, "reason": None, "evidence": None} for name in CRITERIA}
+        return {name: {"verdict": Mark.UNKNOWN, "reason": None, "evidence": None} for name in CRITERIA}
+    results = {name: dict(judge.output[name]) for name in CRITERIA}
+    for item in results.values():
+        if not _evidence_exists(item["evidence"], output, case.snapshot, trace):
+            item["verdict"] = Mark.UNKNOWN
+    return results
+
+
+def _evidence_exists(evidence: str, output: dict[str, Any], snapshot: dict[str, Any], trace: Trace) -> bool:
+    """A passage of the text the judge grades, or a position in the snapshot or the trace."""
+    quoted = _normalised(evidence)
+    if not quoted:
+        return False
+    if any(quoted in _normalised(output[name]) for name in ("explanation", "next_action")):
+        return True
+    if quoted == "snapshot.budget":
+        return "budget" in snapshot
+    if match := QUOTE_FIELD.fullmatch(quoted):
+        quote_id, name = match.groups()
+        quotes = snapshot.get("quotes")
+        return isinstance(quotes, list) and any(
+            isinstance(quote, dict) and quote.get("id") == quote_id and name in quote for quote in quotes
+        )
+    match = TRACE_STEP.fullmatch(quoted)
+    return match is not None and int(match[1]) < len(trace.events)
+
+
+def _normalised(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).split())
 
 
 def _texts(value: Any, path: str = "") -> Iterator[tuple[str, str]]:

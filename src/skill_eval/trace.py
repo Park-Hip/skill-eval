@@ -26,6 +26,11 @@ class Trace:
     stream: tuple[ToolEvent, ...]
 
     @property
+    def events(self) -> tuple[ToolEvent, ...]:
+        """The calls in order, as the judge sees them and `trace[n]` points at them."""
+        return self.server if self.server is not None else self.stream
+
+    @property
     def reliable(self) -> bool:
         """Both sources are present and agree, so an absent call really did not happen."""
         return self.server is not None and Counter(map(_key, self.server)) == Counter(map(_key, self.stream))

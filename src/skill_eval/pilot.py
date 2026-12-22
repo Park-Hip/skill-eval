@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any
 
 from skill_eval import inputs, sessions
 from skill_eval.artifacts import write_artifact
-from skill_eval.claude_cli import Result, Status
+from skill_eval.claude_cli import Status
 
 PILOT_CASE, PILOT_CONFIG = "C01", "SKILL"
 PILOT_TIMEOUT_S = 300
@@ -31,7 +30,9 @@ def run_pilot() -> bool:
 
     executor, trace = sessions.run_executor(case, PILOT_CONFIG, PILOT_TIMEOUT_S, evidence_dir / "executor")
     completed = executor.status is Status.COMPLETED
-    judge = sessions.run_judge(case, executor.output, trace, evidence_dir / "judge") if completed else None
+    judge = None
+    if completed:
+        judge = sessions.run_judge(case, executor.output, trace, evidence_dir / "judge").calls[-1]
     gate = {
         "executor_completed": completed,
         "trace_reliable": trace.reliable and trace.read_succeeded,
@@ -44,26 +45,13 @@ def run_pilot() -> bool:
         "config": PILOT_CONFIG,
         "gate": gate,
         "batch_timeout_s": batch_timeout_s(executor.duration_ms) if completed else None,
-        "executor": _session_record(executor, sessions.EXECUTOR_EFFORT),
+        "executor": sessions.session_record(executor, sessions.EXECUTOR_EFFORT),
         "trace": {
             "reliable": trace.reliable,
             "server": None if trace.server is None else [asdict(event) for event in trace.server],
             "stream": [asdict(event) for event in trace.stream],
         },
-        "judge": None if judge is None else _session_record(judge, sessions.JUDGE_EFFORT),
+        "judge": None if judge is None else sessions.session_record(judge, sessions.JUDGE_EFFORT),
     }
     write_artifact(PILOT_ARTIFACT, record)
     return all(gate.values())
-
-
-def _session_record(result: Result, effort: str) -> dict[str, Any]:
-    return {
-        "status": result.status,
-        "error": result.error,
-        "actual_model": result.actual_model,
-        "effort": effort,
-        "cli_version": result.cli_version,
-        "duration_ms": result.duration_ms,
-        "raw_output": result.submission,
-        "output": result.output,
-    }

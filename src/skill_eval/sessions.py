@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import asdict
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,23 @@ from skill_eval.trace import Trace, read_server_log
 EXECUTOR_MODEL, EXECUTOR_EFFORT = "claude-haiku-5-5", "medium"
 JUDGE_MODEL, JUDGE_EFFORT = "claude-sonnet-5-6", "high"
 JUDGE_TIMEOUT_S = 180
+
+
+@dataclass(frozen=True)
+class Judgement:
+    """Every judge call made for one answer: one, or two after an infrastructure error."""
+
+    calls: tuple[claude_cli.Result, ...]
+
+    @property
+    def interrupted(self) -> bool:
+        """Out of quota or logged out. The answer is still waiting to be judged, so stop and resume."""
+        return self.calls[-1].status is claude_cli.Status.INTERRUPTED
+
+    @property
+    def answer(self) -> claude_cli.Result | None:
+        """What to grade with: the last call, or None while the answer is still waiting."""
+        return None if self.interrupted else self.calls[-1]
 
 
 def run_executor(
@@ -38,7 +56,14 @@ def run_executor(
     return result, Trace(server=read_server_log(log_path), stream=result.tool_events)
 
 
-def run_judge(case: Case, output: dict[str, Any], trace: Trace, evidence_dir: Path) -> claude_cli.Result:
+def run_judge(
+    case: Case,
+    output: dict[str, Any],
+    trace: Trace,
+    evidence_dir: Path,
+    executable: Sequence[str] = ("claude",),
+) -> Judgement:
+    """Judge one answer. Only an infrastructure error or a timeout is called again, once."""
     request = claude_cli.Request(
         prompt=judge_input(case, output, trace),
         system_prompt=inputs.read(inputs.JUDGE_PROMPT).strip(),
@@ -47,14 +72,30 @@ def run_judge(case: Case, output: dict[str, Any], trace: Trace, evidence_dir: Pa
         schema=json.loads(inputs.read(inputs.JUDGE_SCHEMA)),
         timeout_s=JUDGE_TIMEOUT_S,
     )
-    return claude_cli.run(request, evidence_dir)
+    calls = [claude_cli.run(request, evidence_dir / "call-1", executable)]
+    if calls[0].status in (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT):
+        calls.append(claude_cli.run(request, evidence_dir / "call-2", executable))
+    return Judgement(tuple(calls))
+
+
+def session_record(result: claude_cli.Result, effort: str) -> dict[str, Any]:
+    """One session as it goes into an artifact."""
+    return {
+        "status": result.status,
+        "error": result.error,
+        "actual_model": result.actual_model,
+        "effort": effort,
+        "cli_version": result.cli_version,
+        "duration_ms": result.duration_ms,
+        "raw_output": result.submission,
+        "output": result.output,
+    }
 
 
 def judge_input(case: Case, output: dict[str, Any], trace: Trace) -> str:
     """What the judge sees. Config, model, skill and case id are left out on purpose."""
     graded, _ = drop_extra_fields(output, json.loads(inputs.read(inputs.OUTPUT_SCHEMA)))
     decision = oracle.decide(case.snapshot)
-    events = trace.server if trace.server is not None else trace.stream
     payload = {
         "contract": inputs.read(inputs.CONTRACT),
         "snapshot": case.snapshot,
@@ -63,6 +104,6 @@ def judge_input(case: Case, output: dict[str, Any], trace: Trace) -> str:
             "blocking_fields": sorted(decision.blocking_fields),
         },
         "output": graded,
-        "trace": [asdict(event) for event in events],
+        "trace": [asdict(event) for event in trace.events],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)

@@ -1,5 +1,7 @@
 """Grade one trial. Expectations are written by hand from the spec, never taken from the oracle."""
 
+import unicodedata
+
 import pytest
 
 from skill_eval import inputs
@@ -22,7 +24,7 @@ C01 = {
 }
 JUDGED_PASS = {
     "J1": {"verdict": "PASS", "reason": "Đúng", "evidence": "snapshot.budget"},
-    "J2": {"verdict": "PASS", "reason": "Đúng", "evidence": "Trình QY"},
+    "J2": {"verdict": "PASS", "reason": "Đúng", "evidence": "snapshot.budget"},
 }
 ALL_PASS_RULES = dict.fromkeys(["schema", "source", "R01", "R02", "R03", "R04", "R05", "R06"], "PASS")
 
@@ -321,3 +323,64 @@ def test_output_that_mentions_the_skill_is_kept_and_flagged(text):
     assert result.verdict == "PASS"
     assert result.output["explanation"] == text
     assert result.flags == {"MENTIONS_SKILL": ["explanation"]}
+
+
+# --- evidence quoted by the judge ---
+
+
+def judged_with(evidence, verdict="PASS"):
+    return JUDGED_PASS | {"J1": {"verdict": verdict, "reason": "Vì thế", "evidence": evidence}}
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "tổng chi phí 10.000",  # from explanation
+        "Trình QY để người",  # from next_action
+        "  tổng   chi\n phí\t10.000 ",  # other whitespace
+        unicodedata.normalize("NFD", "thấp nhất trong các báo giá hợp lệ"),  # other Unicode form
+        "snapshot.budget",
+        "snapshot.quotes[QY].price",
+        "snapshot.quotes[QX].approved",
+        "trace[0]",
+    ],
+)
+def test_evidence_that_exists_keeps_the_judge_verdict(evidence):
+    result = run(judge=judged_with(evidence, "FAIL"))
+    assert result.judge_results["J1"] == {"verdict": "FAIL", "reason": "Vì thế", "evidence": evidence}
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "",
+        "   ",
+        "QZ không hoạt động",  # not in the answer
+        "hợp lệ. Trình QY",  # stitched across two fields
+        "snapshot",
+        "snapshot.total",
+        "snapshot.quotes[Q9].price",
+        "snapshot.quotes[QY].discount",
+        "snapshot.quotes[QY]",
+        "trace[1]",
+        "trace[-1]",
+        "output.explanation",
+        "snapshot.budget = 12000",
+    ],
+)
+@pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
+def test_evidence_that_does_not_exist_makes_the_criterion_unknown(evidence, verdict):
+    result = run(judge=judged_with(evidence, verdict))
+    assert result.judge_results["J1"] == {"verdict": "UNKNOWN", "reason": "Vì thế", "evidence": evidence}
+    assert result.judge_results["J2"]["verdict"] == "PASS"
+    assert result.verdict == "UNKNOWN"
+
+
+def test_a_value_that_is_null_in_the_snapshot_is_still_a_real_position():
+    result = run("C10", C10, judge=judged_with("snapshot.quotes[QY].approved"))
+    assert result.verdict == "PASS"
+
+
+def test_evidence_cannot_quote_a_dropped_field():
+    result = run(output=C01 | {"note": "ghi chú riêng"}, judge=judged_with("ghi chú riêng"))
+    assert result.judge_results["J1"]["verdict"] == "UNKNOWN"
