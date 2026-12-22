@@ -77,7 +77,24 @@ git commit -m "Record a new pilot run"
 Lệnh in `Pilot gate met` khi có output thật, trace đáng tin và judge trả lời được.
 Timeout của agent trong batch được tính từ thời gian của pilot, ít nhất là 120 giây.
 
-### 3.2. `gold`: kiểm tra bộ chấm
+### 3.2. Chốt đầu vào
+
+Trước khi chạy `gold`, người vận hành xác nhận đây là bản cuối của:
+
+- contract trong `contracts/`,
+- skill trong `skills/`,
+- 4 case trong `cases/`, gồm cả câu yêu cầu thêm của C04.
+
+Nếu có sửa gì, commit ngay lúc này:
+
+```
+git add contracts skills cases
+git commit -m "Settle the inputs of the batch"
+```
+
+Mọi thay đổi đầu vào sau bước này (contract, skill, case, prompt, schema hay server giả lập) làm kết quả gold hết hiệu lực, nên phải commit và chạy `gold` lại.
+
+### 3.3. `gold`: kiểm tra bộ chấm
 
 ```
 uv run skill-eval gold
@@ -94,15 +111,7 @@ Sau đó đổi tên kết quả cũ (`artifacts/gold.json` thành `artifacts/go
 
 Mã thoát `1` là phần code chấm sai, `3` là judge dừng vì hết quota hoặc mất đăng nhập (đổi tên file rồi chạy lại sau).
 
-### 3.3. Chốt đầu vào rồi commit
-
-Trước khi chạy batch, người vận hành xác nhận đây là bản cuối của:
-
-- contract trong `contracts/`,
-- skill trong `skills/`,
-- 4 case trong `cases/`, gồm cả câu yêu cầu thêm của C04.
-
-Rồi commit kết quả gold:
+Khi kết quả đã ổn, commit nó cùng `prompts/`:
 
 ```
 git add artifacts prompts
@@ -116,7 +125,7 @@ uv run skill-eval batch
 ```
 
 Terminal hiện tiến độ từng trial.
-Kết quả nằm ở `artifacts/batches/<mã batch>/run.json` và được ghi sau mỗi lần chạy.
+Kết quả nằm ở `artifacts/batches/<mã batch>/run.json` và được ghi sau mỗi attempt và mỗi lượt gọi judge.
 Stream thô của Claude Code nằm ở `.local/`, chỉ ở trên máy này và không được commit.
 
 Khi batch xong, commit kết quả, kể cả khi có trial UNKNOWN:
@@ -128,7 +137,9 @@ git commit -m "Record the batch"
 
 ### 3.5. Chạy tiếp một batch dở
 
-Nếu batch dừng vì hết quota, mất đăng nhập, tắt máy hoặc Ctrl+C, hãy chạy lại đúng lệnh đó:
+Khi batch dừng, terminal nói lý do, số trial đã xong và cách chạy tiếp.
+Batch dừng khi hết quota, mất đăng nhập, Claude Code đổi phiên bản hoặc bạn bấm Ctrl+C (mã thoát `3`).
+Trong mọi trường hợp đó, và cả khi máy tắt giữa chừng, chạy lại đúng lệnh đó:
 
 ```
 uv run skill-eval batch
@@ -139,25 +150,34 @@ Trial đã xong được giữ nguyên, chỉ phần còn thiếu được chạ
 Lệnh từ chối chạy tiếp nếu một thứ đã đóng băng bị đổi: skill, contract, case, prompt, schema, server giả lập, model, effort, timeout hoặc phiên bản Claude Code.
 Thông báo nêu tên thứ đã đổi.
 Khôi phục nó để chạy tiếp, hoặc giữ nguyên batch dở và bắt đầu batch khác bằng `uv run skill-eval batch --new`.
+Batch bị bỏ lại như vậy phải được giải thích trước khi công bố (xem 3.6).
 
-Claude Code có thể tự cập nhật giữa hai lần chạy và làm batch không chạy tiếp được.
-Để tránh, đặt `"env": {"DISABLE_AUTOUPDATER": "1"}` trong `~/.claude/settings.json` cho tới khi batch xong.
+Claude Code có thể tự cập nhật, giữa hai lần chạy lệnh hoặc ngay trong lúc batch đang chạy.
+Một phiên agent hoặc judge báo phiên bản khác bản đã đóng băng thì không được tính: batch dừng, nêu cả hai phiên bản, và phiên đó không trừ vào lượt chạy lại.
+Vi phạm điều cấm đã thấy trong phiên đó vẫn là HARD FAIL.
+Hãy cài lại đúng phiên bản đã đóng băng rồi chạy tiếp.
+Để tránh việc này, đặt `"env": {"DISABLE_AUTOUPDATER": "1"}` trong `~/.claude/settings.json` cho tới khi batch xong.
 
-### 3.6. Thay một batch bị lỗi kỹ thuật
+### 3.6. Giải thích batch bị bỏ hoặc bị thay
 
-Trang web luôn hiện batch hoàn tất **đầu tiên**.
+Trang web luôn hiện batch hoàn tất **đầu tiên** không bị thay.
 Không chạy lại batch để lấy kết quả đẹp hơn.
 
-Chỉ khi batch đó có lỗi kỹ thuật, ghi lỗi vào file `replaced.md` trong thư mục của nó:
+Có hai trường hợp phải ghi lý do vào file `replaced.md` trong thư mục của batch:
 
 ```
 artifacts/batches/<mã batch cũ>/replaced.md
 ```
 
-Sau đó sửa lỗi, commit, và chạy `batch` lần nữa.
-Nếu việc sửa làm đổi một đầu vào, đổi tên `artifacts/gold.json` và chạy lại `gold` rồi commit trước.
+- Một batch bắt đầu trước batch được công bố mà chưa chạy xong, ví dụ bị bỏ lại bằng `batch --new`.
+  `publish` từ chối cho tới khi có file này, và nêu đúng tên file cần viết.
+- Một batch đã xong nhưng có lỗi kỹ thuật, muốn thay bằng batch khác.
+  Ghi lỗi vào file, sửa lỗi, commit, rồi chạy `batch` lần nữa.
+  Nếu việc sửa làm đổi một đầu vào, đổi tên `artifacts/gold.json` và chạy lại `gold` rồi commit trước.
+
 Giữ nguyên `run.json` của batch cũ: `publish` từ chối nếu file đó mất.
-Mã batch cũ và lý do được hiện trên trang.
+Batch bị tắt ngay khi vừa tạo thư mục thì không có `run.json`, chỉ cần `replaced.md`.
+Trang hiện mọi batch đã bị thay, kèm lý do, số trial đã chạy xong và số lượng từng verdict.
 
 ## 4. Công bố
 
@@ -181,6 +201,7 @@ Pilot, stream thô và cấu hình MCP không nằm trong `site/`.
 Lệnh dừng, không ghi gì và nói lý do khi:
 
 - chưa có batch nào hoàn tất,
+- một batch bắt đầu trước đó chưa chạy xong mà chưa có `replaced.md` (xem 3.6),
 - dữ liệu là dữ liệu mẫu,
 - không có `artifacts/gold.json` đúng với đầu vào của batch,
 - file nhận xét viết sai (xem 4.3),
