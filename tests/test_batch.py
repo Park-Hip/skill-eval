@@ -174,7 +174,7 @@ def test_each_trial_gets_its_own_verdict(mixed):
     assert trials["C10-SKILL"]["flags"] == {"EXTRA_FIELDS": ["confidence"]}
     assert trials["C10-SKILL"]["raw_output"]["confidence"] == "cao"
     assert "confidence" not in trials["C10-SKILL"]["parsed_output"]
-    assert trials["C10-NO_SKILL"]["error"] == "no result after 3 s"
+    assert trials["C10-NO_SKILL"]["error"] == "no result after 8 s"
     assert trials["C10-NO_SKILL"]["tool_events"][0]["tool"] == "read_quotes"
     assert len(trials["C10-NO_SKILL"]["attempts"]) == 1
     # Without an answer there is nothing to judge.
