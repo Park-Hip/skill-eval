@@ -37,6 +37,8 @@ PLAN: tuple[tuple[str, Config], ...] = tuple(
     for config in (CONFIGS if i % 2 == 0 else CONFIGS[::-1])
 )
 """The eight trials in the order they run."""
+
+
 class Refused(Exception):
     """The batch may not start. The message lists every reason."""
 
