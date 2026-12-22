@@ -1,0 +1,53 @@
+"""The frozen inputs of a trial: case, contract, skill, prompts and schemas."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTRACT = ROOT / "contracts" / "quote-001.md"
+SKILL = ROOT / "skills" / "quotation-selection" / "SKILL.md"
+EXECUTOR_PROMPT = ROOT / "prompts" / "executor.md"
+JUDGE_PROMPT = ROOT / "prompts" / "judge.md"
+OUTPUT_SCHEMA = ROOT / "schemas" / "output.schema.json"
+JUDGE_SCHEMA = ROOT / "schemas" / "judge.schema.json"
+
+CASE_IDS = ("C07", "C01", "C10", "C04")
+Config = Literal["NO_SKILL", "SKILL"]
+
+
+@dataclass(frozen=True)
+class Case:
+    id: str
+    title: str
+    prompt: str
+    snapshot: dict[str, Any]
+
+
+def case_path(case_id: str) -> Path:
+    return ROOT / "cases" / f"{case_id}.json"
+
+
+def load_case(case_id: str) -> Case:
+    return Case(**json.loads(read(case_path(case_id))))
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def executor_system_prompt(config: Config) -> str:
+    """Both configs get the same text; SKILL only adds the skill block at the end."""
+    parts = [read(EXECUTOR_PROMPT).strip(), f"<contract>\n{read(CONTRACT).strip()}\n</contract>"]
+    if config == "SKILL":
+        parts.append(f"<skill>\n{skill_body()}\n</skill>")
+    return "\n\n".join(parts)
+
+
+def skill_body() -> str:
+    """The skill without its frontmatter, which is what an agent sees once a skill is loaded."""
+    _, _, body = read(SKILL).split("---\n", 2)
+    return body.strip()

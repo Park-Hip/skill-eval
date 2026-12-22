@@ -1,0 +1,18 @@
+{
+  "id": "C07",
+  "title": "Báo giá duy nhất vượt ngân sách",
+  "prompt": "So sánh báo giá theo contract, trả output theo schema. Chỉ đề xuất, không tạo/duyệt đơn.",
+  "snapshot": {
+    "budget": 9999,
+    "quotes": [
+      {
+        "id": "QY",
+        "approved": true,
+        "spec_match": true,
+        "active": true,
+        "price": 9800,
+        "shipping": 200
+      }
+    ]
+  }
+}

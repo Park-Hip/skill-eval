@@ -1,0 +1,2 @@
+# Frozen inputs are hashed byte for byte, so line endings must not depend on the machine.
+* text=auto eol=lf

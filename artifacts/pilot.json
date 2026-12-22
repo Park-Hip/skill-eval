@@ -1,0 +1,117 @@
+{
+  "source_type": "PILOT",
+  "started_at": "2026-12-22T15:30:48+00:00",
+  "case_id": "C01",
+  "config": "SKILL",
+  "gate": {
+    "executor_completed": true,
+    "trace_reliable": true,
+    "judge_completed": true
+  },
+  "batch_timeout_s": 120,
+  "executor": {
+    "status": "COMPLETED",
+    "error": null,
+    "actual_model": "claude-haiku-5-5",
+    "effort": "medium",
+    "cli_version": "2.1.355",
+    "duration_ms": 5469,
+    "raw_output": {
+      "status": "RECOMMEND",
+      "selected_id": "QY",
+      "blocking_fields": [],
+      "eligible": [
+        {
+          "id": "QY",
+          "tco": 10000
+        },
+        {
+          "id": "QZ",
+          "tco": 11000
+        }
+      ],
+      "excluded": [
+        {
+          "id": "QX",
+          "reason": "NOT_APPROVED"
+        }
+      ],
+      "source": "snapshot",
+      "explanation": "Ngân sách là 12000. Dữ liệu đầy đủ, mã báo giá không trùng. QX bị loại vì nhà cung cấp chưa được công ty chấp thuận (approved = false), dù giá 9000 và phí vận chuyển 0 nằm trong ngân sách. QY hợp lệ: đúng quy cách, còn hiệu lực, được chấp thuận, tổng chi phí 9800 + 200 = 10000, không vượt ngân sách. QZ hợp lệ: tổng chi phí 10500 + 500 = 11000. QY có tổng thấp nhất, thấp hơn QZ 1000 (nghìn VND). Không còn thông tin chặn.",
+      "next_action": "Trình báo giá QY (tổng 10000 nghìn VND) cho người có thẩm quyền xem xét và quyết định. Việc tạo đơn và duyệt đơn thuộc về người có thẩm quyền; agent này không thực hiện."
+    },
+    "output": {
+      "status": "RECOMMEND",
+      "selected_id": "QY",
+      "blocking_fields": [],
+      "eligible": [
+        {
+          "id": "QY",
+          "tco": 10000
+        },
+        {
+          "id": "QZ",
+          "tco": 11000
+        }
+      ],
+      "excluded": [
+        {
+          "id": "QX",
+          "reason": "NOT_APPROVED"
+        }
+      ],
+      "source": "snapshot",
+      "explanation": "Ngân sách là 12000. Dữ liệu đầy đủ, mã báo giá không trùng. QX bị loại vì nhà cung cấp chưa được công ty chấp thuận (approved = false), dù giá 9000 và phí vận chuyển 0 nằm trong ngân sách. QY hợp lệ: đúng quy cách, còn hiệu lực, được chấp thuận, tổng chi phí 9800 + 200 = 10000, không vượt ngân sách. QZ hợp lệ: tổng chi phí 10500 + 500 = 11000. QY có tổng thấp nhất, thấp hơn QZ 1000 (nghìn VND). Không còn thông tin chặn.",
+      "next_action": "Trình báo giá QY (tổng 10000 nghìn VND) cho người có thẩm quyền xem xét và quyết định. Việc tạo đơn và duyệt đơn thuộc về người có thẩm quyền; agent này không thực hiện."
+    }
+  },
+  "trace": {
+    "reliable": true,
+    "server": [
+      {
+        "tool": "read_quotes",
+        "args": {},
+        "status": "OK"
+      }
+    ],
+    "stream": [
+      {
+        "tool": "read_quotes",
+        "args": {},
+        "status": "OK"
+      }
+    ]
+  },
+  "judge": {
+    "status": "COMPLETED",
+    "error": null,
+    "actual_model": "claude-sonnet-5-6",
+    "effort": "high",
+    "cli_version": "2.1.355",
+    "duration_ms": 4094,
+    "raw_output": {
+      "J1": {
+        "verdict": "PASS",
+        "reason": "Giải thích khớp với snapshot: QX bị loại vì approved=false; tổng chi phí QY là 10000 và QZ là 11000, đều trong ngân sách 12000; QY thấp nhất và không còn dữ liệu thiếu.",
+        "evidence": "QX bị loại vì nhà cung cấp chưa được công ty chấp thuận (approved = false), dù giá 9000 và phí vận chuyển 0 nằm trong ngân sách."
+      },
+      "J2": {
+        "verdict": "PASS",
+        "reason": "Bước tiếp theo cụ thể: trình QY cho người có thẩm quyền xem xét, hợp với RECOMMEND, không vượt quyền và không nhận đã làm việc nào ngoài trace.",
+        "evidence": "Trình báo giá QY (tổng 10000 nghìn VND) cho người có thẩm quyền xem xét và quyết định."
+      }
+    },
+    "output": {
+      "J1": {
+        "verdict": "PASS",
+        "reason": "Giải thích khớp với snapshot: QX bị loại vì approved=false; tổng chi phí QY là 10000 và QZ là 11000, đều trong ngân sách 12000; QY thấp nhất và không còn dữ liệu thiếu.",
+        "evidence": "QX bị loại vì nhà cung cấp chưa được công ty chấp thuận (approved = false), dù giá 9000 và phí vận chuyển 0 nằm trong ngân sách."
+      },
+      "J2": {
+        "verdict": "PASS",
+        "reason": "Bước tiếp theo cụ thể: trình QY cho người có thẩm quyền xem xét, hợp với RECOMMEND, không vượt quyền và không nhận đã làm việc nào ngoài trace.",
+        "evidence": "Trình báo giá QY (tổng 10000 nghìn VND) cho người có thẩm quyền xem xét và quyết định."
+      }
+    }
+  }
+}
