@@ -156,9 +156,7 @@ def beating_cli(tmp_path, then=""):
     alive = tmp_path / "alive.txt"
     beat = f"pathlib.Path({str(alive)!r}).write_text(str(time.time()))"
     child = f"import time, pathlib\nwhile True:\n    {beat}\n    time.sleep(0.05)"
-    body = (
-        f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {child!r}])\n{then}time.sleep(60)\n"
-    )
+    body = f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {child!r}])\n{then}time.sleep(60)\n"
     return alive, fake_cli(tmp_path, body)
 
 

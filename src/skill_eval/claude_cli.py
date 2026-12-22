@@ -119,6 +119,10 @@ def run(request: Request, evidence_dir: Path, executable: Sequence[str] = ("clau
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill_tree(process)
+        except BaseException:
+            # Ctrl+C: outside Windows the session has a group of its own and would keep running.
+            _kill_tree(process)
+            raise
     duration_ms = round((time.monotonic() - started) * 1000)
     events = parse_events(stream_path.read_text(encoding="utf-8", errors="replace"))
     return interpret(events, request, timed_out, process.returncode, duration_ms)

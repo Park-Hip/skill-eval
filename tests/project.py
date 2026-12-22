@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import fake_claude
@@ -22,6 +23,16 @@ PILOT_PASSED = {
     "gate": {"executor_completed": True, "trace_reliable": True, "judge_completed": True},
     "batch_timeout_s": 120,
 }
+
+
+def _family(root: int) -> list[int]:
+    """A process and everything it started, parents first. For systems without `taskkill /T`."""
+    table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, check=True)
+    pairs = [tuple(map(int, line.split())) for line in table.stdout.splitlines()]
+    family = [root]
+    for parent in family:
+        family += [pid for pid, ppid in pairs if ppid == parent]
+    return family
 
 
 class Project:
@@ -67,7 +78,6 @@ class Project:
         return subprocess.Popen(
             **self._process(("batch", "--claude", *command)),
             stdout=subprocess.DEVNULL,
-            start_new_session=sys.platform != "win32",
         )
 
     def kill(self, process: subprocess.Popen) -> None:
@@ -75,7 +85,11 @@ class Project:
         if sys.platform == "win32":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
         else:
-            os.killpg(process.pid, signal.SIGKILL)
+            # An agent has a process group of its own, so killing the group of the batch misses it.
+            # The batch goes first, so that it cannot record the death of its agent.
+            for pid in _family(process.pid):
+                with suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
         process.wait()
 
     def _process(self, arguments) -> dict:
