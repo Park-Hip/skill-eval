@@ -8,6 +8,7 @@ from skill_eval import inputs
 from skill_eval.batch import Refused, Stopped, run_batch
 from skill_eval.gold import GOLD_ARTIFACT, GOLD_EVIDENCE, run_gold
 from skill_eval.pilot import PILOT_ARTIFACT, run_pilot
+from skill_eval.publish import out_of_date, private_data_in, publish, read_folder
 
 
 def main() -> int:
@@ -20,6 +21,10 @@ def main() -> int:
     gold.add_argument("--evidence", type=Path, default=GOLD_EVIDENCE, help="where raw judge streams go")
     batch = commands.add_parser("batch", help="run the eight trials, or continue an unfinished batch")
     batch.add_argument("--new", action="store_true", help="leave an unfinished batch and start another")
+    publisher = commands.add_parser("publish", help="build the site folder from the batch to report")
+    publisher.add_argument("--check", action="store_true", help="write nothing, only compare with site/")
+    scan = commands.add_parser("scan", help="look for emails and home paths in every file of a folder")
+    scan.add_argument("folder", type=Path)
     for command in (pilot, gold, batch):
         command.add_argument(
             "--claude",
@@ -29,6 +34,10 @@ def main() -> int:
         )
     arguments = parser.parse_args()
 
+    if arguments.command == "scan":
+        return _scan(arguments.folder)
+    if arguments.command == "publish":
+        return _publish(arguments.check)
     if arguments.command == "batch":
         try:
             path = run_batch(arguments.claude, arguments.new)
@@ -54,6 +63,34 @@ def main() -> int:
     passed = run_pilot(arguments.claude)
     print(f"Pilot gate {'met' if passed else 'NOT met'}. See {PILOT_ARTIFACT}")
     return 0 if passed else 1
+
+
+def _publish(check: bool) -> int:
+    try:
+        if not check:
+            run_id = publish()
+            print(f"Batch {run_id} written to site/. Commit that folder and push to deploy it.")
+        elif stale := out_of_date():
+            print(f"site/ is not what `publish` writes now ({', '.join(stale)}). Run `skill-eval publish`.")
+            return 1
+        else:
+            print("site/ is up to date.")
+    except Refused as refusal:
+        print(f"Nothing was published:\n{refusal}")
+        return 2
+    return 0
+
+
+def _scan(folder: Path) -> int:
+    files = read_folder(folder)
+    if not files:
+        print(f"Nothing scanned: no files in {folder}.")
+        return 2
+    if found := private_data_in(files):
+        print("\n".join(["Private data found:", *found]))
+        return 1
+    print(f"No private data in {len(files)} files of {folder}.")
+    return 0
 
 
 if __name__ == "__main__":

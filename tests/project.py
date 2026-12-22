@@ -15,7 +15,7 @@ from pathlib import Path
 import fake_claude
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDERS = ("src", "cases", "contracts", "prompts", "schemas", "skills")
+FOLDERS = ("src", "cases", "contracts", "prompts", "schemas", "skills", "viewer")
 FILES = (".gitignore", ".gitattributes")
 PILOT_PASSED = {
     "source_type": "PILOT",

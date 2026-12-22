@@ -142,7 +142,7 @@ def test_only_run_json_is_left_to_commit(happy):
 
 @pytest.fixture(scope="module")
 def mixed(tmp_path_factory):
-    project = Project(tmp_path_factory.mktemp("mixed")).ready(batch_timeout_s=3)
+    project = Project(tmp_path_factory.mktemp("mixed")).ready(batch_timeout_s=8)
     done = project.batch(
         *["answer"] * 5,
         "wrong_format",  # the sixth judged answer is C04 SKILL

@@ -650,3 +650,12 @@ def test_an_unreliable_trace_is_named_as_the_reason(page: Page, site):
     expect(region(page, TRACE)).to_contain_text("Không có bản ghi")
     # The one call that was seen is listed once, under the source that saw it.
     expect(region(page, TRACE).get_by_role("listitem")).to_have_count(1)
+
+
+def test_a_batch_that_was_set_aside_is_named_with_its_reason(page: Page, site):
+    run = sample("run.json")
+    run["metadata"]["replaced_batches"] = [{"run_id": "20261222T000000Z", "reason": "Server giả lập lỗi."}]
+    page.goto(site(run=run))
+    facts = page.get_by_role("region", name="Lần chạy này")
+    expect(facts).to_contain_text("Batch bị thay")
+    expect(facts).to_contain_text("20261222T000000Z: Server giả lập lỗi.")

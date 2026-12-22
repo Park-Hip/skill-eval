@@ -288,6 +288,7 @@ function facts(run) {
     ["Số trial", counts.join(", ")],
     ["Contract và bộ case", `${m.contract_version}, bộ case ${m.dataset_version}`],
     ["Mã batch", m.run_id],
+    ...(m.replaced_batches ?? []).map((batch) => ["Batch bị thay", `${batch.run_id}: ${batch.reason}`]),
   ];
   return el(
     "dl",

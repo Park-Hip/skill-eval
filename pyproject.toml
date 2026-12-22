@@ -10,6 +10,7 @@ dev = [
     "playwright==1.66.0",
     "pytest>=8",
     "pytest-playwright>=0.10.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.8",
 ]
 
@@ -22,6 +23,9 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Every test has its own folders and ports, and most of the time is spent waiting for subprocesses.
+# Run with `-n 0` to debug one test.
+addopts = "-n auto --dist worksteal"
 # pytest-playwright 0.10 declares a fixture in a way pytest 9 warns about.
 filterwarnings = ["ignore:Session-scoped fixtures defined as instance methods"]
 

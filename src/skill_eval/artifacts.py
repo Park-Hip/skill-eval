@@ -65,9 +65,16 @@ def remove_private_data(value: Any, placeholder: str, home: Path | None = None) 
 
 
 def _home_pattern(home: Path | None) -> re.Pattern[str]:
-    """The user's folder with any separator: C:\\Users\\x in JSON, /c/Users/x, C--Users-x."""
+    """Someone's home folder with any separator: C:\\Users\\x in JSON, /c/Users/x, /home/x, C--Users-x.
+
+    This machine's home is matched wherever it lies. Another machine's is known by where homes
+    usually are, so that the scan in CI catches the path of the operator too.
+    """
     parts = (home or Path.home()).parts[-2:]
-    return re.compile(r"[\\/:-]+".join(map(re.escape, parts)), re.IGNORECASE)
+    this_one = r"[\\/:-]+".join(map(re.escape, parts))
+    # Only after a separator, so that the words alone are ordinary text.
+    any_other = r"(?<=[\\/])(?:Users|home)[\\/]+[\w.-]+|(?<=--)Users-[\w.]+"
+    return re.compile(f"{this_one}|{any_other}", re.IGNORECASE)
 
 
 def write_artifact(path: Path, data: dict[str, Any]) -> None:

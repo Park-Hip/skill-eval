@@ -158,11 +158,11 @@ def test_timeout_kills_the_whole_tree_and_keeps_the_partial_stream(tmp_path):
         f"print(json.dumps({init()!r}), flush=True)\n"
         "print('{\"type\": \"assis', end='', flush=True)\ntime.sleep(60)\n"
     )
-    request = Request("p", "s", MODEL, "medium", {}, 2, ["python"], ["read_quotes"])
+    request = Request("p", "s", MODEL, "medium", {}, 5, ["python"], ["read_quotes"])
     result = run(request, tmp_path / "evidence", fake_cli(tmp_path, body))
     assert result.status is Status.TIMEOUT
     assert result.cli_version == "2.1.355"
-    assert 2000 <= result.duration_ms < 20000
+    assert 5000 <= result.duration_ms < 20000
     last_beat = alive.read_text()
     time.sleep(0.5)
     assert alive.read_text() == last_beat
