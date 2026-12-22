@@ -57,7 +57,7 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
     if unfinished:
         path, record = unfinished
         record["metadata"]["resumes"].append(
-            {"resumed_at": _stamp(now), "git_commit": _git("rev-parse", "HEAD")}
+            {"resumed_at": _stamp(now), "git_commit": git("rev-parse", "HEAD")}
         )
         _catch_up(cases, record, timeout_s, EVIDENCE / path.parent.name)
     else:
@@ -73,7 +73,7 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
                 "skill_hash": frozen["input_hashes"]["skill"],
                 **frozen,
                 "rubric_version": inputs.RUBRIC_VERSION,
-                "git_commit": _git("rev-parse", "HEAD"),
+                "git_commit": git("rev-parse", "HEAD"),
                 "resumes": [],
             },
             "cases": [_case_record(case) for case in cases.values()],
@@ -234,7 +234,7 @@ def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tu
     `frozen` is the metadata of the batch being resumed.
     """
     problems = []
-    if dirty := _git("status", "--porcelain", "--untracked-files=all", "--", ".", _exclude(BATCHES)):
+    if dirty := git("status", "--porcelain", "--untracked-files=all", "--", ".", _exclude(BATCHES)):
         problems.append(f"the working tree is not clean:\n{dirty}")
 
     pilot = _read_artifact(PILOT_ARTIFACT)
@@ -287,7 +287,7 @@ def _exclude(folder: Path) -> str:
     return f":(exclude){folder.relative_to(inputs.ROOT).as_posix()}"
 
 
-def _git(*arguments: str) -> str:
+def git(*arguments: str) -> str:
     done = subprocess.run(
         ["git", "-C", str(inputs.ROOT), *arguments], capture_output=True, encoding="utf-8", check=True
     )

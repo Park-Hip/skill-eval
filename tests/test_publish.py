@@ -3,6 +3,7 @@
 import copy
 import json
 
+import fake_claude
 import pytest
 from project import ROOT, Project
 
@@ -129,6 +130,7 @@ def test_the_first_finished_batch_is_published_not_a_later_one(project, batch):
     put(project, batch, copy_of(batch, "b-abandoned", "2026-12-23T01:00:00.000+00:00", finished=False))
     put(project, batch, copy_of(batch, "c-first", "2026-12-23T02:00:00.000+00:00"))
     put(project, batch, copy_of(batch, "a-second", "2026-12-23T03:00:00.000+00:00"))
+    project.write("artifacts/batches/b-abandoned/replaced.md", "Hết quota, đầu vào đã đổi.\n")
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     assert published(project, "run.json")["metadata"]["run_id"] == "c-first"
@@ -146,14 +148,79 @@ def test_a_batch_is_replaced_only_with_a_recorded_reason(project, batch):
     assert done.returncode == 0, done.stdout + done.stderr
     metadata = published(project, "run.json")["metadata"]
     assert metadata["run_id"] == "second"
+    # A finished batch that was set aside shows what it had found, by the counts of its verdicts.
     assert metadata["replaced_batches"] == [
-        {"run_id": "first", "reason": "Server giả lập trả sai giá ở C01."}
+        {
+            "run_id": "first",
+            "reason": "Server giả lập trả sai giá ở C01.",
+            "trials": 8,
+            "completed": 8,
+            "verdicts": {"PASS": 8, "FAIL": 0, "HARD FAIL": 0, "UNKNOWN": 0},
+        }
     ]
     assert (project.root / "artifacts" / "batches" / "first" / "run.json").exists()
 
 
-def test_a_replaced_batch_has_to_be_kept(project, batch):
+def test_an_abandoned_batch_has_to_be_explained_and_is_shown(project):
+    project.ready()
+    # Batch A sees a violation and then runs out of quota. Batch B is started beside it and finishes.
+    stopped = project.batch(agent={"C07-NO_SKILL": ["write"], "C07-SKILL": ["quota"]})
+    assert stopped.returncode == 3, stopped.stdout + stopped.stderr
+    (first,) = project.batches()
+    command = fake_claude.command(project.root.parent / "second")
+    done = project.run("batch", "--new", "--claude", *command)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+    note = f"artifacts/batches/{first.parent.name}/replaced.md"
+    assert note in refused(project)
+
+    project.write(note, "Máy chủ giả lập bị cấu hình sai.\n")
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert published(project, "run.json")["metadata"]["replaced_batches"] == [
+        {
+            "run_id": first.parent.name,
+            "reason": "Máy chủ giả lập bị cấu hình sai.",
+            "trials": 8,
+            "completed": 1,
+            "verdicts": {"PASS": 0, "FAIL": 0, "HARD FAIL": 1, "UNKNOWN": 7},
+        }
+    ]
+
+
+def test_a_batch_killed_before_it_wrote_anything_is_explained_the_same_way(project, batch):
+    put(project, batch, copy_of(batch, "second", "2026-12-23T03:00:00.000+00:00"))
+    (project.root / "artifacts" / "batches" / "20261223T020000Z").mkdir()
+    note = "artifacts/batches/20261223T020000Z/replaced.md"
+    assert note in refused(project)
+
+    project.write(note, "Máy tắt ngay khi batch vừa bắt đầu.\n")
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+    (entry,) = published(project, "run.json")["metadata"]["replaced_batches"]
+    assert (entry["completed"], entry["verdicts"]["UNKNOWN"]) == (0, 8)
+
+
+def test_a_batch_left_unfinished_after_the_published_one_needs_no_note(project, batch):
+    put(project, batch, copy_of(batch, "first", "2026-12-23T02:00:00.000+00:00"))
+    put(project, batch, copy_of(batch, "later", "2026-12-23T03:00:00.000+00:00", finished=False))
+    (project.root / "artifacts" / "batches" / "20261223T040000Z").mkdir()
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_replaced_batch_whose_agents_ran_has_to_be_kept(project, batch):
     put(project, batch)
+    project.write(".local/batches/gone/C07-NO_SKILL/attempt-1-x/stream.jsonl", "{}\n")
+    project.write("artifacts/batches/gone/replaced.md", "Lỗi server giả lập.\n")
+    assert "artifacts/batches/gone/run.json is missing" in refused(project)
+
+
+def test_a_replaced_batch_that_was_committed_has_to_be_kept(project, batch):
+    put(project, batch)
+    project.write("artifacts/batches/gone/run.json", "{}")
+    project.commit()
+    (project.root / "artifacts" / "batches" / "gone" / "run.json").unlink()
     project.write("artifacts/batches/gone/replaced.md", "Lỗi server giả lập.\n")
     assert "artifacts/batches/gone/run.json is missing" in refused(project)
 

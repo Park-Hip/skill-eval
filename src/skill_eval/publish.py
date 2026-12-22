@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from skill_eval import inputs
 from skill_eval.artifacts import find_private_data
-from skill_eval.batch import BATCHES, CONFIGS, GROUPS, Refused
+from skill_eval.batch import BATCHES, CONFIGS, EVIDENCE, GROUPS, PLAN, Refused, git
 from skill_eval.gold import GOLD_ARTIFACT
+from skill_eval.grading import FINISHED, Verdict
 
 SITE = inputs.ROOT / "site"
 VIEWER = inputs.ROOT / "viewer"
@@ -114,11 +117,11 @@ def publish() -> str:
 
 def build() -> tuple[dict[str, bytes], str]:
     """Every file of the site by its path, and the batch it shows. Raises Refused when it may not be."""
-    run, replaced = _batch_to_report()
+    run, set_aside = _batch_to_report()
     shown = _keep(run, _RUN)
-    if replaced:
-        # So that a reader can see a result was set aside, and why.
-        shown["metadata"]["replaced_batches"] = replaced
+    if set_aside:
+        # So that a reader can see a result was set aside, why, and what it had found.
+        shown["metadata"]["replaced_batches"] = set_aside
     data = {
         "run.json": shown,
         "gold.json": _keep(_gold_of(run), _GOLD),
@@ -178,31 +181,72 @@ def _refuse_sample(path: Path, data: dict[str, Any], *other_sources: str) -> Non
         raise Refused(f"{_name(path)} holds sample data, which is never published.")
 
 
-def _batch_to_report() -> tuple[dict[str, Any], list[dict[str, str]]]:
-    """The first finished batch that was not replaced, and the replaced ones with their reasons.
+def _batch_to_report() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The first finished batch that was not replaced, and every batch that was set aside.
 
-    A batch is replaced only by writing the technical error in `replaced.md` beside its run.json.
+    A batch is set aside only by writing why in `replaced.md` in its folder. A batch that started
+    before the published one and never finished has to be, so that no result disappears unseen.
     """
-    replaced = []
-    for note in sorted(BATCHES.glob("*/replaced.md")):
-        reason = inputs.read(note).strip()
-        if not reason:
-            raise Refused(f"{_name(note)} is empty. Write the technical error that made the batch unusable.")
-        if not note.with_name("run.json").exists():
-            raise Refused(f"{_name(note.with_name('run.json'))} is missing. A replaced batch is kept.")
-        replaced.append({"run_id": note.parent.name, "reason": reason})
-    left_out = {entry["run_id"] for entry in replaced}
-    finished = [
-        (path, record)
-        for path in BATCHES.glob("*/run.json")
-        if path.parent.name not in left_out and (record := _read(path))["metadata"]["finished_at"]
-    ]
+    set_aside, finished, unfinished = [], [], []
+    for folder in sorted(path for path in BATCHES.glob("*") if path.is_dir()):
+        path, note = folder / "run.json", folder / "replaced.md"
+        record = _read(path) if path.exists() else None
+        if note.exists():
+            set_aside.append(_set_aside(note, record))
+        elif record and record["metadata"]["finished_at"]:
+            finished.append((_started(folder, record), path, record))
+        else:
+            unfinished.append((_started(folder, record), folder))
     if not finished:
         raise Refused("no batch has finished. Run `skill-eval batch` until it says it is done.")
-    path, run = min(finished, key=lambda item: item[1]["metadata"]["started_at"])
+    started, path, run = min(finished, key=lambda item: item[0])
+    if unexplained := [folder for earlier, folder in unfinished if earlier <= started]:
+        notes = "\n".join(f"  {_name(folder / 'replaced.md')}" for folder in unexplained)
+        raise Refused(
+            f"a batch that started before {path.parent.name} never finished. "
+            f"Write why it was set aside in:\n{notes}"
+        )
     sources = (trial["source_type"] for trial in run["trials"])
     _refuse_sample(path, run["metadata"], *(source for source in sources if source != "LIVE"))
-    return run, replaced
+    return run, set_aside
+
+
+def _started(folder: Path, record: dict[str, Any] | None) -> datetime:
+    """When a batch started. Its folder is named after that, which is all a batch killed at once leaves."""
+    if record:
+        return datetime.fromisoformat(record["metadata"]["started_at"])
+    try:
+        return datetime.strptime(folder.name[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return datetime.min.replace(tzinfo=UTC)  # Not a name `batch` gives, so it has to be explained.
+
+
+def _set_aside(note: Path, record: dict[str, Any] | None) -> dict[str, Any]:
+    """What the site says about a batch that is not the published one: why, and what it had found."""
+    reason = inputs.read(note).strip()
+    if not reason:
+        raise Refused(f"{_name(note)} is empty. Write why the batch was set aside.")
+    if record is None:
+        _check_nothing_ran(note.parent)
+    trials = record["trials"] if record else []
+    verdicts = Counter(trial["verdict"] for trial in trials)
+    if not record:
+        verdicts[Verdict.UNKNOWN] = len(PLAN)
+    return {
+        "run_id": note.parent.name,
+        "reason": reason,
+        "trials": len(PLAN),
+        "completed": sum(trial["execution_status"] in FINISHED for trial in trials),
+        "verdicts": {verdict.value: verdicts[verdict] for verdict in Verdict},
+    }
+
+
+def _check_nothing_ran(folder: Path) -> None:
+    """A folder without run.json is a batch killed at once, unless it can be seen that it had one."""
+    path = folder / "run.json"
+    # run.json is written before any agent starts, so evidence or history means it was taken away.
+    if (EVIDENCE / folder.name).exists() or git("log", "--all", "--format=%h", "--", _name(path)):
+        raise Refused(f"{_name(path)} is missing. A replaced batch is kept.")
 
 
 def _gold_of(run: dict[str, Any]) -> dict[str, Any]:
