@@ -1,4 +1,4 @@
-"""The `publish` command, checked through the site folder it writes. Expectations are written from the spec."""
+"""The `publish` and `scan` commands, checked through what they write. Expectations are from the spec."""
 
 import copy
 import json

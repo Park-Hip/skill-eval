@@ -194,8 +194,7 @@ def _batch_to_report() -> tuple[dict[str, Any], list[dict[str, str]]]:
     finished = [
         (path, record)
         for path in BATCHES.glob("*/run.json")
-        if path.parent.name not in left_out
-        and (record := _read(path))["metadata"]["finished_at"]
+        if path.parent.name not in left_out and (record := _read(path))["metadata"]["finished_at"]
     ]
     if not finished:
         raise Refused("no batch has finished. Run `skill-eval batch` until it says it is done.")
