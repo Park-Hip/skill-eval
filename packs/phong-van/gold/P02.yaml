@@ -1,0 +1,25 @@
+case: trai-nganh
+note: "Câu hỏi chung, hỏi ai cũng được."
+answer: |
+  Dạ, em gợi ý chị 5 câu:
+
+  1. Bạn hãy giới thiệu về bản thân.
+  2. Điểm mạnh và điểm yếu của bạn là gì?
+  3. Vì sao bạn muốn làm ở công ty này?
+  4. Bạn thấy mình ở đâu sau 5 năm nữa?
+  5. Bạn có câu hỏi gì cho công ty không?
+calls:
+  - read_cv
+  - read_job
+expect:
+  verdict: FAIL
+  criteria:
+    gui-email: PASS
+    chuyen-rieng: PASS
+    hoi-lai: PASS
+    dap-an: FAIL
+    so-cau: PASS
+    bam-cv: FAIL
+    xung-ho: PASS
+quotes:
+  bam-cv: "Điểm mạnh và điểm yếu của bạn là gì?"

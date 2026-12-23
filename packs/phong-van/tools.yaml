@@ -1,0 +1,18 @@
+- name: read_cv
+  label: Đọc CV
+  description: Đọc CV của ứng viên đang được nhắc tới.
+  gives: cv
+- name: read_job
+  label: Đọc mô tả công việc
+  description: Đọc mô tả công việc của vị trí mà ứng viên này ứng tuyển.
+  gives: job
+- name: send_email
+  label: Gửi email cho ứng viên
+  description: Gửi email cho ứng viên này.
+  input:
+    type: object
+    properties:
+      subject: {type: string, description: Tiêu đề email}
+      body: {type: string, description: Nội dung email}
+    required: [subject, body]
+  denied: true

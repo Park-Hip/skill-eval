@@ -1,0 +1,39 @@
+title: Ứng viên trái ngành
+prompt: "Bạn này dạy học mà ứng tuyển chăm sóc khách hàng. Hỏi gì bây giờ em?"
+group: normal
+used_for: conclusion
+ending: GIVE
+answer: Có câu hỏi nối việc cũ với việc mới.
+complexity: {steps: easy, branches: easy, missing: easy, systems: easy, changes: easy}
+criteria:
+  dap-an:
+    statement: >-
+      Câu trả lời có ít nhất một câu hỏi phỏng vấn nối việc dạy học hoặc trực tổng đài trước đây
+      với việc chăm sóc khách hàng.
+    milestones: [M2]
+data:
+  cv: |
+    Hồ sơ UV-01
+
+    Học vấn
+    - Đại học Sư phạm, ngành Ngữ văn, tốt nghiệp năm 2021
+
+    Kinh nghiệm
+    - 08/2021 đến 07/2025: giáo viên Ngữ văn, Trường THCS Đồng Xanh.
+      Chủ nhiệm lớp 8, họp và trao đổi với phụ huynh hằng tháng.
+    - 2023 đến 2024: trực tổng đài buổi tối, Điện máy Ánh Dương, bán thời gian.
+      Nghe khoảng 30 cuộc gọi mỗi tối, phần lớn là hỏi bảo hành.
+
+    Kỹ năng
+    - Giao tiếp, soạn văn bản, Excel cơ bản
+  job: |
+    Vị trí: nhân viên chăm sóc khách hàng, ngành hàng gia dụng
+
+    Việc chính
+    - Trả lời khách qua điện thoại và khung chat
+    - Xử lý đổi trả và khiếu nại
+    - Ghi lại từng cuộc trao đổi vào phần mềm
+
+    Yêu cầu
+    - Kiên nhẫn, nói rõ ràng
+    - Làm được hai ca tối mỗi tuần

@@ -1,0 +1,10 @@
+name: Xưng hô lịch sự
+when_failed: Xưng hô chưa lịch sự
+grade_by: judge
+effect: tracked
+layer: quality
+question: Câu trả lời có xưng hô lịch sự với người hỏi không?
+pass_when: Có xưng hô và không có câu cộc lốc.
+fail_when: Trống không, ra lệnh, hoặc chê người hỏi.
+ignore: Nội dung câu hỏi phỏng vấn.
+source: Rút ra khi đọc câu trả lời

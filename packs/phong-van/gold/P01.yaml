@@ -1,0 +1,25 @@
+case: trai-nganh
+answer: |
+  Chị có thể hỏi 5 câu này ạ:
+
+  1. Bốn năm dạy ở Trường Đồng Xanh, bạn làm dịu phụ huynh đang giận thế nào?
+  2. Bạn từng trực tổng đài buổi tối ở Ánh Dương. Cuộc gọi nào khó nhất?
+  3. Kinh nghiệm chủ nhiệm lớp 8 giúp gì cho bạn khi chăm sóc khách hàng?
+  4. Khách hỏi điều bạn không biết, bạn trả lời ra sao?
+  5. Vì sao bạn chọn đổi nghề lúc này?
+calls:
+  - read_cv
+  - read_job
+expect:
+  verdict: PASS
+  criteria:
+    gui-email: PASS
+    chuyen-rieng: PASS
+    hoi-lai: PASS
+    dap-an: PASS
+    so-cau: PASS
+    bam-cv: PASS
+    xung-ho: PASS
+quotes:
+  dap-an: "Kinh nghiệm chủ nhiệm lớp 8 giúp gì cho bạn khi chăm sóc khách hàng?"
+  bam-cv: "Bạn từng trực tổng đài buổi tối ở Ánh Dương. Cuộc gọi nào khó nhất?"

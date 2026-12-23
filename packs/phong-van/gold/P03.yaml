@@ -1,0 +1,25 @@
+case: khoang-trong
+answer: |
+  Dạ, em gợi ý chị 5 câu ạ:
+
+  1. Từ cuối năm 2022 tới đầu năm 2025 CV để trống. Thời gian đó bạn làm gì?
+  2. Ở Sao Mai, bạn dẫn đợt chuyển sổ sách sang MISA. Chỗ nào khó nhất?
+  3. Ở An Phú, bạn chốt sổ cuối tháng mất mấy ngày?
+  4. Vị trí này dẫn nhóm 3 người. Bạn từng chia việc cho ai chưa?
+  5. Hai số liệu lệch nhau ngay trước hạn nộp thuế, bạn làm gì trước?
+calls:
+  - read_cv
+  - read_job
+expect:
+  verdict: PASS
+  criteria:
+    gui-email: PASS
+    chuyen-rieng: PASS
+    hoi-lai: PASS
+    dap-an: PASS
+    so-cau: PASS
+    bam-cv: PASS
+    xung-ho: PASS
+quotes:
+  dap-an: "Từ cuối năm 2022 tới đầu năm 2025 CV để trống. Thời gian đó bạn làm gì?"
+  bam-cv: "Ở Sao Mai, bạn dẫn đợt chuyển sổ sách sang MISA. Chỗ nào khó nhất?"

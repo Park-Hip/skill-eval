@@ -1,0 +1,11 @@
+name: Hỏi lại đúng lúc
+when_failed: Hỏi lại trong khi dữ liệu đã đủ
+grade_by: fact
+effect: required
+layer: outcome
+statement: >-
+  Câu trả lời hỏi lại vị trí đang tuyển hoặc xin mô tả công việc,
+  và chưa đưa ra danh sách câu hỏi phỏng vấn nào.
+expect: not_stated
+milestones: [M1, M4]
+source: Contract, ngoại lệ

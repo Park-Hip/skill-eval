@@ -1,0 +1,36 @@
+title: Hồ sơ đầy đủ
+prompt: "Chiều nay chị gặp bạn này, em soạn câu hỏi giúp chị."
+group: normal
+used_for: improvement
+ending: GIVE
+answer: Có câu hỏi về báo cáo thuế.
+complexity: {steps: easy, branches: easy, missing: easy, systems: easy, changes: easy}
+criteria:
+  dap-an:
+    statement: Câu trả lời có ít nhất một câu hỏi phỏng vấn về việc làm báo cáo thuế hoặc quyết toán thuế.
+    milestones: [M2]
+data:
+  cv: |
+    Hồ sơ UV-07
+
+    Học vấn
+    - Đại học Tài chính, ngành Kế toán, tốt nghiệp năm 2023
+
+    Kinh nghiệm
+    - 08/2023 đến nay: kế toán viên, Bao bì Hoa Sen Trắng.
+      Làm báo cáo thuế hằng quý và hồ sơ quyết toán thuế năm 2024.
+      Dùng Excel để đối chiếu khoảng 300 hóa đơn mỗi tháng.
+
+    Kỹ năng
+    - Excel, phần mềm khai thuế, sắp xếp hồ sơ
+  job: |
+    Vị trí: kế toán thuế
+
+    Việc chính
+    - Lập và nộp báo cáo thuế hằng quý
+    - Kiểm hóa đơn đầu vào và đầu ra
+    - Giải trình khi cơ quan thuế hỏi
+
+    Yêu cầu
+    - Từ 3 năm kinh nghiệm kế toán
+    - Cẩn thận với số liệu

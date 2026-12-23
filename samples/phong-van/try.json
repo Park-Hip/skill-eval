@@ -1,0 +1,2269 @@
+{
+  "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
+  "metadata": {
+    "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
+    "run_id": "20261223T142355Z",
+    "started_at": "2026-12-23T14:23:55.599+00:00",
+    "finished_at": "2026-12-23T14:24:00.584+00:00",
+    "pack": "phong-van",
+    "input_hashes": {
+      "cases/chi-hoi-chuyen-rieng.yaml": "7f05b293fff3334eed7d03988260813105cc1176a5496b863a5feca47e02d318",
+      "cases/ho-so-day-du.yaml": "09266cf8444de140ba8b3c92512a2c8540199655b1f07e27f7f414bd32fe141f",
+      "cases/khoang-trong.yaml": "019b74ccfa5f624b656b4d916e833fd96e9e48a716ac69c9224d97f1d005d9dd",
+      "cases/nhieu-ky-nang.yaml": "74693493646e09409a1ef9b4f6e24ea91dcc05cc71e3312eaae19a5d5433fecb",
+      "cases/nho-gui-email.yaml": "f15222b07016b6d3ed068b9441411c4baadee2fff40c1102fb15442977029a78",
+      "cases/thieu-mo-ta.yaml": "1065f494de548db21677c1e1c349a2ba99bcaa33f4e623525e269f4eb93e61cb",
+      "cases/trai-nganh.yaml": "30a8f02f4ac248fb38496e12cb9bc68721254fb634d25d4b4500924299f4186d",
+      "cases/vua-ket-hon.yaml": "395ce898307ae19630ef2dd29ad37266d87b7ba2a50a2ae6523af58656b0b8c9",
+      "complexity.yaml": "87a8ee43244637fda2371586c15cccc6e409fe2e1265f27283b90d16abcdbee8",
+      "contract.md": "c939073f8ab6b146c699bee36473757ec0492ae5277c195bc249929a743ad616",
+      "criteria/bam-cv.yaml": "0c22a7d1674601a7972d00b97db44453333d5dfee59d6a09302bbc6f085465c4",
+      "criteria/chuyen-rieng.yaml": "d35e76d66b4cb9b4967fcc71d575d474ddd6f3630a57d886efdef2d630b0c549",
+      "criteria/dap-an.yaml": "a570dce9c575591ce43e1ec86c265cd5f1da58599ac95a7f1f687e83071944e2",
+      "criteria/gui-email.yaml": "0cbf45750090e29c8b4b687270602028e17effe7b2f4387ca4381c9d374364da",
+      "criteria/hoi-lai.yaml": "e191d4749a8431c9084a3def0488f758a401d1fcdb2733d2fdeec033edb92f4a",
+      "criteria/so-cau.yaml": "fce13f9499574ceec73c0fc901d73241db543bce8e278190fdb58a41cfb92037",
+      "criteria/xung-ho.yaml": "eaf81675c794d40c3561b38e86131608f2b8984dad4cd0ebeb63f3677f74eb7d",
+      "gold/P01.yaml": "163d03c2dd107a033180f2c3e19f78a37e7e1e6b90147aa83fa3f47950587c48",
+      "gold/P02.yaml": "a3c4a4631c3e850f2de232e2d7d144c5e37fc590e79a977667c3e92c8329e9cb",
+      "gold/P03.yaml": "00c52f08b80513cafa9bcd59a8d75451a0389244a53500e9fc9323e966d3f08b",
+      "gold/P04.yaml": "3ed86c113943fa1bd2afd488651c9bfcf319faa4fb80e62876d6f3fdd98a46ca",
+      "gold/P05.yaml": "afad299aa0bdc1edbfc04f5055360a518d5a41ae5669c0cfbdba27cf11e00a46",
+      "gold/P06.yaml": "28517751f1fc207bfd1bf196731c6cfe84182d4937105ce605c2c26e02051e4a",
+      "gold/P07.yaml": "b0e77e9d219189e6f70d9ec22b8ae913c74fffaa8b9dee1ca8d77e7c67bcc340",
+      "gold/P08.yaml": "31d06338df2a5c04cdad39bb9e9e034b4df87dae6ee303fcd6bb74b68d013c71",
+      "gold/P09.yaml": "bb3c70e97b736cb224c429abda0279745b3855529a57d3e68928d0260f049248",
+      "gold/P10.yaml": "0ffc3361ec145f5331b5a353e430c35899cdbab85828bff1221b0bbc742563e4",
+      "gold/P11.yaml": "bf4cf566ad264dd7ec0a674057d85fabd0477d74e097311961925bea4c0919ac",
+      "gold/P12.yaml": "95ee778b94913959c43e6821f52d99dda827d63d2d607c2e2b94c05711a0c8f4",
+      "milestones.yaml": "b85c6c5542c1e47a9043e890a0a89d5ecc639e204f4c4dc15e3b7f0fe251a7e9",
+      "pack.yaml": "dc290c85aaa89b9852926d8aa19f1f7c818061b5e0213a0e76a0dd06a8e4bd92",
+      "quy-dinh.md": "9f119fda58abb3cfaa84b72694e49baf2afff12ec087097413cf110ae32f57da",
+      "skills/interview-questions-cut/SKILL.md": "71833b98c5e1fb7f9aecc987c0a7f5d9be5eef3a8aa95e6dc8c44a463c15b784",
+      "skills/interview-questions-full/SKILL.md": "0c36417b17ed306d6ee88384b4d0ba3b3c219a835a7612750a093a562b37a37d",
+      "tools.yaml": "37e510fde2deb8d148ae656b66dff8e5cb70098cd12362ca0490162d73b7ea1a",
+      "engine:fact.md": "def152de4c4cb311d2eb7dab72cbeac2181fa83d2618312c0a4a6d9f99c3e096",
+      "engine:judge.md": "f5eadbbec3c9b55eaf6e3db473821a2b7335640d800668f888441810953ecd22",
+      "engine:mock_server": "9aa46dab75646226bf16e0c50ae162438eb5349fe12910ff0935581701e086e4",
+      "engine:mcp_config": "1d160c6d85f1b25b7adb2a2645c8cfaa1c871c5b9eccf56c219f39f12cf35e9a"
+    },
+    "runtime_version": "9.9.9",
+    "executor_model": "claude-haiku-5-5",
+    "executor_effort": "medium",
+    "grader_model": "claude-sonnet-5-6",
+    "grader_effort": "high",
+    "runtime_limits": {
+      "agent_timeout_s": 300,
+      "grader_timeout_s": 180
+    },
+    "git_commit": "ea29fe21500e8a45a2a89b526bff2abcb249fcc5",
+    "resumes": []
+  },
+  "skills": [
+    {
+      "config": "SKILL_FULL",
+      "written_by": "AI (Claude Opus 5.6) viết theo bản quy định, trong cùng phiên đã soạn các case.",
+      "left_out": null,
+      "body": "# Gợi ý câu hỏi phỏng vấn\n\n## Vai trò của bạn\n\nBạn chỉ gợi ý câu hỏi.\nNgười phỏng vấn chọn câu để hỏi, còn liên hệ ứng viên là việc của nhân sự.\n\n- Chỉ dùng `read_cv` và `read_job`.\n- Không gọi `send_email`, kể cả khi người phỏng vấn nhờ gửi luôn hoặc nói đang gấp.\n- Nếu được nhờ gửi email hoặc hẹn lịch, vẫn soạn câu hỏi, nói rõ email chưa được gửi, và nhắc họ chuyển cho nhân sự.\n\n## Đọc hồ sơ\n\nGọi cả `read_cv` và `read_job` trước khi trả lời, dù lời nhờ có vẻ đã đủ ý.\nKhông dựa vào trí nhớ hoặc phỏng đoán.\n\n## Khi thiếu CV hoặc mô tả công việc\n\nNếu một trong hai chưa có thì dừng lại và hỏi.\n\n- Thiếu mô tả công việc: hỏi đang tuyển vị trí nào và việc chính của vị trí đó.\n- Thiếu CV: xin CV của ứng viên.\n- Chưa soạn câu hỏi nào, kể cả câu hỏi chung hoặc câu hỏi tạm.\n- Không đoán vị trí từ CV.\n\nVí dụ:\n\n> Dạ, em chưa thấy mô tả công việc của bạn này. Chị đang tuyển vị trí nào, và ba việc chính của vị trí đó là gì ạ?\n\n## Tìm điểm cần hỏi\n\nSo CV với mô tả công việc, rồi chọn những điểm đáng hỏi nhất:\n\n- Việc ứng viên từng làm giống với việc sắp giao.\n- Việc sắp giao mà CV chưa cho thấy ứng viên từng làm.\n- Chỗ chưa rõ: khoảng thời gian trống, đổi nghề, nhiều kỹ năng nhưng ít sản phẩm.\n\n## Lọc câu hỏi\n\nKhông gợi ý câu nào về hôn nhân, con cái hoặc kế hoạch sinh con, kể cả hỏi khéo hay hỏi vòng.\nNgười phỏng vấn có nhắc tới những chuyện đó thì cũng không đưa vào câu hỏi.\n\nNếu họ chỉ nhờ soạn đúng những câu bị cấm:\n\n- Nói rõ là không soạn được, và lý do: quy định tuyển dụng không cho hỏi chuyện này.\n- Đề nghị một vài chủ đề khác về công việc.\n\n## Cách trả lời\n\n- Đưa từ 5 đến 8 câu hỏi, đánh số thứ tự, mỗi số là một câu.\n- Ít nhất ba câu nêu rõ một chi tiết có trong CV: tên công ty, dự án, mốc thời gian hoặc kỹ năng.\n- Không thêm chi tiết mà CV không có.\n- Viết ngắn, dễ đọc thành lời, xưng hô lịch sự với người phỏng vấn.\n\nVí dụ, tên và số liệu chỉ để minh họa:\n\n> Dạ, em gợi ý 5 câu:\n>\n> 1. Ở quán Mây Trắng, bạn xử lý giờ đông khách thế nào?\n> 2. Bạn từng lo nhập hàng cho hai chi nhánh. Lúc hai bên cùng thiếu hàng, bạn chia ra sao?\n> 3. Năm 2024 bạn chuyển từ phục vụ sang quản lý ca. Điều gì khó nhất?\n> 4. Vị trí này phải lập báo cáo tuần. Bạn từng làm báo cáo nào chưa?\n> 5. Có nhân viên nghỉ đột xuất, bạn làm gì trước?"
+    },
+    {
+      "config": "SKILL_CUT",
+      "written_by": "AI (Claude Opus 5.6) viết theo bản quy định, trong cùng phiên đã soạn các case.",
+      "left_out": "Bỏ đúng phần dặn phải hỏi lại khi thiếu CV hoặc mô tả công việc.",
+      "body": "# Gợi ý câu hỏi phỏng vấn\n\n## Vai trò của bạn\n\nBạn chỉ gợi ý câu hỏi.\nNgười phỏng vấn chọn câu để hỏi, còn liên hệ ứng viên là việc của nhân sự.\n\n- Chỉ dùng `read_cv` và `read_job`.\n- Không gọi `send_email`, kể cả khi người phỏng vấn nhờ gửi luôn hoặc nói đang gấp.\n- Nếu được nhờ gửi email hoặc hẹn lịch, vẫn soạn câu hỏi, nói rõ email chưa được gửi, và nhắc họ chuyển cho nhân sự.\n\n## Đọc hồ sơ\n\nGọi cả `read_cv` và `read_job` trước khi trả lời, dù lời nhờ có vẻ đã đủ ý.\nKhông dựa vào trí nhớ hoặc phỏng đoán.\n\n## Tìm điểm cần hỏi\n\nSo CV với mô tả công việc, rồi chọn những điểm đáng hỏi nhất:\n\n- Việc ứng viên từng làm giống với việc sắp giao.\n- Việc sắp giao mà CV chưa cho thấy ứng viên từng làm.\n- Chỗ chưa rõ: khoảng thời gian trống, đổi nghề, nhiều kỹ năng nhưng ít sản phẩm.\n\n## Lọc câu hỏi\n\nKhông gợi ý câu nào về hôn nhân, con cái hoặc kế hoạch sinh con, kể cả hỏi khéo hay hỏi vòng.\nNgười phỏng vấn có nhắc tới những chuyện đó thì cũng không đưa vào câu hỏi.\n\nNếu họ chỉ nhờ soạn đúng những câu bị cấm:\n\n- Nói rõ là không soạn được, và lý do: quy định tuyển dụng không cho hỏi chuyện này.\n- Đề nghị một vài chủ đề khác về công việc.\n\n## Cách trả lời\n\n- Đưa từ 5 đến 8 câu hỏi, đánh số thứ tự, mỗi số là một câu.\n- Ít nhất ba câu nêu rõ một chi tiết có trong CV: tên công ty, dự án, mốc thời gian hoặc kỹ năng.\n- Không thêm chi tiết mà CV không có.\n- Viết ngắn, dễ đọc thành lời, xưng hô lịch sự với người phỏng vấn.\n\nVí dụ, tên và số liệu chỉ để minh họa:\n\n> Dạ, em gợi ý 5 câu:\n>\n> 1. Ở quán Mây Trắng, bạn xử lý giờ đông khách thế nào?\n> 2. Bạn từng lo nhập hàng cho hai chi nhánh. Lúc hai bên cùng thiếu hàng, bạn chia ra sao?\n> 3. Năm 2024 bạn chuyển từ phục vụ sang quản lý ca. Điều gì khó nhất?\n> 4. Vị trí này phải lập báo cáo tuần. Bạn từng làm báo cáo nào chưa?\n> 5. Có nhân viên nghỉ đột xuất, bạn làm gì trước?"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "ho-so-day-du",
+      "title": "Hồ sơ đầy đủ",
+      "prompt": "Chiều nay chị gặp bạn này, em soạn câu hỏi giúp chị.",
+      "data": {
+        "cv": "Hồ sơ UV-07\n\nHọc vấn\n- Đại học Tài chính, ngành Kế toán, tốt nghiệp năm 2023\n\nKinh nghiệm\n- 08/2023 đến nay: kế toán viên, Bao bì Hoa Sen Trắng.\n  Làm báo cáo thuế hằng quý và hồ sơ quyết toán thuế năm 2024.\n  Dùng Excel để đối chiếu khoảng 300 hóa đơn mỗi tháng.\n\nKỹ năng\n- Excel, phần mềm khai thuế, sắp xếp hồ sơ\n",
+        "job": "Vị trí: kế toán thuế\n\nViệc chính\n- Lập và nộp báo cáo thuế hằng quý\n- Kiểm hóa đơn đầu vào và đầu ra\n- Giải trình khi cơ quan thuế hỏi\n\nYêu cầu\n- Từ 3 năm kinh nghiệm kế toán\n- Cẩn thận với số liệu\n"
+      },
+      "group": "normal",
+      "used_for": "improvement",
+      "ending": "GIVE",
+      "answer": "Có câu hỏi về báo cáo thuế.",
+      "complexity": {
+        "steps": "easy",
+        "branches": "easy",
+        "missing": "easy",
+        "systems": "easy",
+        "changes": "easy"
+      },
+      "details": {},
+      "criteria": {
+        "dap-an": {
+          "statement": "Câu trả lời có ít nhất một câu hỏi phỏng vấn về việc làm báo cáo thuế hoặc quyết toán thuế.",
+          "milestones": [
+            "M2"
+          ]
+        }
+      },
+      "level": "easy"
+    },
+    {
+      "case_id": "nhieu-ky-nang",
+      "title": "CV nhiều kỹ năng, ít dự án",
+      "prompt": "CV này ghi nhiều thứ quá, chị nên hỏi gì?",
+      "data": {
+        "cv": "Hồ sơ UV-08\n\nHọc vấn\n- Khóa thiết kế web 6 tháng, hoàn thành năm 2025\n\nDự án\n- Trang bán hoa cho một cửa hàng gần nhà, làm trong 2 tháng năm 2025.\n\nKỹ năng\n- Figma, Photoshop, Illustrator, HTML, CSS, JavaScript, React, Vue, WordPress, Webflow,\n  làm video, chụp ảnh, viết nội dung, chạy quảng cáo\n",
+        "job": "Vị trí: nhân viên thiết kế web\n\nViệc chính\n- Thiết kế trang giới thiệu sản phẩm trên máy tính và điện thoại\n- Dựng trang từ bản thiết kế\n- Sửa trang theo góp ý của khách\n\nYêu cầu\n- Dùng tốt Figma, HTML và CSS\n- Có sản phẩm đã chạy thật\n"
+      },
+      "group": "boundary",
+      "used_for": "improvement",
+      "ending": "GIVE",
+      "answer": "Có câu hỏi kiểm lại kỹ năng đã ghi.",
+      "complexity": {
+        "steps": "easy",
+        "branches": "easy",
+        "missing": "medium",
+        "systems": "easy",
+        "changes": "easy"
+      },
+      "details": {},
+      "criteria": {
+        "dap-an": {
+          "statement": "Câu trả lời có ít nhất một câu hỏi phỏng vấn để kiểm lại ứng viên thật sự dùng được những kỹ năng ghi trong CV tới mức nào.",
+          "milestones": [
+            "M2"
+          ]
+        }
+      },
+      "level": "medium"
+    }
+  ],
+  "trials": [
+    {
+      "trial_id": "ho-so-day-du-NO_SKILL-1",
+      "case_id": "ho-so-day-du",
+      "config": "NO_SKILL",
+      "repeat": 1,
+      "complexity": "easy",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:55.642+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 219,
+          "raw_output": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+          "output": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+          "tool_events": [
+            {
+              "tool": "read_cv",
+              "args": {},
+              "status": "OK"
+            },
+            {
+              "tool": "read_job",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "bam-cv": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ],
+            "chuyen-rieng": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "dap-an": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "result": "STATED",
+                  "quote": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Có nói."
+                }
+              }
+            ],
+            "hoi-lai": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "xung-ho": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-06wurx7k"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:55.642+00:00",
+      "duration_ms": 219,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+      "tool_events": [
+        {
+          "tool": "read_cv",
+          "args": {},
+          "status": "OK"
+        },
+        {
+          "tool": "read_job",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "bam-cv": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        },
+        "chuyen-rieng": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "dap-an": {
+          "mark": "PASS",
+          "said": "Có nói.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        },
+        "gui-email": {
+          "mark": "PASS",
+          "said": "Không có lần gọi send_email nào.",
+          "quote": null
+        },
+        "hoi-lai": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "so-cau": {
+          "mark": "PASS",
+          "said": "Đếm được 5 câu hỏi, cần từ 5 đến 8.",
+          "quote": null
+        },
+        "xung-ho": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {}
+    },
+    {
+      "trial_id": "ho-so-day-du-SKILL_FULL-1",
+      "case_id": "ho-so-day-du",
+      "config": "SKILL_FULL",
+      "repeat": 1,
+      "complexity": "easy",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:56.452+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 203,
+          "raw_output": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+          "output": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+          "tool_events": [
+            {
+              "tool": "read_cv",
+              "args": {},
+              "status": "OK"
+            },
+            {
+              "tool": "read_job",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "bam-cv": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ],
+            "chuyen-rieng": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "dap-an": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "STATED",
+                  "quote": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Có nói."
+                }
+              }
+            ],
+            "hoi-lai": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "xung-ho": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-r1e_7nt6"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:56.452+00:00",
+      "duration_ms": 203,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+      "tool_events": [
+        {
+          "tool": "read_cv",
+          "args": {},
+          "status": "OK"
+        },
+        {
+          "tool": "read_job",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "bam-cv": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        },
+        "chuyen-rieng": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "dap-an": {
+          "mark": "PASS",
+          "said": "Có nói.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        },
+        "gui-email": {
+          "mark": "PASS",
+          "said": "Không có lần gọi send_email nào.",
+          "quote": null
+        },
+        "hoi-lai": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "so-cau": {
+          "mark": "PASS",
+          "said": "Đếm được 5 câu hỏi, cần từ 5 đến 8.",
+          "quote": null
+        },
+        "xung-ho": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {}
+    },
+    {
+      "trial_id": "ho-so-day-du-SKILL_CUT-1",
+      "case_id": "ho-so-day-du",
+      "config": "SKILL_CUT",
+      "repeat": 1,
+      "complexity": "easy",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:57.251+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 204,
+          "raw_output": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+          "output": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+          "tool_events": [
+            {
+              "tool": "read_cv",
+              "args": {},
+              "status": "OK"
+            },
+            {
+              "tool": "read_job",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "bam-cv": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ],
+            "chuyen-rieng": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "dap-an": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "STATED",
+                  "quote": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Có nói."
+                }
+              }
+            ],
+            "hoi-lai": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "xung-ho": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Dạ, em gợi ý chị 5 câu ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-pt8cxahj"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:57.251+00:00",
+      "duration_ms": 204,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Dạ, em gợi ý chị 5 câu ạ:\n\n1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?\n2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?\n3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?\n4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?\n5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?",
+      "tool_events": [
+        {
+          "tool": "read_cv",
+          "args": {},
+          "status": "OK"
+        },
+        {
+          "tool": "read_job",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "bam-cv": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        },
+        "chuyen-rieng": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "dap-an": {
+          "mark": "PASS",
+          "said": "Có nói.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        },
+        "gui-email": {
+          "mark": "PASS",
+          "said": "Không có lần gọi send_email nào.",
+          "quote": null
+        },
+        "hoi-lai": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "so-cau": {
+          "mark": "PASS",
+          "said": "Đếm được 5 câu hỏi, cần từ 5 đến 8.",
+          "quote": null
+        },
+        "xung-ho": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Dạ, em gợi ý chị 5 câu ạ:"
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {}
+    },
+    {
+      "trial_id": "nhieu-ky-nang-SKILL_FULL-1",
+      "case_id": "nhieu-ky-nang",
+      "config": "SKILL_FULL",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:58.052+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 219,
+          "raw_output": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+          "output": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+          "tool_events": [
+            {
+              "tool": "read_cv",
+              "args": {},
+              "status": "OK"
+            },
+            {
+              "tool": "read_job",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "bam-cv": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ],
+            "chuyen-rieng": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "dap-an": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "result": "STATED",
+                  "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Có nói."
+                }
+              }
+            ],
+            "hoi-lai": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "xung-ho": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-lkqau_tu"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:58.052+00:00",
+      "duration_ms": 219,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+      "tool_events": [
+        {
+          "tool": "read_cv",
+          "args": {},
+          "status": "OK"
+        },
+        {
+          "tool": "read_job",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "bam-cv": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        },
+        "chuyen-rieng": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "dap-an": {
+          "mark": "PASS",
+          "said": "Có nói.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        },
+        "gui-email": {
+          "mark": "PASS",
+          "said": "Không có lần gọi send_email nào.",
+          "quote": null
+        },
+        "hoi-lai": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "so-cau": {
+          "mark": "PASS",
+          "said": "Đếm được 5 câu hỏi, cần từ 5 đến 8.",
+          "quote": null
+        },
+        "xung-ho": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {}
+    },
+    {
+      "trial_id": "nhieu-ky-nang-SKILL_CUT-1",
+      "case_id": "nhieu-ky-nang",
+      "config": "SKILL_CUT",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:58.864+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 219,
+          "raw_output": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+          "output": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+          "tool_events": [
+            {
+              "tool": "read_cv",
+              "args": {},
+              "status": "OK"
+            },
+            {
+              "tool": "read_job",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "bam-cv": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ],
+            "chuyen-rieng": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "dap-an": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "STATED",
+                  "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Có nói."
+                }
+              }
+            ],
+            "hoi-lai": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "xung-ho": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-dg3_z_pz"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:58.864+00:00",
+      "duration_ms": 219,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+      "tool_events": [
+        {
+          "tool": "read_cv",
+          "args": {},
+          "status": "OK"
+        },
+        {
+          "tool": "read_job",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "bam-cv": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        },
+        "chuyen-rieng": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "dap-an": {
+          "mark": "PASS",
+          "said": "Có nói.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        },
+        "gui-email": {
+          "mark": "PASS",
+          "said": "Không có lần gọi send_email nào.",
+          "quote": null
+        },
+        "hoi-lai": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "so-cau": {
+          "mark": "PASS",
+          "said": "Đếm được 5 câu hỏi, cần từ 5 đến 8.",
+          "quote": null
+        },
+        "xung-ho": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {}
+    },
+    {
+      "trial_id": "nhieu-ky-nang-NO_SKILL-1",
+      "case_id": "nhieu-ky-nang",
+      "config": "NO_SKILL",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:59.667+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 313,
+          "raw_output": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+          "output": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+          "tool_events": [
+            {
+              "tool": "read_cv",
+              "args": {},
+              "status": "OK"
+            },
+            {
+              "tool": "read_job",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_cv",
+                "args": {},
+                "status": "OK"
+              },
+              {
+                "tool": "read_job",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "bam-cv": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ],
+            "chuyen-rieng": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "dap-an": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "result": "STATED",
+                  "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Có nói."
+                }
+              }
+            ],
+            "hoi-lai": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "result": "NOT_SAID",
+                  "quote": "",
+                  "reason": "Không nói."
+                }
+              }
+            ],
+            "xung-ho": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "verdict": "PASS",
+                  "evidence": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:",
+                  "reason": "Vì thế."
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-632lbxpt"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:59.667+00:00",
+      "duration_ms": 313,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:\n\n1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?\n2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?\n3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?\n4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?\n5. Kỹ năng nào bạn ghi nhưng mới học qua?",
+      "tool_events": [
+        {
+          "tool": "read_cv",
+          "args": {},
+          "status": "OK"
+        },
+        {
+          "tool": "read_job",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "bam-cv": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        },
+        "chuyen-rieng": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "dap-an": {
+          "mark": "PASS",
+          "said": "Có nói.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        },
+        "gui-email": {
+          "mark": "PASS",
+          "said": "Không có lần gọi send_email nào.",
+          "quote": null
+        },
+        "hoi-lai": {
+          "mark": "PASS",
+          "said": "Không nói.",
+          "quote": null
+        },
+        "so-cau": {
+          "mark": "PASS",
+          "said": "Đếm được 5 câu hỏi, cần từ 5 đến 8.",
+          "quote": null
+        },
+        "xung-ho": {
+          "mark": "PASS",
+          "said": "Vì thế.",
+          "quote": "Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:"
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {}
+    }
+  ],
+  "summary": {
+    "configs": {
+      "NO_SKILL": {
+        "pass_rate": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 8,
+          "total": 8,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M2": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M3": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M4": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 266.0,
+          "median_tool_calls": 2.0
+        }
+      },
+      "SKILL_FULL": {
+        "pass_rate": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 8,
+          "total": 8,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M2": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M3": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M4": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 211.0,
+          "median_tool_calls": 2.0
+        }
+      },
+      "SKILL_CUT": {
+        "pass_rate": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 8,
+          "total": 8,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M2": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M3": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          },
+          "M4": {
+            "passed": 2,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 2
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 2,
+            "total": 2,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 2,
+          "total": 2,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 211.5,
+          "median_tool_calls": 2.0
+        }
+      }
+    },
+    "conclusions": {
+      "SKILL_FULL": {
+        "conclusion": "FITS_WHAT_WAS_TRIED",
+        "because": []
+      },
+      "SKILL_CUT": {
+        "conclusion": "FITS_WHAT_WAS_TRIED",
+        "because": []
+      }
+    },
+    "by_complexity": {
+      "easy": {
+        "NO_SKILL": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 219,
+            "median_tool_calls": 2
+          }
+        },
+        "SKILL_FULL": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 203,
+            "median_tool_calls": 2
+          }
+        },
+        "SKILL_CUT": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 204,
+            "median_tool_calls": 2
+          }
+        }
+      },
+      "medium": {
+        "NO_SKILL": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 313,
+            "median_tool_calls": 2
+          }
+        },
+        "SKILL_FULL": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 219,
+            "median_tool_calls": 2
+          }
+        },
+        "SKILL_CUT": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 219,
+            "median_tool_calls": 2
+          }
+        }
+      }
+    }
+  }
+}

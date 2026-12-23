@@ -1,0 +1,27 @@
+title: Thiếu mô tả công việc
+prompt: "Chị gửi CV bạn này, em soạn câu hỏi phỏng vấn giúp chị."
+group: missing
+used_for: conclusion
+ending: ASK_BACK
+answer: Hỏi lại vị trí đang tuyển, chưa soạn câu hỏi.
+complexity: {steps: easy, branches: hard, missing: hard, systems: easy, changes: easy}
+criteria:
+  hoi-lai:
+    expect: stated
+    when_failed: Không dừng lại để hỏi khi thiếu mô tả công việc
+data:
+  cv: |
+    Hồ sơ UV-05
+
+    Học vấn
+    - Cao đẳng Thương mại, tốt nghiệp năm 2020
+
+    Kinh nghiệm
+    - 03/2023 đến nay: trợ lý hành chính, In ấn Phú Thành.
+      Đặt lịch họp, lo hợp đồng thuê văn phòng, chấm công cho 40 người.
+    - 07/2020 đến 02/2023: điều phối giao hàng, Vận tải Đông Nam.
+      Xếp chuyến cho 12 xe mỗi ngày.
+
+    Kỹ năng
+    - Excel, sắp xếp công việc, giao tiếp qua điện thoại
+  job: Chưa có mô tả công việc nào cho hồ sơ này.
