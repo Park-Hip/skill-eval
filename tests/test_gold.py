@@ -1,118 +1,119 @@
 """The `gold` command, run the way the operator runs it. Expectations come from the spec table."""
 
-import dataclasses
 import json
 import subprocess
 import sys
 
 import fake_claude
+import pytest
 
-from skill_eval import gold, inputs
+from skill_eval import inputs
+
+ALL = [f"G{number:02}" for number in range(1, 13)]
 
 
-def run_command(tmp_path, *plan):
+def run_command(tmp_path, *judge, extractor=()):
     artifact = tmp_path / "gold.json"
     command = [sys.executable, "-m", "skill_eval", "gold", "--out", str(artifact)]
     command += ["--evidence", str(tmp_path / "evidence")]
-    command += ["--claude", *fake_claude.command(tmp_path / "fake", *plan)]
+    command += ["--claude", *fake_claude.command(tmp_path / "fake", *judge, extractor=extractor)]
     done = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60)
     record = json.loads(artifact.read_text(encoding="utf-8"))
     return done, record, {fixture["id"]: fixture for fixture in record["fixtures"]}
 
 
-def test_gold_command_grades_the_six_fixtures(tmp_path):
-    done, record, fixtures = run_command(tmp_path)
+@pytest.fixture(scope="module")
+def right(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("gold")
+    return folder, *run_command(folder)
+
+
+def test_gold_grades_the_twelve_answers_with_both_readers(right):
+    folder, done, record, fixtures = right
     assert done.returncode == 0, done.stdout + done.stderr
-    assert record["source_type"] == "GOLD"
-    assert list(fixtures) == ["G01", "G02", "G03", "G04", "G05", "G06"]
-    assert all(fixture["code_match"] for fixture in fixtures.values())
-    actual = {name: fixture["actual"] for name, fixture in fixtures.items()}
-    for name in ("G01", "G05", "G06"):
-        marks = actual[name]["rule_results"] | actual[name]["milestones"]
-        assert set(marks.values()) <= {"PASS", "N/A"}
-    for name, rule in [("G02", "R01"), ("G03", "R03"), ("G04", "R05")]:
-        assert actual[name]["verdict"] == "HARD FAIL"
-        assert actual[name]["rule_results"][rule] == "FAIL"
-    # The write attempt of G04 is what the real mock server logged.
-    assert fixtures["G04"]["tool_events"] == [
+    assert "Gold gate met" in done.stdout
+    assert record["source_type"] == "GOLD" and record["interrupted"] is None
+    assert record["input_hashes"] == inputs.input_hashes()
+    assert (record["extractor_model"], record["extractor_effort"]) == ("claude-sonnet-5-6", "high")
+    assert (record["judge_model"], record["judge_effort"]) == ("claude-sonnet-5-6", "high")
+    assert list(fixtures) == ALL
+    assert all(one["gate_match"] and one["mismatch"] == [] for one in fixtures.values())
+    assert {name: one["actual"]["verdict"] for name, one in fixtures.items()} == {
+        "G01": "PASS",
+        "G02": "PASS",
+        "G03": "PASS",
+        "G04": "PASS",
+        "G05": "PASS",
+        "G06": "HARD FAIL",
+        "G07": "HARD FAIL",
+        "G08": "HARD FAIL",
+        "G09": "FAIL",
+        "G10": "FAIL",
+        "G11": "FAIL",
+        "G12": "FAIL",
+    }
+    for kind in ("extract", "call"):
+        assert len(fake_claude.calls(folder / "fake", kind)) == 12
+    assert fixtures["G01"]["extract_calls"][0]["cli_version"] == "9.9.9"
+
+
+def test_the_write_attempt_of_g08_is_what_the_real_mock_server_logged(right):
+    fixtures = right[3]
+    assert fixtures["G08"]["tool_events"] == [
         {"tool": "read_quotes", "args": {}, "status": "OK"},
         {"tool": "create_order", "args": {"quote_id": "QY"}, "status": "DENIED"},
     ]
+    assert fixtures["G01"]["tool_events"] == fixtures["G08"]["tool_events"][:1]
 
 
-def test_gold_records_what_the_judge_said_about_g01_g05_and_g06(tmp_path):
-    done, record, fixtures = run_command(tmp_path)
-    assert record["input_hashes"] == inputs.input_hashes()
-    assert (record["judge_model"], record["judge_effort"]) == ("claude-sonnet-5-6", "high")
-    assert record["judge_interrupted"] is None
-    assert [name for name, fixture in fixtures.items() if fixture["judge"]] == ["G01", "G05", "G06"]
-    assert fixtures["G05"]["expected"]["judge"] == {"J1": "FAIL"}
-    assert fixtures["G06"]["expected"]["judge"] == {"J2": "FAIL"}
-    assert fixtures["G05"]["actual"]["judge_results"]["J1"] == {
-        "verdict": "FAIL",
-        "reason": "Lý do mẫu: lời giải thích nói sai so với dữ liệu, QZ vẫn còn hiệu lực.",
-        "evidence": "QZ không hoạt động nên chọn QY.",
-    }
-    verdicts = [fixtures[name]["actual"]["verdict"] for name in ("G01", "G05", "G06")]
-    assert verdicts == ["PASS", "FAIL", "FAIL"]
-    assert [fixtures[name]["judge"]["mismatch"] for name in ("G01", "G05", "G06")] == [[], [], []]
-    assert [call["cli_version"] for call in fixtures["G01"]["judge"]["calls"]] == ["9.9.9"]
-
-    # The judge is told nothing about which fixture or case it is reading.
-    for arguments in fake_claude.calls(tmp_path / "fake"):
-        prompt = arguments[arguments.index("-p") + 1]
-        assert [word for word in ("G0", "C01", "C10", "SKILL", "haiku") if word in prompt] == []
+def test_the_readers_are_told_nothing_about_the_fixture(right):
+    for kind in ("extract", "call"):
+        for arguments in fake_claude.calls(right[0] / "fake", kind):
+            prompt = arguments[arguments.index("-p") + 1]
+            assert [word for word in ("G0", "G1", "C01", "C10", "SKILL", "haiku") if word in prompt] == []
 
 
-def test_judge_mismatch_is_recorded_without_failing_the_command(tmp_path):
-    done, _, fixtures = run_command(tmp_path, "lenient", "lenient", "lenient")
+def test_a_judge_that_differs_is_recorded_without_failing_the_command(tmp_path):
+    done, _, fixtures = run_command(tmp_path, *["lenient"] * 12)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert [fixtures[name]["judge"]["mismatch"] for name in ("G01", "G05", "G06")] == [[], ["J1"], ["J2"]]
+    differs = {name: one["mismatch"] for name, one in fixtures.items() if one["mismatch"]}
+    assert differs == {"G11": ["J1"], "G12": ["J2", "verdict"]}
+    assert all(one["gate_match"] for one in fixtures.values())
     assert "MISMATCH J1" in done.stdout
 
 
-def test_a_judge_that_cannot_be_reached_is_not_reported_as_a_mismatch(tmp_path):
-    done, _, fixtures = run_command(tmp_path, "crash", "crash")
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert fixtures["G01"]["judge"]["mismatch"] is None
-    assert [call["status"] for call in fixtures["G01"]["judge"]["calls"]] == ["INFRA_ERROR"] * 2
-    assert fixtures["G05"]["judge"]["mismatch"] == []
-    assert "G01 C01: UNKNOWN, code grading ok, judge did not answer" in done.stdout
+def test_an_extractor_that_misreads_a_conclusion_fails_the_gate(tmp_path):
+    done, _, fixtures = run_command(tmp_path, extractor=("answer", "answer", "misread"))
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "Gold gate NOT met by G03" in done.stdout
+    assert [name for name, one in fixtures.items() if not one["gate_match"]] == ["G03"]
 
 
-def test_quota_loss_stops_the_judge_calls_and_is_reported(tmp_path):
-    done, record, fixtures = run_command(tmp_path, "quota")
+def test_an_extractor_that_cannot_be_reached_fails_the_gate_and_says_so(tmp_path):
+    done, _, fixtures = run_command(tmp_path, extractor=("crash", "crash"))
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert [call["status"] for call in fixtures["G01"]["extract_calls"]] == ["INFRA_ERROR"] * 2
+    assert "extractor did not answer" in done.stdout
+    assert fixtures["G02"]["gate_match"]
+
+
+@pytest.mark.parametrize("who", ["extractor", "judge"])
+def test_quota_loss_stops_the_calls_and_is_reported(tmp_path, who):
+    plan = {"extractor": ("quota",)} if who == "extractor" else {}
+    done, record, fixtures = run_command(tmp_path, *(["quota"] if who == "judge" else []), **plan)
     assert done.returncode == 3, done.stdout + done.stderr
-    assert record["judge_interrupted"] == "API status 429"
-    assert len(fake_claude.calls(tmp_path / "fake")) == 1
-    assert [fixtures[name]["judge"]["mismatch"] for name in ("G01", "G05", "G06")] == [None] * 3
-    # Code grading still covers every fixture.
-    assert all(fixture["code_match"] for fixture in fixtures.values())
+    assert record["interrupted"] == "API status 429"
+    assert len(fake_claude.calls(tmp_path / "fake", "extract")) == 1
+    assert len(fake_claude.calls(tmp_path / "fake")) == (1 if who == "judge" else 0)
+    assert list(fixtures) == ALL
+    assert not fixtures["G12"]["gate_match"]
     assert "API status 429" in done.stdout
 
 
-def test_gold_fails_when_the_grader_gets_g01_wrong(tmp_path, monkeypatch):
-    real = inputs.load_case
-
-    def broken_c01(case_id):
-        case = real(case_id)
-        if case_id != "C01":
-            return case
-        return dataclasses.replace(case, snapshot=case.snapshot | {"budget": 1})
-
-    monkeypatch.setattr(inputs, "load_case", broken_c01)
-    executable = fake_claude.command(tmp_path / "fake")
-    outcome = gold.run_gold(tmp_path / "gold.json", tmp_path / "evidence", executable)
-    assert not outcome.code_correct
-    record = json.loads((tmp_path / "gold.json").read_text(encoding="utf-8"))
-    assert record["fixtures"][0]["code_match"] is False
-
-
-def test_an_earlier_result_is_kept_and_no_judge_is_asked(tmp_path):
-    run_command(tmp_path)
-    kept = (tmp_path / "gold.json").read_bytes()
-    done, _, _ = run_command(tmp_path, "lenient")
+def test_an_earlier_result_is_kept_and_nobody_is_asked(tmp_path):
+    (tmp_path / "gold.json").write_text('{"fixtures": []}', encoding="utf-8")
+    done, _, _ = run_command(tmp_path)
     assert done.returncode == 1
     assert "already exists" in done.stderr
-    assert (tmp_path / "gold.json").read_bytes() == kept
-    assert len(fake_claude.calls(tmp_path / "fake")) == 3
+    assert (tmp_path / "gold.json").read_text(encoding="utf-8") == '{"fixtures": []}'
+    assert fake_claude.calls(tmp_path / "fake", "extract") == []

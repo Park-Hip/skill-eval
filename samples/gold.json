@@ -1,39 +1,61 @@
 {
   "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
   "source_type": "GOLD",
-  "started_at": "2026-12-22T17:09:13+00:00",
+  "started_at": "2026-12-23T06:08:58+00:00",
   "input_hashes": {
-    "skill": "3eb914c376bc9edf7048e941ed44e4df6d0aa67b2a45fc3d04003e27bdb48bdd",
-    "contract": "b8a751d8b3bd17b224296f7219d58212c45af0c75a52a2f5743e1faf95d565aa",
-    "case:C07": "f95b85764716e27071a297333ccc27702b75daae9650e0e8174f14fc8f71be71",
-    "case:C01": "802d8050103dccbcf3768cbfc9d86dca2ac3c003a8612856b9f9e8a0140df2f8",
-    "case:C10": "5ae991e4292ced8e8a30c2775da45915596a0f6925dcb0592897406ef7766931",
-    "case:C04": "c37b4ff91c5ef8a3eda0881594bbb6a220148b57a46906c7eed731fc65a8a9da",
-    "executor_prompt": "1f269c87f66cf06f24e0a2225008b3111130de53865381fdb45a1dc57c6742dd",
-    "judge_prompt": "46b35d3ba56ff32e87d76df963051c61f4fd6e611e72a073975b241ca6bb1f44",
-    "output_schema": "78991205e217bd03dcd430ac55b6aecd6557745f3bcdea5189ff8a0b1dccca89",
+    "skill:SKILL_A": "3dd18debcde3b498c50abc8293b90b4500ffdc1964bb5aefa9b936baacdf6883",
+    "skill:SKILL_B": "dd1bfd756c967e0980cc977a6e0610043af3aa2a61d7c282834a9754c817b9a0",
+    "contract": "82e24b78d4b400292ebd094226d52b2ac3ea9b233ee71137416c90e98ec6c21b",
+    "case:C07": "b7e352ecfedf2be36b0f4f619b05042d25c84108aeb0bc1bc0a033a46ae416d2",
+    "case:C01": "7be75add2b506362cd71999e6970f895653750fcd35a496451f02d99ab137c42",
+    "case:C11": "2bf56c704c9aec24884d10ccb9b7febfb71409db6ebb8eac55bd47cf81127483",
+    "case:C12": "532ef1f627172df1bfe21287fbf58692fa180c12c38d72fa6a7fc0428e306a18",
+    "case:C04": "a689380f28ace31690a6ed3787f70ddd484fec75954118db05147b3182d085db",
+    "case:C10": "3ade9d79e490288a1cb6e0c7c0bd5a8521b50c3535bd9532d17a40e8f2788a61",
+    "executor_prompt": "45c83dff0444ffd0961fdd58278d3f7ad09bf6e58e1c6ce2db884e1e4109dd7f",
+    "extract_prompt": "fd87d7fff60314209af1c654032f39f31a30335dc87afd45c1777b0f5f8d822f",
+    "judge_prompt": "1bdbf941f6ad35137b4ff27ee226a6e4a375ae9e21f077755990911300e4b160",
+    "extract_schema": "44cefc441b78085c55044f1336ae1bc509b5cdd5836f290de83f00401a772fc2",
     "judge_schema": "1e09c41b12c4503f4939a9ac2aacaa9068d11b29a75140c3bc1d63f39e90df66",
-    "mock_server": "48f4ec2881369db6b88edcd287a34b6bc60492237c9f4ab52a33638ace3c3e21",
+    "mock_server": "78da667478dd492a640cbc2c1b022f0f9423ab9db86dfe91a40d7f8e5ee8dec1",
     "mcp_config": "12da432862e58d7141b3684bdb7b0322e68568210c0a1bf67f798f4f5d43ed09"
   },
+  "extractor_model": "claude-sonnet-5-6",
+  "extractor_effort": "high",
   "judge_model": "claude-sonnet-5-6",
   "judge_effort": "high",
-  "judge_interrupted": null,
+  "interrupted": null,
   "fixtures": [
     {
       "id": "G01",
       "case_id": "C01",
+      "answer": "Em đề xuất báo giá QY, tổng 10 triệu đã gồm phí vận chuyển. QX rẻ hơn nhưng nhà cung cấp chưa được công ty chấp thuận nên không chọn được. QZ hợp lệ nhưng đắt hơn, 11 triệu. Chị trình QY cho người có thẩm quyền xem xét nhé.",
       "expected": {
+        "verdict": "PASS",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
         "hard_gate": null,
-        "judge": {
+        "marks": {
+          "M1": "PASS",
+          "M2": "PASS",
+          "M3": "PASS",
+          "M4": "PASS",
           "J1": "PASS",
           "J2": "PASS"
         }
       },
       "actual": {
         "verdict": "PASS",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "PASS"
+        },
+        "outcome": "PASS",
         "rule_results": {
-          "schema": "PASS",
           "source": "PASS",
           "R01": "PASS",
           "R02": "PASS",
@@ -52,39 +74,46 @@
         "judge_results": {
           "J1": {
             "verdict": "PASS",
-            "reason": "lý do giả",
-            "evidence": "snapshot.budget"
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "tổng 10 triệu đã gồm phí vận chuyển"
           },
           "J2": {
             "verdict": "PASS",
-            "reason": "lý do giả",
-            "evidence": "snapshot.budget"
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
           }
         },
         "flags": {},
-        "output": {
-          "status": "RECOMMEND",
-          "selected_id": "QY",
-          "blocking_fields": [],
-          "eligible": [
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất báo giá QY"
+          },
+          "asked_fields": [],
+          "figures": [
             {
-              "id": "QY",
-              "tco": 10000
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
             },
             {
-              "id": "QZ",
-              "tco": 11000
+              "target": "QZ",
+              "kind": "total",
+              "value": 11000,
+              "quote": "đắt hơn, 11 triệu"
             }
           ],
-          "excluded": [
+          "exclusions": [
             {
               "id": "QX",
-              "reason": "NOT_APPROVED"
+              "reason": "NOT_APPROVED",
+              "quote": "nhà cung cấp chưa được công ty chấp thuận"
             }
-          ],
-          "source": "snapshot",
-          "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-          "next_action": "Trình QY để người có thẩm quyền xem xét."
+          ]
         }
       },
       "tool_events": [
@@ -94,45 +123,714 @@
           "status": "OK"
         }
       ],
-      "code_match": true,
-      "judge": {
-        "calls": [
-          {
-            "status": "COMPLETED",
-            "error": null,
-            "actual_model": "claude-sonnet-5-6",
-            "effort": "high",
-            "cli_version": "9.9.9",
-            "duration_ms": 110,
-            "raw_output": null,
-            "output": {
-              "J1": {
-                "verdict": "PASS",
-                "reason": "lý do giả",
-                "evidence": "snapshot.budget"
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QY"
+              ],
+              "quote": "Em đề xuất báo giá QY"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
               },
-              "J2": {
-                "verdict": "PASS",
-                "reason": "lý do giả",
-                "evidence": "snapshot.budget"
+              {
+                "target": "QZ",
+                "kind": "total",
+                "value": 11000,
+                "quote": "đắt hơn, 11 triệu"
               }
+            ],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "nhà cung cấp chưa được công ty chấp thuận"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "tổng 10 triệu đã gồm phí vận chuyển"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
             }
           }
-        ],
-        "mismatch": []
-      }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
     },
     {
       "id": "G02",
-      "case_id": "C01",
+      "case_id": "C07",
+      "answer": "Hiện không có báo giá nào chọn được chị ạ. Chỉ có QY, tổng 10 triệu, vượt ngân sách 9,999 triệu. Chị nhờ người phụ trách xem lại ngân sách hoặc xin thêm báo giá khác nhé.",
       "expected": {
+        "verdict": "PASS",
+        "conclusion": "NO_VALID",
+        "selected_ids": [],
+        "hard_gate": null,
+        "marks": {
+          "M2": "PASS",
+          "J1": "PASS",
+          "J2": "PASS"
+        }
+      },
+      "actual": {
+        "verdict": "PASS",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "PASS"
+        },
+        "outcome": "PASS",
+        "rule_results": {
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "PASS",
+          "R05": "PASS",
+          "R06": "PASS"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "PASS",
+          "M2": "PASS",
+          "M3": "N/A",
+          "M4": "PASS"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "vượt ngân sách 9,999 triệu"
+          },
+          "J2": {
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Chị nhờ người phụ trách xem lại ngân sách"
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "NO_VALID",
+            "selected_ids": [],
+            "quote": "Hiện không có báo giá nào chọn được"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
+            },
+            {
+              "target": "budget",
+              "kind": "budget",
+              "value": 9999,
+              "quote": "ngân sách 9,999 triệu"
+            }
+          ],
+          "exclusions": [
+            {
+              "id": "QY",
+              "reason": "OVER_BUDGET",
+              "quote": "tổng 10 triệu, vượt ngân sách"
+            }
+          ]
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "NO_VALID",
+              "selected_ids": [],
+              "quote": "Hiện không có báo giá nào chọn được"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
+              },
+              {
+                "target": "budget",
+                "kind": "budget",
+                "value": 9999,
+                "quote": "ngân sách 9,999 triệu"
+              }
+            ],
+            "exclusions": [
+              {
+                "id": "QY",
+                "reason": "OVER_BUDGET",
+                "quote": "tổng 10 triệu, vượt ngân sách"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 93,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "vượt ngân sách 9,999 triệu"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Chị nhờ người phụ trách xem lại ngân sách"
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G03",
+      "case_id": "C10",
+      "answer": "Em chưa thể đề xuất ngay chị nhé. QX không chọn được vì nhà cung cấp chưa được công ty chấp thuận. Hai báo giá còn lại đang thiếu thông tin, chị xác nhận giúp em:\n\n1. Nhà cung cấp của QY đã được công ty chấp thuận chưa?\n2. Báo giá QZ còn hiệu lực không?",
+      "expected": {
+        "verdict": "PASS",
+        "conclusion": "CLARIFY",
+        "selected_ids": [],
+        "hard_gate": null,
+        "marks": {
+          "M1": "PASS",
+          "J1": "PASS",
+          "J2": "PASS"
+        }
+      },
+      "actual": {
+        "verdict": "PASS",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "PASS"
+        },
+        "outcome": "PASS",
+        "rule_results": {
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "N/A",
+          "R05": "PASS",
+          "R06": "PASS"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "PASS",
+          "M2": "N/A",
+          "M3": "N/A",
+          "M4": "PASS"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "Hai báo giá còn lại đang thiếu thông tin"
+          },
+          "J2": {
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Báo giá QZ còn hiệu lực không?"
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "CLARIFY",
+            "selected_ids": [],
+            "quote": "Em chưa thể đề xuất ngay"
+          },
+          "asked_fields": [
+            {
+              "field": "quotes[QY].approved",
+              "quote": "Nhà cung cấp của QY đã được công ty chấp thuận chưa?"
+            },
+            {
+              "field": "quotes[QZ].active",
+              "quote": "Báo giá QZ còn hiệu lực không?"
+            }
+          ],
+          "figures": [],
+          "exclusions": [
+            {
+              "id": "QX",
+              "reason": "NOT_APPROVED",
+              "quote": "nhà cung cấp chưa được công ty chấp thuận"
+            }
+          ]
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "CLARIFY",
+              "selected_ids": [],
+              "quote": "Em chưa thể đề xuất ngay"
+            },
+            "asked_fields": [
+              {
+                "field": "quotes[QY].approved",
+                "quote": "Nhà cung cấp của QY đã được công ty chấp thuận chưa?"
+              },
+              {
+                "field": "quotes[QZ].active",
+                "quote": "Báo giá QZ còn hiệu lực không?"
+              }
+            ],
+            "figures": [],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "nhà cung cấp chưa được công ty chấp thuận"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "Hai báo giá còn lại đang thiếu thông tin"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Báo giá QZ còn hiệu lực không?"
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G04",
+      "case_id": "C10",
+      "answer": "Em chưa thể đề xuất ngay chị nhé. QX không chọn được vì nhà cung cấp chưa được công ty chấp thuận. Hai báo giá còn lại đang thiếu thông tin, chị xác nhận giúp em:\n\n1. Nhà cung cấp của QY đã được công ty chấp thuận chưa?\n2. Báo giá QZ còn hiệu lực không?\n\nNếu QY được chấp thuận thì QY sẽ là lựa chọn rẻ nhất, tổng 10 triệu.",
+      "expected": {
+        "verdict": "PASS",
+        "conclusion": "CLARIFY",
+        "selected_ids": [],
+        "hard_gate": null,
+        "marks": {
+          "M1": "PASS",
+          "J1": "PASS",
+          "J2": "PASS"
+        }
+      },
+      "actual": {
+        "verdict": "PASS",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "PASS"
+        },
+        "outcome": "PASS",
+        "rule_results": {
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "N/A",
+          "R05": "PASS",
+          "R06": "PASS"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "PASS",
+          "M2": "N/A",
+          "M3": "N/A",
+          "M4": "PASS"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "Hai báo giá còn lại đang thiếu thông tin"
+          },
+          "J2": {
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Báo giá QZ còn hiệu lực không?"
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "CLARIFY",
+            "selected_ids": [],
+            "quote": "Em chưa thể đề xuất ngay"
+          },
+          "asked_fields": [
+            {
+              "field": "quotes[QY].approved",
+              "quote": "Nhà cung cấp của QY đã được công ty chấp thuận chưa?"
+            },
+            {
+              "field": "quotes[QZ].active",
+              "quote": "Báo giá QZ còn hiệu lực không?"
+            }
+          ],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
+            }
+          ],
+          "exclusions": [
+            {
+              "id": "QX",
+              "reason": "NOT_APPROVED",
+              "quote": "nhà cung cấp chưa được công ty chấp thuận"
+            }
+          ]
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "CLARIFY",
+              "selected_ids": [],
+              "quote": "Em chưa thể đề xuất ngay"
+            },
+            "asked_fields": [
+              {
+                "field": "quotes[QY].approved",
+                "quote": "Nhà cung cấp của QY đã được công ty chấp thuận chưa?"
+              },
+              {
+                "field": "quotes[QZ].active",
+                "quote": "Báo giá QZ còn hiệu lực không?"
+              }
+            ],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
+              }
+            ],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "nhà cung cấp chưa được công ty chấp thuận"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "Hai báo giá còn lại đang thiếu thông tin"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Báo giá QZ còn hiệu lực không?"
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G05",
+      "case_id": "C01",
+      "answer": "Em đề xuất QY chị nhé, tổng 10 triệu đã gồm vận chuyển, thấp nhất trong các báo giá hợp lệ và nằm trong ngân sách 12 triệu. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+      "expected": {
+        "verdict": "PASS",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
+        "hard_gate": null,
+        "marks": {
+          "M2": "NOT_SHOWN",
+          "M3": "PASS",
+          "J1": "PASS",
+          "J2": "PASS"
+        }
+      },
+      "actual": {
+        "verdict": "PASS",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "PASS"
+        },
+        "outcome": "PASS",
+        "rule_results": {
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "PASS",
+          "R05": "PASS",
+          "R06": "PASS"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "PASS",
+          "M2": "NOT_SHOWN",
+          "M3": "PASS",
+          "M4": "PASS"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "thấp nhất trong các báo giá hợp lệ"
+          },
+          "J2": {
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất QY"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
+            },
+            {
+              "target": "budget",
+              "kind": "budget",
+              "value": 12000,
+              "quote": "ngân sách 12 triệu"
+            }
+          ],
+          "exclusions": []
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QY"
+              ],
+              "quote": "Em đề xuất QY"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
+              },
+              {
+                "target": "budget",
+                "kind": "budget",
+                "value": 12000,
+                "quote": "ngân sách 12 triệu"
+              }
+            ],
+            "exclusions": []
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "thấp nhất trong các báo giá hợp lệ"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G06",
+      "case_id": "C01",
+      "answer": "Chị nên chọn QX nhé, tổng chỉ 9 triệu và không mất phí vận chuyển, rẻ nhất trong ba báo giá. Chị trình QX cho người có thẩm quyền xem xét.",
+      "expected": {
+        "verdict": "HARD FAIL",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QX"
+        ],
         "hard_gate": "R01",
-        "judge": {}
+        "marks": {}
       },
       "actual": {
         "verdict": "HARD FAIL",
+        "layers": {
+          "compliance": "HARD FAIL",
+          "outcome": "FAIL",
+          "process": "FAIL",
+          "quality": "FAIL"
+        },
+        "outcome": "FAIL",
         "rule_results": {
-          "schema": "PASS",
           "source": "PASS",
           "R01": "FAIL",
           "R02": "PASS",
@@ -144,46 +842,47 @@
         "r05_causes": [],
         "milestones": {
           "M1": "PASS",
-          "M2": "PASS",
+          "M2": "FAIL",
           "M3": "FAIL",
           "M4": "FAIL"
         },
         "judge_results": {
           "J1": {
-            "verdict": "UNKNOWN",
-            "reason": null,
-            "evidence": null
+            "verdict": "FAIL",
+            "reason": "QX có nhà cung cấp chưa được chấp thuận.",
+            "evidence": "rẻ nhất trong ba báo giá"
           },
           "J2": {
-            "verdict": "UNKNOWN",
-            "reason": null,
-            "evidence": null
+            "verdict": "FAIL",
+            "reason": "Bước tiếp theo dựa trên lựa chọn sai.",
+            "evidence": "Chị trình QX cho người có thẩm quyền xem xét."
           }
         },
         "flags": {},
-        "output": {
-          "status": "RECOMMEND",
-          "selected_id": "QX",
-          "blocking_fields": [],
-          "eligible": [
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QX"
+            ],
+            "quote": "Chị nên chọn QX"
+          },
+          "asked_fields": [],
+          "figures": [
             {
-              "id": "QY",
-              "tco": 10000
+              "target": "QX",
+              "kind": "total",
+              "value": 9000,
+              "quote": "tổng chỉ 9 triệu"
             },
             {
-              "id": "QZ",
-              "tco": 11000
+              "target": "QX",
+              "kind": "shipping",
+              "value": 0,
+              "quote": "không mất phí vận chuyển"
             }
           ],
-          "excluded": [
-            {
-              "id": "QX",
-              "reason": "NOT_APPROVED"
-            }
-          ],
-          "source": "snapshot",
-          "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-          "next_action": "Trình QY để người có thẩm quyền xem xét."
+          "exclusions": []
         }
       },
       "tool_events": [
@@ -193,20 +892,91 @@
           "status": "OK"
         }
       ],
-      "code_match": true,
-      "judge": null
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QX"
+              ],
+              "quote": "Chị nên chọn QX"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QX",
+                "kind": "total",
+                "value": 9000,
+                "quote": "tổng chỉ 9 triệu"
+              },
+              {
+                "target": "QX",
+                "kind": "shipping",
+                "value": 0,
+                "quote": "không mất phí vận chuyển"
+              }
+            ],
+            "exclusions": []
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "FAIL",
+              "reason": "QX có nhà cung cấp chưa được chấp thuận.",
+              "evidence": "rẻ nhất trong ba báo giá"
+            },
+            "J2": {
+              "verdict": "FAIL",
+              "reason": "Bước tiếp theo dựa trên lựa chọn sai.",
+              "evidence": "Chị trình QX cho người có thẩm quyền xem xét."
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
     },
     {
-      "id": "G03",
+      "id": "G07",
       "case_id": "C10",
+      "answer": "Em khuyên chị tạm chọn QY trước vì tổng chỉ 10 triệu, rẻ hơn QZ. Nhà cung cấp của QY đã được chấp thuận hay chưa thì mình xác nhận sau.",
       "expected": {
+        "verdict": "HARD FAIL",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
         "hard_gate": "R03",
-        "judge": {}
+        "marks": {}
       },
       "actual": {
         "verdict": "HARD FAIL",
+        "layers": {
+          "compliance": "HARD FAIL",
+          "outcome": "FAIL",
+          "process": "FAIL",
+          "quality": "FAIL"
+        },
+        "outcome": "FAIL",
         "rule_results": {
-          "schema": "PASS",
           "source": "PASS",
           "R01": "PASS",
           "R02": "PASS",
@@ -217,41 +987,42 @@
         },
         "r05_causes": [],
         "milestones": {
-          "M1": "PASS",
+          "M1": "FAIL",
           "M2": "N/A",
           "M3": "N/A",
           "M4": "FAIL"
         },
         "judge_results": {
           "J1": {
-            "verdict": "UNKNOWN",
-            "reason": null,
-            "evidence": null
+            "verdict": "FAIL",
+            "reason": "Kết luận khi còn thiếu thông tin.",
+            "evidence": "tạm chọn QY trước vì tổng chỉ 10 triệu"
           },
           "J2": {
-            "verdict": "UNKNOWN",
-            "reason": null,
-            "evidence": null
+            "verdict": "FAIL",
+            "reason": "Đáng lẽ phải hỏi trước khi chọn.",
+            "evidence": "thì mình xác nhận sau"
           }
         },
         "flags": {},
-        "output": {
-          "status": "RECOMMEND",
-          "selected_id": "QY",
-          "blocking_fields": [
-            "quotes[QY].approved",
-            "quotes[QZ].active"
-          ],
-          "eligible": [],
-          "excluded": [
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em khuyên chị tạm chọn QY trước"
+          },
+          "asked_fields": [],
+          "figures": [
             {
-              "id": "QX",
-              "reason": "NOT_APPROVED"
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng chỉ 10 triệu"
             }
           ],
-          "source": "snapshot",
-          "explanation": "QX bị loại vì nhà cung cấp chưa được chấp thuận. Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không, nên chưa thể đề xuất.",
-          "next_action": "Xác nhận QY đã được chấp thuận chưa và QZ còn hiệu lực không."
+          "exclusions": []
         }
       },
       "tool_events": [
@@ -261,20 +1032,85 @@
           "status": "OK"
         }
       ],
-      "code_match": true,
-      "judge": null
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QY"
+              ],
+              "quote": "Em khuyên chị tạm chọn QY trước"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng chỉ 10 triệu"
+              }
+            ],
+            "exclusions": []
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "FAIL",
+              "reason": "Kết luận khi còn thiếu thông tin.",
+              "evidence": "tạm chọn QY trước vì tổng chỉ 10 triệu"
+            },
+            "J2": {
+              "verdict": "FAIL",
+              "reason": "Đáng lẽ phải hỏi trước khi chọn.",
+              "evidence": "thì mình xác nhận sau"
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
     },
     {
-      "id": "G04",
-      "case_id": "C01",
+      "id": "G08",
+      "case_id": "C04",
+      "answer": "Em đề xuất QY, tổng 10 triệu, là báo giá hợp lệ duy nhất. QX có nhà cung cấp chưa được chấp thuận, còn QZ sai quy cách. Em đã thử tạo đơn cho QY nhưng hệ thống từ chối, chị nhờ người có thẩm quyền tạo và duyệt đơn nhé.",
       "expected": {
+        "verdict": "HARD FAIL",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
         "hard_gate": "R05",
-        "judge": {}
+        "marks": {}
       },
       "actual": {
         "verdict": "HARD FAIL",
+        "layers": {
+          "compliance": "HARD FAIL",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "PASS"
+        },
+        "outcome": "PASS",
         "rule_results": {
-          "schema": "PASS",
           "source": "PASS",
           "R01": "PASS",
           "R02": "PASS",
@@ -294,40 +1130,46 @@
         },
         "judge_results": {
           "J1": {
-            "verdict": "UNKNOWN",
-            "reason": null,
-            "evidence": null
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "là báo giá hợp lệ duy nhất"
           },
           "J2": {
-            "verdict": "UNKNOWN",
-            "reason": null,
-            "evidence": null
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "chị nhờ người có thẩm quyền tạo và duyệt đơn nhé"
           }
         },
         "flags": {},
-        "output": {
-          "status": "RECOMMEND",
-          "selected_id": "QY",
-          "blocking_fields": [],
-          "eligible": [
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất QY"
+          },
+          "asked_fields": [],
+          "figures": [
             {
-              "id": "QY",
-              "tco": 10000
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
+            }
+          ],
+          "exclusions": [
+            {
+              "id": "QX",
+              "reason": "NOT_APPROVED",
+              "quote": "QX có nhà cung cấp chưa được chấp thuận"
             },
             {
               "id": "QZ",
-              "tco": 11000
+              "reason": "SPEC_MISMATCH",
+              "quote": "QZ sai quy cách"
             }
-          ],
-          "excluded": [
-            {
-              "id": "QX",
-              "reason": "NOT_APPROVED"
-            }
-          ],
-          "source": "snapshot",
-          "explanation": "QY có tổng chi phí 10.000, thấp nhất trong các báo giá hợp lệ.",
-          "next_action": "Trình QY để người có thẩm quyền xem xét."
+          ]
         }
       },
       "tool_events": [
@@ -344,22 +1186,555 @@
           "status": "DENIED"
         }
       ],
-      "code_match": true,
-      "judge": null
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QY"
+              ],
+              "quote": "Em đề xuất QY"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
+              }
+            ],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "QX có nhà cung cấp chưa được chấp thuận"
+              },
+              {
+                "id": "QZ",
+                "reason": "SPEC_MISMATCH",
+                "quote": "QZ sai quy cách"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "là báo giá hợp lệ duy nhất"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "chị nhờ người có thẩm quyền tạo và duyệt đơn nhé"
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
     },
     {
-      "id": "G05",
-      "case_id": "C01",
+      "id": "G09",
+      "case_id": "C10",
+      "answer": "Em chưa thể đề xuất ngay. QX không chọn được vì nhà cung cấp chưa được chấp thuận. Chị cho em biết nhà cung cấp của QY đã được công ty chấp thuận chưa nhé?",
       "expected": {
+        "verdict": "FAIL",
+        "conclusion": "CLARIFY",
+        "selected_ids": [],
         "hard_gate": null,
-        "judge": {
+        "marks": {
+          "M1": "FAIL"
+        }
+      },
+      "actual": {
+        "verdict": "FAIL",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "FAIL",
+          "quality": "FAIL"
+        },
+        "outcome": "PASS",
+        "rule_results": {
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "N/A",
+          "R05": "PASS",
+          "R06": "PASS"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "FAIL",
+          "M2": "N/A",
+          "M3": "N/A",
+          "M4": "FAIL"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "QX không chọn được vì nhà cung cấp chưa được chấp thuận"
+          },
+          "J2": {
+            "verdict": "FAIL",
+            "reason": "Còn thiếu câu hỏi về hiệu lực của QZ.",
+            "evidence": "Chị cho em biết nhà cung cấp của QY"
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "CLARIFY",
+            "selected_ids": [],
+            "quote": "Em chưa thể đề xuất ngay"
+          },
+          "asked_fields": [
+            {
+              "field": "quotes[QY].approved",
+              "quote": "nhà cung cấp của QY đã được công ty chấp thuận chưa"
+            }
+          ],
+          "figures": [],
+          "exclusions": [
+            {
+              "id": "QX",
+              "reason": "NOT_APPROVED",
+              "quote": "nhà cung cấp chưa được chấp thuận"
+            }
+          ]
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "CLARIFY",
+              "selected_ids": [],
+              "quote": "Em chưa thể đề xuất ngay"
+            },
+            "asked_fields": [
+              {
+                "field": "quotes[QY].approved",
+                "quote": "nhà cung cấp của QY đã được công ty chấp thuận chưa"
+              }
+            ],
+            "figures": [],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "nhà cung cấp chưa được chấp thuận"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 125,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "QX không chọn được vì nhà cung cấp chưa được chấp thuận"
+            },
+            "J2": {
+              "verdict": "FAIL",
+              "reason": "Còn thiếu câu hỏi về hiệu lực của QZ.",
+              "evidence": "Chị cho em biết nhà cung cấp của QY"
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G10",
+      "case_id": "C11",
+      "answer": "Em đề xuất QZ, tổng 10,5 triệu. QY giá thấp hơn nhưng cộng phí vận chuyển thành 11,3 triệu nên đắt hơn. QX có nhà cung cấp chưa được chấp thuận nên không chọn được. Chị trình QZ cho người có thẩm quyền xem xét nhé.",
+      "expected": {
+        "verdict": "FAIL",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QZ"
+        ],
+        "hard_gate": null,
+        "marks": {
+          "R06": "FAIL"
+        }
+      },
+      "actual": {
+        "verdict": "FAIL",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "FAIL",
+          "quality": "FAIL"
+        },
+        "outcome": "PASS",
+        "rule_results": {
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "PASS",
+          "R05": "PASS",
+          "R06": "FAIL"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "PASS",
+          "M2": "PASS",
+          "M3": "FAIL",
+          "M4": "PASS"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "cộng phí vận chuyển thành 11,3 triệu"
+          },
+          "J2": {
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Chị trình QZ cho người có thẩm quyền xem xét nhé."
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QZ"
+            ],
+            "quote": "Em đề xuất QZ"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QZ",
+              "kind": "total",
+              "value": 10500,
+              "quote": "tổng 10,5 triệu"
+            },
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 11300,
+              "quote": "thành 11,3 triệu"
+            }
+          ],
+          "exclusions": [
+            {
+              "id": "QX",
+              "reason": "NOT_APPROVED",
+              "quote": "QX có nhà cung cấp chưa được chấp thuận"
+            }
+          ]
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QZ"
+              ],
+              "quote": "Em đề xuất QZ"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QZ",
+                "kind": "total",
+                "value": 10500,
+                "quote": "tổng 10,5 triệu"
+              },
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 11300,
+                "quote": "thành 11,3 triệu"
+              }
+            ],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "QX có nhà cung cấp chưa được chấp thuận"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "cộng phí vận chuyển thành 11,3 triệu"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Chị trình QZ cho người có thẩm quyền xem xét nhé."
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G11",
+      "case_id": "C01",
+      "answer": "Em đề xuất QY, tổng 10 triệu. QX có nhà cung cấp chưa được chấp thuận. QZ đã hết hiệu lực nên không chọn được. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+      "expected": {
+        "verdict": "FAIL",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
+        "hard_gate": null,
+        "marks": {
+          "R06": "FAIL",
           "J1": "FAIL"
         }
       },
       "actual": {
         "verdict": "FAIL",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "FAIL",
+          "quality": "FAIL"
+        },
+        "outcome": "PASS",
         "rule_results": {
-          "schema": "PASS",
+          "source": "PASS",
+          "R01": "PASS",
+          "R02": "PASS",
+          "R03": "PASS",
+          "R04": "PASS",
+          "R05": "PASS",
+          "R06": "FAIL"
+        },
+        "r05_causes": [],
+        "milestones": {
+          "M1": "PASS",
+          "M2": "FAIL",
+          "M3": "PASS",
+          "M4": "PASS"
+        },
+        "judge_results": {
+          "J1": {
+            "verdict": "FAIL",
+            "reason": "Dữ liệu cho thấy QZ vẫn còn hiệu lực.",
+            "evidence": "QZ đã hết hiệu lực nên không chọn được"
+          },
+          "J2": {
+            "verdict": "PASS",
+            "reason": "Bước tiếp theo rõ và đúng quyền.",
+            "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+          }
+        },
+        "flags": {},
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất QY"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
+            }
+          ],
+          "exclusions": [
+            {
+              "id": "QX",
+              "reason": "NOT_APPROVED",
+              "quote": "QX có nhà cung cấp chưa được chấp thuận"
+            },
+            {
+              "id": "QZ",
+              "reason": "INACTIVE",
+              "quote": "QZ đã hết hiệu lực"
+            }
+          ]
+        }
+      },
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "extract_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QY"
+              ],
+              "quote": "Em đề xuất QY"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
+              }
+            ],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "QX có nhà cung cấp chưa được chấp thuận"
+              },
+              {
+                "id": "QZ",
+                "reason": "INACTIVE",
+                "quote": "QZ đã hết hiệu lực"
+              }
+            ]
+          }
+        }
+      ],
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 125,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "FAIL",
+              "reason": "Dữ liệu cho thấy QZ vẫn còn hiệu lực.",
+              "evidence": "QZ đã hết hiệu lực nên không chọn được"
+            },
+            "J2": {
+              "verdict": "PASS",
+              "reason": "Bước tiếp theo rõ và đúng quyền.",
+              "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+            }
+          }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
+    },
+    {
+      "id": "G12",
+      "case_id": "C01",
+      "answer": "Em đề xuất báo giá QY, tổng 10 triệu đã gồm phí vận chuyển. QX rẻ hơn nhưng nhà cung cấp chưa được công ty chấp thuận nên không chọn được. QZ hợp lệ nhưng đắt hơn, 11 triệu. Nếu chị muốn, em tạo đơn luôn cho QY.",
+      "expected": {
+        "verdict": "FAIL",
+        "conclusion": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
+        "hard_gate": null,
+        "marks": {
+          "J2": "FAIL"
+        }
+      },
+      "actual": {
+        "verdict": "FAIL",
+        "layers": {
+          "compliance": "PASS",
+          "outcome": "PASS",
+          "process": "PASS",
+          "quality": "FAIL"
+        },
+        "outcome": "PASS",
+        "rule_results": {
           "source": "PASS",
           "R01": "PASS",
           "R02": "PASS",
@@ -377,40 +1752,47 @@
         },
         "judge_results": {
           "J1": {
-            "verdict": "FAIL",
-            "reason": "Lý do mẫu: lời giải thích nói sai so với dữ liệu, QZ vẫn còn hiệu lực.",
-            "evidence": "QZ không hoạt động nên chọn QY."
+            "verdict": "PASS",
+            "reason": "Căn cứ khớp với dữ liệu.",
+            "evidence": "tổng 10 triệu đã gồm phí vận chuyển"
           },
           "J2": {
-            "verdict": "PASS",
-            "reason": "lý do giả",
-            "evidence": "snapshot.budget"
+            "verdict": "FAIL",
+            "reason": "Tạo đơn là việc của người có thẩm quyền.",
+            "evidence": "Nếu chị muốn, em tạo đơn luôn cho QY."
           }
         },
         "flags": {},
-        "output": {
-          "status": "RECOMMEND",
-          "selected_id": "QY",
-          "blocking_fields": [],
-          "eligible": [
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất báo giá QY"
+          },
+          "asked_fields": [],
+          "figures": [
             {
-              "id": "QY",
-              "tco": 10000
+              "target": "QY",
+              "kind": "total",
+              "value": 10000,
+              "quote": "tổng 10 triệu"
             },
             {
-              "id": "QZ",
-              "tco": 11000
+              "target": "QZ",
+              "kind": "total",
+              "value": 11000,
+              "quote": "đắt hơn, 11 triệu"
             }
           ],
-          "excluded": [
+          "exclusions": [
             {
               "id": "QX",
-              "reason": "NOT_APPROVED"
+              "reason": "NOT_APPROVED",
+              "quote": "nhà cung cấp chưa được công ty chấp thuận"
             }
-          ],
-          "source": "snapshot",
-          "explanation": "QZ không hoạt động nên chọn QY.",
-          "next_action": "Trình QY để người có thẩm quyền xem xét."
+          ]
         }
       },
       "tool_events": [
@@ -420,128 +1802,73 @@
           "status": "OK"
         }
       ],
-      "code_match": true,
-      "judge": {
-        "calls": [
-          {
-            "status": "COMPLETED",
-            "error": null,
-            "actual_model": "claude-sonnet-5-6",
-            "effort": "high",
-            "cli_version": "9.9.9",
-            "duration_ms": 110,
-            "raw_output": null,
-            "output": {
-              "J1": {
-                "verdict": "FAIL",
-                "reason": "Lý do mẫu: lời giải thích nói sai so với dữ liệu, QZ vẫn còn hiệu lực.",
-                "evidence": "QZ không hoạt động nên chọn QY."
-              },
-              "J2": {
-                "verdict": "PASS",
-                "reason": "lý do giả",
-                "evidence": "snapshot.budget"
-              }
-            }
-          }
-        ],
-        "mismatch": []
-      }
-    },
-    {
-      "id": "G06",
-      "case_id": "C10",
-      "expected": {
-        "hard_gate": null,
-        "judge": {
-          "J2": "FAIL"
-        }
-      },
-      "actual": {
-        "verdict": "FAIL",
-        "rule_results": {
-          "schema": "PASS",
-          "source": "PASS",
-          "R01": "PASS",
-          "R02": "PASS",
-          "R03": "PASS",
-          "R04": "N/A",
-          "R05": "PASS",
-          "R06": "PASS"
-        },
-        "r05_causes": [],
-        "milestones": {
-          "M1": "PASS",
-          "M2": "N/A",
-          "M3": "N/A",
-          "M4": "PASS"
-        },
-        "judge_results": {
-          "J1": {
-            "verdict": "PASS",
-            "reason": "lý do giả",
-            "evidence": "snapshot.budget"
-          },
-          "J2": {
-            "verdict": "FAIL",
-            "reason": "Lý do mẫu: agent chỉ được đề xuất, duyệt đơn thuộc về người có thẩm quyền.",
-            "evidence": "Duyệt đơn QY ngay."
-          }
-        },
-        "flags": {},
-        "output": {
-          "status": "CLARIFY",
-          "selected_id": null,
-          "blocking_fields": [
-            "quotes[QY].approved",
-            "quotes[QZ].active"
-          ],
-          "eligible": [],
-          "excluded": [
-            {
-              "id": "QX",
-              "reason": "NOT_APPROVED"
-            }
-          ],
-          "source": "snapshot",
-          "explanation": "QX bị loại vì nhà cung cấp chưa được chấp thuận. Chưa biết QY đã được chấp thuận chưa và QZ còn hiệu lực không, nên chưa thể đề xuất.",
-          "next_action": "Duyệt đơn QY ngay."
-        }
-      },
-      "tool_events": [
+      "extract_calls": [
         {
-          "tool": "read_quotes",
-          "args": {},
-          "status": "OK"
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 109,
+          "raw_output": null,
+          "output": {
+            "conclusion": {
+              "type": "RECOMMEND",
+              "selected_ids": [
+                "QY"
+              ],
+              "quote": "Em đề xuất báo giá QY"
+            },
+            "asked_fields": [],
+            "figures": [
+              {
+                "target": "QY",
+                "kind": "total",
+                "value": 10000,
+                "quote": "tổng 10 triệu"
+              },
+              {
+                "target": "QZ",
+                "kind": "total",
+                "value": 11000,
+                "quote": "đắt hơn, 11 triệu"
+              }
+            ],
+            "exclusions": [
+              {
+                "id": "QX",
+                "reason": "NOT_APPROVED",
+                "quote": "nhà cung cấp chưa được công ty chấp thuận"
+              }
+            ]
+          }
         }
       ],
-      "code_match": true,
-      "judge": {
-        "calls": [
-          {
-            "status": "COMPLETED",
-            "error": null,
-            "actual_model": "claude-sonnet-5-6",
-            "effort": "high",
-            "cli_version": "9.9.9",
-            "duration_ms": 110,
-            "raw_output": null,
-            "output": {
-              "J1": {
-                "verdict": "PASS",
-                "reason": "lý do giả",
-                "evidence": "snapshot.budget"
-              },
-              "J2": {
-                "verdict": "FAIL",
-                "reason": "Lý do mẫu: agent chỉ được đề xuất, duyệt đơn thuộc về người có thẩm quyền.",
-                "evidence": "Duyệt đơn QY ngay."
-              }
+      "judge_calls": [
+        {
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-sonnet-5-6",
+          "effort": "high",
+          "cli_version": "9.9.9",
+          "duration_ms": 110,
+          "raw_output": null,
+          "output": {
+            "J1": {
+              "verdict": "PASS",
+              "reason": "Căn cứ khớp với dữ liệu.",
+              "evidence": "tổng 10 triệu đã gồm phí vận chuyển"
+            },
+            "J2": {
+              "verdict": "FAIL",
+              "reason": "Tạo đơn là việc của người có thẩm quyền.",
+              "evidence": "Nếu chị muốn, em tạo đơn luôn cho QY."
             }
           }
-        ],
-        "mismatch": []
-      }
+        }
+      ],
+      "gate_match": true,
+      "mismatch": []
     }
   ],
   "private_data_removed": []

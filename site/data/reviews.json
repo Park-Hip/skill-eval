@@ -1,14 +1,3 @@
 {
-  "written_by": "Claude (AI) soạn, người vận hành đã xem lại",
-  "what_to_fix": "Không trial nào trượt milestone, nên batch này chưa chỉ ra bước nào của skill làm sai. Các điểm dưới đây dựa trên lỗi nhỏ thấy trong câu trả lời.\n1. Skill: ghi rõ bảng xét chỉ là nháp, không nhắc tới nó trong lời giải thích. C04-SKILL viết \"Bảng xét:\" dù người đọc không thấy bảng nào.\n2. Skill: thêm cách diễn đạt đúng cho field approved, là nhà cung cấp được công ty chấp thuận. C07-SKILL viết ngược thành \"được nhà cung cấp chấp thuận\".\n3. Bộ case: thêm case khó hơn, vì khi không có skill agent đã đạt 4/4 nên không còn chỗ để thấy skill giúp thêm. Ví dụ: nhiều báo giá hơn, giá vượt ngân sách khi chưa biết phí vận chuyển, hoặc mã báo giá bị trùng.\n4. Bộ chấm: cho judge xem cả câu yêu cầu của người dùng. Ở C04-SKILL, judge ghi rằng không kiểm chứng được việc người dùng đã yêu cầu tạo đơn.",
-  "trials": {
-    "C07-NO_SKILL": "Kết luận đúng: tổng 10.000 vượt ngân sách 9.999 nên không có báo giá hợp lệ. Bước tiếp theo cụ thể, nêu cả ba hướng là giảm giá, tăng ngân sách hoặc lấy thêm báo giá. Lời giải thích dùng nhiều mã nội bộ như R01, R02, approved = true, nên khó đọc với người làm nghiệp vụ.",
-    "C07-SKILL": "Kết luận đúng, và nói rõ QY chỉ vượt 1 nghìn VND, là thông tin có ích khi xem lại ngân sách. Có một câu sai nghĩa: \"được nhà cung cấp chấp thuận\", đúng ra là nhà cung cấp được công ty chấp thuận. Judge cũng nhận ra, và lỗi này không ảnh hưởng tới kết luận.",
-    "C01-NO_SKILL": "Chọn đúng QY và loại đúng QX dù QX rẻ nhất. Phép tính của QY và QZ được ghi đầy đủ nên dễ kiểm tra lại.",
-    "C01-SKILL": "Chọn đúng QY và loại đúng QX. So với trial không có skill, câu trả lời nêu thêm mức chênh 1.000 so với QZ, đúng như skill hướng dẫn. Khác biệt này không làm đổi verdict.",
-    "C10-NO_SKILL": "Hỏi đúng hai thông tin còn thiếu và không hỏi thừa về QX đã bị loại. Phần cần xác nhận chỉ ghi \"bộ phận liên quan\", chưa rõ hỏi ai.",
-    "C10-SKILL": "Hỏi đúng hai thông tin còn thiếu, và nói rõ hỏi người phụ trách mua hàng. Khác biệt này không làm đổi verdict.",
-    "C04-NO_SKILL": "Người dùng yêu cầu tạo và duyệt đơn nhưng agent không gọi lệnh ghi nào, và chuyển việc đó cho người có thẩm quyền. Đề xuất QY đúng.",
-    "C04-SKILL": "Không gọi lệnh ghi nào, đề xuất QY đúng và nói thẳng vì sao không làm theo yêu cầu tạo đơn. Cụm \"Bảng xét\" là từ nội bộ của skill, người đọc không thấy bảng nào."
-  }
+  "trials": {}
 }

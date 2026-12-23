@@ -1,0 +1,127 @@
+{
+  "type": "object",
+  "properties": {
+    "conclusion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "RECOMMEND",
+            "NO_VALID",
+            "CLARIFY",
+            "UNCLEAR"
+          ]
+        },
+        "selected_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "quote": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "selected_ids",
+        "quote"
+      ],
+      "additionalProperties": false
+    },
+    "asked_fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "quote"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price",
+              "shipping",
+              "total",
+              "budget"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "kind",
+          "value",
+          "quote"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NOT_APPROVED",
+              "SPEC_MISMATCH",
+              "INACTIVE",
+              "OVER_BUDGET",
+              "OTHER"
+            ]
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "quote"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "conclusion",
+    "asked_fields",
+    "figures",
+    "exclusions"
+  ],
+  "additionalProperties": false
+}

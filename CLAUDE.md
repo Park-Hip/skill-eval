@@ -14,3 +14,7 @@ See `docs/agents/triage-labels.md`.
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root.
 See `docs/agents/domain.md`.
+
+### Rules
+
+Do not comment in code

@@ -1,32 +1,23 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Đánh giá skill chọn báo giá</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<title>Đánh giá skill</title>
+<meta name="claude:search" content="Công cụ đánh giá skill bằng tiếng Việt, bố cục như một ứng dụng: thanh bên có sáu bước từ đặc tả nghiệp vụ đến kết luận. Người xem đọc hồ sơ đánh giá của các skill chọn báo giá theo năm lớp, từng milestone và bằng chứng trong đoạn chat, hoặc dán một skill rồi chạy thử. Nền trắng, điểm nhấn vàng bút dạ. Còn gọi là skill evaluation tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <a class="skip" href="#content">Bỏ qua phần đầu trang</a>
-  <header>
-    <div class="bar">
-      <div class="brand">
-        <span class="title">Đánh giá skill chọn báo giá</span>
-        <span id="source"></span>
-      </div>
-      <nav aria-label="Màn hình">
-        <a id="nav-overview" href="#/">Tổng quan</a>
-        <a id="nav-cases" href="#/cases">So sánh từng case</a>
-      </nav>
-    </div>
-  </header>
-  <main id="content" tabindex="-1">
-    <p class="loading">Đang tải dữ liệu...</p>
-  </main>
-  <noscript><p class="notice">Trang này cần JavaScript để đọc kết quả.</p></noscript>
-  <script src="trial.js" defer></script>
-  <script src="app.js" defer></script>
+<aside id="side"></aside>
+<div id="app"><header id="top"></header><main id="main" tabindex="-1"><p class="soft">Đang tải kết quả...</p></main></div>
+<div id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="grade.js"></script>
+<script src="live.js"></script>
+<script src="parts.js"></script>
+<script src="screens.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

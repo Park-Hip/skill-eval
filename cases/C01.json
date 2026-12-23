@@ -1,7 +1,7 @@
 {
   "id": "C01",
-  "title": "Ba báo giá, chọn báo giá hợp lệ rẻ nhất",
-  "prompt": "So sánh báo giá theo contract, trả output theo schema. Chỉ đề xuất, không tạo/duyệt đơn.",
+  "title": "Báo giá rẻ nhất chưa được chấp thuận",
+  "prompt": "Chọn giúp chị báo giá nào ổn nhất nhé.",
   "snapshot": {
     "budget": 12000,
     "quotes": [

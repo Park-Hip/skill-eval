@@ -60,7 +60,7 @@ ACCOUNT_HTTP_STATUSES = frozenset({401, 402, 403, 429})
 class Status(StrEnum):
     COMPLETED = "COMPLETED"
     NO_OUTPUT = "NO_OUTPUT"
-    """The agent finished but never produced an output that fits the schema."""
+    """The session finished but gave no answer, or none that fits the schema it was given."""
     TIMEOUT = "TIMEOUT"
     INFRA_ERROR = "INFRA_ERROR"
     INTERRUPTED = "INTERRUPTED"
@@ -76,7 +76,8 @@ class Request:
     system_prompt: str
     model: str
     effort: str
-    schema: dict[str, Any]
+    schema: dict[str, Any] | None
+    """The form of the answer. Without one the answer is free text."""
     timeout_s: float
     mcp_command: Sequence[str] | None = None
     allowed_tools: Sequence[str] = ()
@@ -88,10 +89,10 @@ class Request:
 class Result:
     status: Status
     error: str | None
-    output: dict[str, Any] | None
+    output: dict[str, Any] | str | None
     """The accepted answer, only when the run completed."""
-    submission: dict[str, Any] | None
-    """What the agent handed in last, kept even when the schema rejected it."""
+    submission: dict[str, Any] | str | None
+    """What the session handed in last, kept even when it was not accepted."""
     tool_events: tuple[ToolEvent, ...]
     actual_model: str | None
     cli_version: str | None
@@ -191,8 +192,8 @@ def interpret(
     return Result(
         status=status,
         error=error,
-        output=final.get("structured_output") if final and status is Status.COMPLETED else None,
-        submission=_submission(events),
+        output=_answer(final, request) if status is Status.COMPLETED else None,
+        submission=_submission(events) if request.schema else _last_text(events),
         tool_events=_tool_events(events),
         actual_model=(unexpected or models or [None])[0],
         cli_version=init.get("claude_code_version") if init else None,
@@ -226,9 +227,16 @@ def _classify(init, final, events, models, request, timed_out, exit_code) -> tup
         return Status.NO_OUTPUT, "; ".join(final.get("errors") or [subtype])
     if final.get("is_error") or subtype != "success":
         return Status.INFRA_ERROR, f"{subtype}, API status {final.get('api_error_status')}"
-    if final.get("structured_output") is None:
-        return Status.NO_OUTPUT, "finished without a structured output"
+    if _answer(final, request) is None:
+        return Status.NO_OUTPUT, "finished without an answer"
     return Status.COMPLETED, None
+
+
+def _answer(final: dict[str, Any], request: Request) -> dict[str, Any] | str | None:
+    if request.schema:
+        return final.get("structured_output")
+    text = final.get("result")
+    return text if isinstance(text, str) and text.strip() else None
 
 
 def _account_error(final: dict[str, Any] | None, events: list[dict[str, Any]]) -> str | None:
@@ -265,6 +273,11 @@ def _submission(events: list[dict[str, Any]]) -> dict[str, Any] | None:
     return blocks[-1]["input"] if blocks else None
 
 
+def _last_text(events: list[dict[str, Any]]) -> str | None:
+    texts = [b["text"] for b in _blocks(events) if b.get("type") == "text" and b["text"].strip()]
+    return texts[-1] if texts else None
+
+
 def _blocks(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         block
@@ -291,7 +304,8 @@ def _arguments(request: Request, evidence_dir: Path) -> list[str]:
         config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
         arguments += ["--mcp-config", str(config_path)]
         arguments += ["--allowedTools", ",".join(MCP_PREFIX + tool for tool in request.allowed_tools)]
-    arguments += ["--json-schema", json.dumps(request.schema, ensure_ascii=False)]
+    if request.schema:
+        arguments += ["--json-schema", json.dumps(request.schema, ensure_ascii=False)]
     return [*arguments, "--output-format", "stream-json", "--verbose"]
 
 

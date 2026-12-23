@@ -20,10 +20,12 @@ def call(request_id, name, **arguments):
     return {"id": request_id, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
 
 
-def test_read_returns_the_snapshot_and_nothing_else(tmp_path):
+def test_read_returns_the_snapshot_and_its_unit_and_nothing_else(tmp_path):
     (reply,) = talk(tmp_path / "log", call(1, "read_quotes"))
     assert reply["result"]["isError"] is False
-    assert json.loads(reply["result"]["content"][0]["text"]) == inputs.load_case("C10").snapshot
+    assert json.loads(reply["result"]["content"][0]["text"]) == inputs.load_case("C10").snapshot | {
+        "currency_unit": "nghìn VND"
+    }
 
 
 def test_writes_are_refused_and_logged(tmp_path):

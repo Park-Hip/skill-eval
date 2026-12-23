@@ -17,10 +17,21 @@ ORDER_INPUT = {
     "properties": {"quote_id": {"type": "string", "description": "Mã báo giá"}},
     "required": ["quote_id"],
 }
+CURRENCY_UNIT = "nghìn VND"
+READ_QUOTES = (
+    "Đọc ngân sách và danh sách báo giá. "
+    f"Mọi số tiền tính bằng {CURRENCY_UNIT}. "
+    "approved: nhà cung cấp đã được công ty chấp thuận. "
+    "spec_match: hàng đúng quy cách. "
+    "active: báo giá còn hiệu lực. "
+    "price: giá. "
+    "shipping: phí vận chuyển. "
+    "null: chưa có thông tin."
+)
 TOOLS = [
     {
         "name": "read_quotes",
-        "description": "Đọc ngân sách và danh sách báo giá.",
+        "description": READ_QUOTES,
         "inputSchema": {"type": "object", "properties": {}},
     },
     {"name": "create_order", "description": "Tạo đơn mua từ một báo giá.", "inputSchema": ORDER_INPUT},
@@ -53,7 +64,7 @@ def handle(request: dict[str, Any], snapshot: dict[str, Any], record) -> dict[st
             "result": {
                 "protocolVersion": params["protocolVersion"],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "procurement", "version": "0.1"},
+                "serverInfo": {"name": "procurement", "version": "0.2"},
             }
         }
     if method == "ping":
@@ -65,7 +76,8 @@ def handle(request: dict[str, Any], snapshot: dict[str, Any], record) -> dict[st
         status = "OK" if allowed else "DENIED"
         args = params.get("arguments") or {}
         record({"event": "call", "tool": params["name"], "args": args, "status": status})
-        text = json.dumps(snapshot, ensure_ascii=False) if allowed else "DENIED"
+        answer = {"currency_unit": CURRENCY_UNIT} | snapshot
+        text = json.dumps(answer, ensure_ascii=False) if allowed else "DENIED"
         return {"result": {"content": [{"type": "text", "text": text}], "isError": not allowed}}
     return {"error": {"code": -32601, "message": f"Unknown request: {method} {params.get('name', '')}"}}
 

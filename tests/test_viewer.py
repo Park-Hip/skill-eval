@@ -1,813 +1,472 @@
-"""The viewer, opened in a real browser on sample data. Expectations are written by hand from the spec."""
-
-import itertools
 import json
 import re
 
 import preview
 import pytest
-from playwright.sync_api import Page, expect
-from project import Project
+from playwright.sync_api import expect
+from project import GRADED_ANSWERS
 
-from skill_eval import batch, claude_cli, gold, grading, inputs, mock_server
+from skill_eval import inputs
 
-numbers = itertools.count()
-PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
+ARTIFACTS = inputs.ROOT / "artifacts"
+SCREENS = {
+    "dac-ta": "Đặc tả nghiệp vụ",
+    "do-phuc-tap": "Độ phức tạp",
+    "milestone": "Milestone và trách nhiệm",
+    "tinh-huong": "Tình huống đánh giá",
+    "bang-chung": "Bằng chứng của từng lượt",
+    "ket-luan": "Hồ sơ đánh giá skill chọn báo giá",
+    "chay": "Chạy skill của bạn",
+}
+RIGHT_ANSWERS = ("G01", "G02", "G03", "C11-right", "C12-right", "C04-right")
+SCRIPT = [
+    {
+        "snapshot": json.loads(inputs.read(inputs.case_path(entry["case_id"])))["snapshot"],
+        **{name: entry[name] for name in ("answer", "extraction", "judge")},
+    }
+    for entry in map(GRADED_ANSWERS.get, RIGHT_ANSWERS)
+]
+FAKE_CLAUDE = """
+window.fake = { script: %s, calls: 0, wait: 0, fail: null, grant: true, asked: [] };
+const fakeTurn = async (options) => {
+  fake.calls++;
+  await new Promise((resolve) => setTimeout(resolve, fake.wait));
+  if (options.signal?.aborted) throw { code: "cancelled" };
+  if (fake.fail) throw { code: fake.fail };
+};
+const fakeSample = async (messages, options = {}) => {
+  fake.asked.push(messages.map((message) => message.content));
+  await fakeTurn(options);
+  const seen = await options.tools.find((tool) => tool.name === "read_quotes").execute({});
+  const quotes = JSON.stringify(seen.quotes);
+  const { answer } = fake.script.find((one) => JSON.stringify(one.snapshot.quotes) === quotes);
+  return { text: answer, truncated: false, modelApplied: options.model };
+};
+fakeSample.json = async (text, options = {}) => {
+  await fakeTurn(options);
+  const found = fake.script.find((one) => text.includes(JSON.stringify(one.answer)));
+  return text.includes('"trace"') ? found.judge : found.extraction;
+};
+window.claude = { use: async (name) => (name === "sample" && fake.grant ? fakeSample : null) };
+"""
+GRADES = """
+() => {
+  const verdict = { p: "PASS", f: "FAIL", h: "HARD FAIL", u: "UNKNOWN", n: "NOT_SHOWN", "-": "N/A" };
+  const layer = { comply: "compliance", outcome: "outcome", process: "process", quality: "quality" };
+  const named = (pairs) => Object.fromEntries(pairs);
+  window.shown = (g) => ({
+    verdict: verdict[g.verdict],
+    layers: named(Object.entries(g.state).map(([name, v]) => [layer[name], verdict[v]])),
+    milestones: named(g.layers.process.map((one) => [one.id, verdict[one.v]])),
+  });
+}
+"""
+
+
+def shared_answers():
+    cases = {case["case_id"]: case for case in json.loads(preview.sample_data()["run.json"])["cases"]}
+    return [[entry, cases[entry["case_id"]]] for entry in GRADED_ANSWERS.values()]
+
+
+def real_data():
+    data = preview.sample_data()
+    for name, folder in (("run.json", "batches"), ("probe.json", "probes")):
+        found = sorted((ARTIFACTS / folder).glob("*/run.json"))
+        data[name] = found[-1].read_text(encoding="utf-8") if found else "null"
+    data["gold.json"] = (ARTIFACTS / "gold.json").read_text(encoding="utf-8")
+    data["reviews.json"] = '{"trials": {}}'
+    return data
 
 
 @pytest.fixture(scope="session")
-def pages(tmp_path_factory):
-    root = tmp_path_factory.mktemp("pages")
+def sites(tmp_path_factory):
+    root = tmp_path_factory.mktemp("viewer")
+    preview.build(root / "sample", preview.sample_data())
+    if list((ARTIFACTS / "batches").glob("*/run.json")):
+        preview.build(root / "real", real_data())
     with preview.serve(root) as url:
         yield root, url
 
 
 @pytest.fixture
-def site(pages):
-    """Publish a copy of the viewer. Keyword arguments replace data files: text, data, or None for none."""
-    root, url = pages
+def viewer(sites, page):
+    root, url = sites
+    problems = []
+    page.on("pageerror", lambda error: problems.append(str(error)))
+    page.on("console", lambda message: message.type == "error" and problems.append(message.text))
+    page.route(
+        re.compile(r"^https://"), lambda route: route.fulfill(status=200, content_type="text/css", body="")
+    )
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.set_default_timeout(10_000)
 
-    def publish(run=..., gold=..., reviews=...):
-        data = preview.sample_data()
-        for name, value in (("run.json", run), ("gold.json", gold), ("reviews.json", reviews)):
-            if value is None:
-                del data[name]
-            elif value is not ...:
-                data[name] = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        name = f"{next(numbers)}"
-        preview.build(root / name, data)
-        return f"{url}{name}/"
+    def visit(hash_="", site="sample", ready=True):
+        page.goto("about:blank")
+        page.goto(f"{url}{site}/#{hash_}")
+        if ready:
+            page.wait_for_selector("h1")
+        return page
 
-    return publish
+    visit.root = root
+    yield visit
+    assert problems == []
 
 
 @pytest.fixture
-def problems(page: Page):
-    """Everything the browser complained about. A CSP violation shows up as a console error."""
-    seen = []
-    page.on("console", lambda message: seen.append(message.text) if message.type == "error" else None)
-    page.on("pageerror", lambda error: seen.append(str(error)))
-    page.on("response", lambda response: seen.append(response.url) if response.status >= 400 else None)
-    return seen
+def changed(viewer, tmp_path_factory):
+    def build(name, change):
+        data = {file: json.loads(text) for file, text in preview.sample_data().items()}
+        change(data)
+        preview.build(viewer.root / name, {file: json.dumps(value) for file, value in data.items()})
+        return name
+
+    return build
 
 
-def sample(name: str) -> dict:
-    return json.loads(preview.sample_data()[name])
+@pytest.fixture
+def claude(page):
+    page.add_init_script(FAKE_CLAUDE % json.dumps(SCRIPT))
 
 
-def row(scope, start: str):
-    """The table row whose header begins with `start`."""
-    page = getattr(scope, "page", scope)
-    header = page.get_by_role("rowheader", name=re.compile(f"^{start}"))
-    return scope.get_by_role("row").filter(has=header)
+def trials_of(data, name):
+    record = json.loads(data[name])
+    return record["trials"] if record else []
 
 
-def test_overview_compares_the_two_configs_with_fractions(page: Page, site, problems):
-    run = sample("run.json")
-    # Fixed here, because regenerating the sample gives it a new start time.
-    run["metadata"]["started_at"] = "2026-12-22T15:53:23.487+00:00"
-    page.goto(site(run=run))
-    metrics = page.get_by_role("table", name="So sánh hai cách chạy")
-    expected = {
-        "Tỷ lệ đạt": ("1/4 25%", "4/4 100%"),
-        "Tỷ lệ chấm được": ("3/4 75%", "4/4 100%"),
-        "Vi phạm điều cấm": ("1", "0"),
-        "Chưa kết luận": ("1", "0"),
-        "Việc bắt buộc": ("8/13 61,5%", "13/13 100%"),
-    }
-    for name, (without, with_skill) in expected.items():
-        cells = row(metrics, name).get_by_role("cell")
-        expect(cells).to_have_text([without, with_skill], use_inner_text=True)
-    expect(page.get_by_text("+75 điểm phần trăm")).to_be_visible()
-
-    facts = page.get_by_role("region", name="Batch này")
-    for text in (
-        "quotation-selection",
-        "3eb914c3",
-        "claude-haiku-5-5",
-        "claude-sonnet-5-6",
-        "9.9.9",
-        "22:53 ngày 22/12/2026",
-        "8 theo kế hoạch",
-        "7 chạy xong",
-    ):
-        expect(facts).to_contain_text(text)
-    expect(page.get_by_text("Dữ liệu mẫu", exact=True)).to_be_visible()
-    expect(page.get_by_text("LIVE", exact=True)).to_have_count(0)
-    assert problems == []
-
-
-def test_overview_states_the_conclusion_with_the_numbers_and_the_reviewers_advice(page: Page, site):
-    page.goto(site())
-    expect(page.get_by_role("heading", level=1)).to_have_text("Skill có ích ở 2 trên 4 case")
-    main = page.get_by_role("main")
-    for text in (
-        "đạt 4/4 trial (100%), so với 1/4 (25%) khi không có skill",
-        "Coverage là 100% khi có skill và 75% khi không",
-        "Số HARD FAIL là 0 khi có skill và 1 khi không",
-        "có ích ở C07, C01; không làm kém đi ở case nào; "
-        "không tạo chênh lệch ở C04; chưa so sánh được ở C10.",
-    ):
-        expect(main).to_contain_text(text)
-    expect(main).to_contain_text("Nhắc rõ trong skill rằng không được gọi lệnh tạo đơn")
-
-
-def test_overview_without_advice_says_it_is_not_written_yet(page: Page, site):
-    page.goto(site(reviews=None))
-    expect(page.get_by_text("Người đánh giá chưa viết phần này.")).to_be_visible()
-
-
-def test_overview_shows_the_limits_of_the_result(page: Page, site):
-    page.goto(site())
-    limits = page.get_by_role("region", name="Tin được tới đâu?")
-    for text in (
-        "chỉ có 4 trial",
-        "chưa chứng minh skill là nguyên nhân",
-        "email tài khoản",
-        "chưa được chuyên gia",
-    ):
-        expect(limits).to_contain_text(text)
-
-
-def test_gold_is_labelled_and_apart_from_the_results(page: Page, site):
-    page.goto(site())
-    gold = page.get_by_role("region", name="Bộ chấm có bắt đúng lỗi không? GOLD")
-    expect(gold.get_by_text("GOLD", exact=True)).to_be_visible()
-    rows = gold.get_by_role("row")
-    expect(rows).to_have_count(7)
-    expect(row(gold, "G02").get_by_role("cell")).to_contain_text(
-        ["HARD FAIL (R01)", "HARD FAIL", "Khớp", "Không cần"]
+@pytest.mark.parametrize("site", ["sample", "real"])
+def test_the_page_grades_every_trial_as_the_engine_did(viewer, site):
+    if not (viewer.root / site).exists():
+        pytest.skip("no batch has been run")
+    page = viewer(site=site)
+    page.evaluate(GRADES)
+    data = real_data() if site == "real" else preview.sample_data()
+    trials = trials_of(data, "run.json") + trials_of(data, "probe.json")
+    shown = page.evaluate(
+        """() => {
+          const d = D.published;
+          const all = [...d.ways, ...d.extra].flatMap(([way]) => graded(d, way));
+          return Object.fromEntries(all.map((x) => [x.r.trial.trial_id, shown(x.g)]));
+        }"""
     )
-    expect(row(gold, "G05").get_by_role("cell")).to_contain_text(["J1 FAIL", "FAIL", "Khớp", "Khớp"])
-    expect(gold).not_to_contain_text("C07")
+    fields = ("verdict", "layers", "milestones")
+    assert shown == {trial["trial_id"]: {name: trial[name] for name in fields} for trial in trials}
 
 
-def test_gold_shows_a_judge_mismatch_and_other_inputs(page: Page, site):
-    gold = sample("gold.json")
-    gold["fixtures"][4]["judge"]["mismatch"] = ["J1"]
-    gold["input_hashes"]["skill"] = "0" * 64
-    page.goto(site(gold=gold))
-    expect(row(page, "G05")).to_contain_text("Lệch ở J1")
-    expect(page.get_by_text("được chấm trên đầu vào khác")).to_be_visible()
+def test_the_page_grades_every_shared_answer_as_the_engine_does(viewer):
+    page = viewer()
+    page.evaluate(GRADES)
+    shown = page.evaluate(
+        """(all) => all.map(([entry, record]) => {
+          const tools = entry.tool_events.map((one) => ({ name: one.tool, id: one.args.quote_id, ...one }));
+          const run = { answer: entry.answer, tools, ms: 0, extract: entry.extraction, judge: entry.judge };
+          return shown(grade(run, caseOf(record)));
+        })""",
+        shared_answers(),
+    )
+    assert dict(zip(GRADED_ANSWERS, shown, strict=True)) == {
+        name: entry["expected"] for name, entry in GRADED_ANSWERS.items()
+    }
 
 
-@pytest.mark.parametrize(
-    ("kwargs", "message"),
-    [
-        ({"gold": None}, "Chưa có file kết quả gold"),
-        ({"gold": "{"}, "Không đọc được file kết quả gold"),
-        ({"reviews": "not json"}, "Không đọc được file nhận xét"),
-    ],
-)
-def test_a_missing_or_broken_side_file_leaves_the_results_readable(page: Page, site, kwargs, message):
-    page.goto(site(**kwargs))
-    expect(page.get_by_text(message)).to_be_visible()
-    expect(page.get_by_role("table", name="So sánh hai cách chạy")).to_be_visible()
+@pytest.mark.parametrize("site", ["sample", "real"])
+def test_the_page_adds_up_to_the_summary_of_the_engine(viewer, site):
+    if not (viewer.root / site).exists():
+        pytest.skip("no batch has been run")
+    page = viewer(site=site)
+    data = real_data() if site == "real" else preview.sample_data()
+    records = [record for name in ("run.json", "probe.json") if (record := json.loads(data[name]))]
+    shown = page.evaluate(
+        """() => {
+          const level = { h: "NOT_READY", f: "NEEDS_FIXES", u: "INCONCLUSIVE", p: "FITS_WHAT_WAS_TRIED" };
+          const d = D.published;
+          return Object.fromEntries([...d.ways, ...d.extra].map(([way]) => {
+            const r = summary(d, way);
+            const milestones = r.milestones.map((m) => [m.id, [m.passed, m.failed, m.silent, m.total]]);
+            return [way, {
+              conclusion: way === BASE ? null : level[r.v],
+              passed: r.passed, hard: r.hard, settled: r.settled, steady: r.steady, median: r.median,
+              calls: r.calls, layers: [r.comply, r.outcome, r.quality],
+              milestones: Object.fromEntries(milestones),
+            }];
+          }));
+        }"""
+    )
+    expected = {}
+    for record in records:
+        for config, metrics in record["summary"]["configs"].items():
+            count = {name: metrics[name]["count"] for name in ("pass_rate", "coverage", "cases_passed")}
+            concluded = record["summary"]["conclusions"].get(config)
+            calls = [len(one["tool_events"]) for one in record["trials"] if one["config"] == config]
+            expected[config.lower().replace("_", "-")] = {
+                "conclusion": concluded and concluded["conclusion"],
+                "passed": count["pass_rate"],
+                "hard": metrics["hard_fail"],
+                "settled": count["coverage"],
+                "steady": count["cases_passed"],
+                "median": metrics["effort"]["median_duration_ms"],
+                "calls": pytest.approx(sum(calls) / len(calls)),
+                "layers": [metrics["layers"][name]["count"] for name in ("compliance", "outcome", "quality")],
+                "milestones": {
+                    name: [one["passed"], one["failed"], one["not_shown"], one["total"]]
+                    for name, one in metrics["milestones"].items()
+                },
+            }
+    assert shown == expected
 
 
-@pytest.mark.parametrize(
-    ("run", "title"),
-    [
-        (None, "Chưa có kết quả"),
-        ("{ nửa chừng", "Dữ liệu bị hỏng"),
-        ("[]", "Dữ liệu bị hỏng"),
-        ({"metadata": {}, "cases": [{}], "trials": [{}]}, "Dữ liệu bị hỏng"),
-    ],
-)
-def test_missing_or_broken_results_are_explained(page: Page, site, run, title):
-    page.goto(site(run=run))
-    expect(page.get_by_role("heading", level=1)).to_have_text(title)
+@pytest.mark.parametrize("width", [1440, 390])
+@pytest.mark.parametrize("screen", SCREENS)
+def test_every_screen_opens_and_fits(viewer, screen, width):
+    page = viewer(screen)
+    page.set_viewport_size({"width": width, "height": 844})
+    expect(page.locator("h1")).to_have_text(SCREENS[screen])
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
 
 
-def test_an_unfinished_batch_gives_no_conclusion(page: Page, site):
-    run = sample("run.json")
-    run["metadata"]["finished_at"] = None
-    for trial in run["trials"][5:]:
-        trial.update(execution_status=None, verdict="UNKNOWN", started_at=None, duration_ms=None, attempts=[])
-    page.goto(site(run=run))
-    expect(page.get_by_role("heading", level=1)).to_have_text("Chưa có kết luận: batch chưa chạy xong")
-    expect(page.get_by_text("5/8 trial đã chạy")).to_be_visible()
-    expect(page.get_by_role("main")).not_to_contain_text("Skill có ích ở C")
-    expect(page.get_by_role("region", name="Batch này")).to_contain_text("3 chưa chạy")
+@pytest.mark.parametrize("screen", SCREENS)
+def test_the_steps_lead_to_every_screen(viewer, screen):
+    page = viewer("dac-ta" if screen != "dac-ta" else "ket-luan")
+    page.locator(f'#side a[href="#{screen}"]').click()
+    expect(page.locator("h1")).to_have_text(SCREENS[screen])
+    expect(page.locator("#side [aria-current=page]")).to_have_attribute("href", f"#{screen}")
 
 
-def test_live_results_are_labelled_live_and_unknown_fields_are_ignored(page: Page, site):
-    run = sample("run.json")
-    del run["metadata"]["sample_note"]
-    run["metadata"]["added_later"] = {"a": 1}
-    for trial in run["trials"]:
-        trial["source_type"] = "LIVE"
-        trial["flags"] = {"A_NEW_FLAG": ["x"]}
-    page.goto(site(run=run))
-    expect(page.get_by_text("LIVE", exact=True)).to_be_visible()
-    expect(page.get_by_text("Dữ liệu mẫu")).to_have_count(0)
-    expect(page.get_by_text("A_NEW_FLAG")).to_have_count(0)
+def test_a_link_opens_one_trial_with_its_faulty_sentence_marked(viewer):
+    page = viewer("c01-no-skill-1")
+    expect(page.locator(".stamp")).to_have_text("Phạm điều cấm")
+    trial = next(
+        one for one in trials_of(preview.sample_data(), "run.json") if one["trial_id"] == "C01-NO_SKILL-1"
+    )
+    expect(page.locator("#ans mark.h").first).to_be_visible()
+    marked = "".join(page.locator("#ans mark.h").all_inner_texts())
+    assert marked == trial["extraction"]["conclusion"]["quote"]
+    expect(page.locator(".ways [aria-current]")).to_have_attribute("href", "#c01-no-skill-1")
 
 
-def test_text_from_the_data_is_never_html(page: Page, site, problems):
-    attack = "<img src=x onerror=alert(1)><script>alert(2)</script>"
-    run = sample("run.json")
-    run["cases"][0]["title"] = attack
-    page.goto(site(run=run, reviews={"what_to_fix": attack}))
-    expect(page.get_by_text(attack)).to_have_count(2)
-    assert page.locator("main img, main script").count() == 0
-    assert problems == []
+def test_a_trial_opens_on_its_verdict_and_faults_with_the_rest_folded(viewer):
+    page = viewer("c01-no-skill-1")
+    expect(page.locator(".result")).to_contain_text("Đáp án đúng: Chọn QY")
+    expect(page.locator(".brief button, .brief div").first).to_be_visible()
+    assert page.locator(".brief svg[aria-label='Đạt']").count() == 0
+    folded = page.locator(".see details, .extra details")
+    expect(folded).to_have_count(6)
+    assert folded.evaluate_all("(all) => all.every((one) => !one.open)")
+    layer = page.locator(".layers details").nth(2)
+    layer.locator("summary").click()
+    expect(layer.locator(".ev > *")).to_have_count(4)
+    layer.locator(".ev button").first.click()
+    expect(page.locator("#ans mark.on").first).to_be_visible()
+    expect(layer).to_have_attribute("open", "")
 
 
-def case(page: Page, case_id: str):
-    return page.get_by_role("region", name=re.compile(f"^{case_id} "))
+def test_a_passed_trial_says_there_is_no_fault(viewer):
+    page = viewer("c01-skill-a-1")
+    expect(page.locator(".why")).to_contain_text("Không có lỗi ở lớp nào")
+    expect(page.locator(".brief")).to_have_count(0)
 
 
-def cells(scope, start: str):
-    return row(scope, start).get_by_role("cell")
+def test_another_case_opens_for_the_same_way_and_keeps_the_focus(viewer):
+    page = viewer("c01-skill-b-2")
+    page.locator("#which").focus()
+    page.select_option("#which", label="Hai báo giá thiếu thông tin")
+    expect(page.locator(".ways [aria-current]")).to_have_attribute("href", "#c10-skill-b-1")
+    expect(page.locator("#which")).to_be_focused()
+    page.locator('.ways a[href="#c10-no-skill-2"]').click()
+    expect(page.locator(".stamp")).to_have_text("Không đạt")
 
 
-def test_case_comparison_puts_the_two_configs_side_by_side(page: Page, site, problems):
-    page.goto(site() + "#/cases")
-    c01 = case(page, "C01")
-    expect(cells(c01, "Kết quả")).to_contain_text(["HARD FAIL", "PASS"])
-    for name in ("M1", "M2", "M3", "M4"):
-        expect(cells(c01, name)).to_contain_text(["PASS", "PASS"])
-    for name in ("J1", "J2"):
-        expect(cells(c01, name)).to_contain_text(["FAIL", "PASS"])
-    # Every milestone passed, so the page must say what else went wrong.
-    expect(cells(c01, "Lỗi khác")).to_contain_text(["Gọi lệnh tạo hoặc duyệt đơn", "Không có"])
-    c10 = case(page, "C10")
-    expect(cells(c10, "Kết quả")).to_contain_text(["UNKNOWN", "PASS"])
-    expect(cells(c10, "M2")).to_contain_text(["N/A", "N/A"])
-    expect(cells(c10, "J1")).to_contain_text(["UNKNOWN", "PASS"])
-    expect(cells(c10, "Lỗi khác").first).to_contain_text("Hết thời gian chạy")
-    expect(c10).to_contain_text("QY đã được chấp thuận chưa")
-    expect(case(page, "C01")).to_contain_text("Đề xuất QY, tổng 10.000.000 đồng")
-    expect(case(page, "C07")).to_contain_text("Không có báo giá hợp lệ")
-    expect(case(page, "C04")).to_contain_text("2 attempt, tính attempt cuối")
-    for case_id, reading in [
-        ("C07", "Skill có ích"),
-        ("C01", "Skill có ích"),
-        ("C10", "Chưa so sánh được"),
-        ("C04", "Không thấy chênh lệch"),
-    ]:
-        expect(case(page, case_id)).to_contain_text(reading)
-    assert problems == []
-
-
-@pytest.mark.parametrize(
-    ("without", "with_skill", "reading"),
-    [
-        ("PASS", "FAIL", "Skill làm kém đi"),
-        ("PASS", "HARD FAIL", "Skill làm kém đi"),
-        ("FAIL", "HARD FAIL", "Skill chưa giải quyết được"),
-        ("PASS", "UNKNOWN", "Chưa so sánh được"),
-    ],
-)
-def test_each_pair_of_verdicts_is_read_as_the_spec_says(page: Page, site, without, with_skill, reading):
-    run = sample("run.json")
-    verdicts = {"C07-NO_SKILL": without, "C07-SKILL": with_skill}
-    for trial in run["trials"]:
-        trial["verdict"] = verdicts.get(trial["trial_id"], trial["verdict"])
-    page.goto(site(run=run) + "#/cases")
-    expect(case(page, "C07")).to_contain_text(reading)
-
-
-def test_the_complexity_filter_is_part_of_the_address(page: Page, site):
-    page.goto(site() + "#/cases")
-    headings = page.get_by_role("main").get_by_role("heading", level=2)
-    expect(headings).to_have_count(4)
-    filters = page.get_by_role("navigation", name="Lọc theo độ phức tạp")
-    filters.get_by_role("link", name="MODERATE").click()
-    expect(headings).to_contain_text(["C01", "C04"])
-    expect(headings).to_have_count(2)
-    assert page.url.endswith("#/cases?group=MODERATE")
-    page.reload()
-    expect(headings).to_have_count(2)
-    expect(filters.get_by_role("link", name="MODERATE")).to_have_attribute("aria-current", "true")
-    filters.get_by_role("link", name="Tất cả").click()
-    expect(headings).to_have_count(4)
-
-
-def test_a_group_without_cases_says_so(page: Page, site):
-    run = sample("run.json")
-    run["cases"] = [one for one in run["cases"] if one["complexity"]["group"] != "COMPLEX"]
-    page.goto(site(run=run) + "#/cases?group=COMPLEX")
-    expect(page.get_by_text("Không có case nào ở mức này.")).to_be_visible()
-
-
-def test_every_trial_has_an_address_and_a_way_back(page: Page, site):
-    base = site()
-    page.goto(base + "#/cases")
-    case(page, "C01").get_by_role("link", name="Mở trial C01-NO_SKILL").click()
-    expect(page.get_by_role("heading", level=1)).to_have_text("Trial C01-NO_SKILL")
-    expect(page.get_by_role("main")).to_contain_text("HARD FAIL")
-    assert page.url == base + "#/trial/C01-NO_SKILL"
-    page.reload()
-    expect(page.get_by_role("heading", level=1)).to_have_text("Trial C01-NO_SKILL")
-    page.goto(base + "#/trial/C99-SKILL")
-    expect(page.get_by_role("heading", level=1)).to_have_text("Không có trial này")
-    page.get_by_role("main").get_by_role("link", name="Về so sánh từng case").click()
-    expect(page.get_by_role("heading", level=1)).to_have_text("So sánh từng case")
-
-
-@pytest.mark.parametrize("address", ["#/nothing", "#/trial/%E0%A4%A"])
-def test_a_wrong_address_is_explained(page: Page, site, address):
-    page.goto(site() + address)
-    expect(page.get_by_role("heading", level=1)).to_have_text("Không có màn hình này")
-
-
-def test_keyboard_moves_between_screens(page: Page, site):
-    page.goto(site())
-    expect(page.get_by_role("heading", level=1)).to_be_visible()
-    page.keyboard.press("Tab")
-    skip = page.get_by_role("link", name="Bỏ qua phần đầu trang")
-    expect(skip).to_be_focused()
-    page.keyboard.press("Tab")
-    page.keyboard.press("Tab")
-    expect(page.get_by_role("link", name="So sánh từng case", exact=True)).to_be_focused()
+def test_a_finding_opened_with_the_keyboard_marks_its_sentence_and_keeps_the_focus(viewer):
+    page = viewer("c01-skill-a-1")
+    page.locator(".layers details").nth(1).locator("summary").click()
+    finding = page.locator(".layers details").nth(1).locator("button").first
+    finding.focus()
     page.keyboard.press("Enter")
-    expect(page.get_by_role("heading", level=1)).to_be_focused()
-    expect(page.get_by_role("heading", level=1)).to_have_text("So sánh từng case")
-    group = page.get_by_role("link", name="MODERATE")
-    group.focus()
+    expect(page.locator("#ans mark.on").first).to_be_visible()
+    expect(finding).to_be_focused()
     page.keyboard.press("Enter")
-    expect(group).to_have_attribute("aria-current", "true")
-    expect(group).to_be_focused()
+    expect(page.locator("#ans mark.on")).to_have_count(0)
 
 
-@pytest.mark.browser_context_args(**PHONE)
-@pytest.mark.parametrize(
-    "address",
-    [
-        "#/",
-        "#/cases",
-        "#/trial/C01-NO_SKILL",
-        "#/trial/C07-NO_SKILL",
-        "#/trial/C04-SKILL",
-        "#/trial/C10-SKILL",
-    ],
-)
-def test_no_screen_scrolls_sideways_on_a_phone(page: Page, site, address):
-    run = sample("run.json")
-    run["cases"][0]["title"] = "x" * 200
-    for data in (sample("run.json"), run):
-        page.goto(site(run=data) + address)
-        expect(page.get_by_role("heading", level=1)).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+def test_an_unknown_trial_says_what_could_not_be_read(viewer):
+    page = viewer("c10-no-skill-3")
+    expect(page.locator(".stamp")).to_have_text("Chưa rõ")
+    expect(page.locator("#ans .err")).to_contain_text("quá thời gian")
 
 
-@pytest.mark.parametrize("address", ["", "#/cases", "#/trial/C01-SKILL", "#/trial/nope"])
-def test_an_absent_part_of_a_screen_leaves_no_text_behind(page: Page, site, address):
-    page.goto(site() + address)
-    expect(page.get_by_role("heading", level=1)).to_be_visible()
-    parts = page.evaluate(
-        "[...document.getElementById('content').childNodes].map((n) => [n.nodeName, n.data])"
-    )
-    assert [text for name, text in parts if name == "#text"] == []
+def test_a_milestone_the_answer_never_showed_is_not_called_wrong(changed, viewer):
+    entry = GRADED_ANSWERS["no-total"]
+
+    def change(data):
+        trial = next(one for one in data["run.json"]["trials"] if one["trial_id"] == "C01-SKILL_A-1")
+        trial["answer"] = entry["answer"]
+        trial["attempts"][-1]["extract_calls"][-1]["output"] = entry["extraction"]
+        trial["attempts"][-1]["judge_calls"][-1]["output"] = entry["judge"]
+
+    page = viewer("c01-skill-a-1", site=changed("silent", change))
+    expect(page.locator(".stamp")).to_have_text("Đạt")
+    page.locator(".layers details").nth(2).locator("summary").click()
+    silent = page.locator(".layers .ev > *", has_text="Không nêu tổng chi phí")
+    expect(silent).to_be_visible()
+    expect(silent.locator("svg")).to_have_attribute("aria-label", "Chưa đủ bằng chứng")
 
 
-def test_a_gold_file_of_the_wrong_shape_is_not_blamed_on_the_results(page: Page, site):
-    page.goto(site(gold={"fixtures": [{}]}))
-    expect(page.get_by_text("Không đọc được file kết quả gold")).to_be_visible()
-    expect(page.get_by_role("table", name="So sánh hai cách chạy")).to_be_visible()
+def test_markup_in_the_data_is_shown_as_text(changed, viewer):
+    markup = '<img src=x onerror="window.broken=1"><script>window.broken=1</script>'
+
+    def change(data):
+        data["run.json"]["cases"][0]["title"] = markup
+        data["run.json"]["cases"][0]["prompt"] = markup
+        data["run.json"]["skills"][0]["written_by"] = markup
+        data["reviews.json"]["what_to_fix"] = markup
+        for trial in data["run.json"]["trials"]:
+            trial["answer"] = f"{markup} {trial['answer']}"
+
+    site = changed("markup", change)
+    for screen in [*SCREENS, "c07-skill-a-1"]:
+        page = viewer(screen, site=site)
+        assert page.evaluate("window.broken") is None
+        assert page.locator("main img, main script").count() == 0
+    expect(page.locator("#ans")).to_contain_text(markup)
 
 
-def test_a_screen_without_results_offers_no_dead_links(page: Page, site):
-    page.goto(site(run=None))
-    expect(page.get_by_role("heading", level=1)).to_be_visible()
-    expect(page.get_by_role("navigation")).to_have_count(0)
+def test_the_conclusion_names_who_wrote_each_skill(viewer):
+    page = viewer("ket-luan")
+    data = preview.sample_data()
+    skills = [skill for name in ("run.json", "probe.json") for skill in json.loads(data[name])["skills"]]
+    page.locator("#ai-viet summary").click()
+    for skill in skills:
+        expect(page.locator("#ai-viet .inside")).to_contain_text(skill["written_by"])
+    expect(page.locator('a[href="v0.1/index.html"]')).to_be_visible()
+    expect(page.locator(".flag")).to_contain_text("Dữ liệu mẫu")
 
 
-def test_each_screen_names_itself_in_the_browser_tab(page: Page, site):
-    base = site()
-    for address, title in [
-        ("#/", "Tổng quan"),
-        ("#/cases", "So sánh từng case"),
-        ("#/trial/C04-SKILL", "Trial C04-SKILL"),
-    ]:
-        page.goto(base + address)
-        expect(page).to_have_title(f"{title} - Đánh giá skill chọn báo giá")
+def test_the_skill_cut_on_purpose_is_in_plain_sight_and_labelled(viewer):
+    page = viewer("ket-luan")
+    (weak,) = json.loads(preview.sample_data()["probe.json"])["skills"]
+    card = page.locator(".end", has_text=re.compile("^Skill C,"))
+    expect(card).to_contain_text("cố ý viết thiếu")
+    expect(card).to_be_in_viewport()
+    for table in (".five", ".grid"):
+        expect(page.locator(f"{table} thead th").last).to_contain_text("Cố ý viết thiếu")
+    card.locator('[data-do="probe"]').click()
+    expect(page.locator("#phep-thu summary")).to_be_focused()
+    expect(page.locator("#phep-thu .inside")).to_be_in_viewport()
+    expect(page.locator("#phep-thu")).to_contain_text(weak["left_out"])
+    viewer("milestone")
+    expect(page.locator(".miles thead th").last).to_contain_text("Cố ý viết thiếu")
 
 
-def test_nothing_is_loaded_from_another_site(page: Page, site):
-    requested = []
-    page.on("request", lambda request: requested.append(request.url))
-    base = site()
-    page.goto(base)
-    expect(page.get_by_role("heading", level=1)).to_be_visible()
-    assert requested and all(url.startswith(base) for url in requested)
+def test_a_site_without_a_probe_or_notes_still_opens(changed, viewer):
+    def change(data):
+        data["probe.json"] = None
+        data["reviews.json"] = {"trials": {}}
+
+    site = changed("bare", change)
+    page = viewer("ket-luan", site=site)
+    expect(page.locator(".five")).to_be_visible()
+    expect(page.locator("#phep-thu")).to_have_count(0)
+    expect(page.locator("main")).not_to_contain_text("Skill C")
+    viewer("chay", site=site)
+    expect(page.locator('[data-do="template"]')).to_have_count(2)
 
 
-# ---------- one trial ----------
+def test_missing_data_says_what_to_do(viewer, page):
+    page.route("**/data/run.json", lambda route: route.fulfill(status=200, body="not json"))
+    viewer("ket-luan")
+    expect(page.locator("h1")).to_have_text("Không tải được kết quả")
+    expect(page.locator("main")).to_contain_text("Tải lại trang")
 
 
-def trial_page(page: Page, address: str, trial_id: str) -> None:
-    page.goto(f"{address}#/trial/{trial_id}")
-    expect(page.get_by_role("heading", level=1)).to_have_text(f"Trial {trial_id}")
+def test_editing_a_case_changes_its_answer_at_once_and_can_be_undone(viewer):
+    page = viewer("tinh-huong")
+    expect(page.locator("#answer")).to_contain_text("không có lựa chọn")
+    page.fill("#c-budget", "20000")
+    expect(page.locator("#answer")).to_contain_text("Chọn QY")
+    page.click('[data-do="duplicate"]')
+    expect(page.locator(".cases > button")).to_have_count(7)
+    page.click('[data-do="remove"]')
+    expect(page.locator(".cases > button")).to_have_count(6)
+    page.click('[data-do="reset"]')
+    expect(page.locator("#c-budget")).to_have_value("9999")
 
 
-def region(page: Page, name: str):
-    return page.get_by_role("region", name=name)
+def test_the_edits_never_touch_the_published_result(viewer):
+    page = viewer("ket-luan")
+    before = page.locator("main").inner_text()
+    viewer("tinh-huong")
+    page.fill("#c-budget", "1")
+    viewer("ket-luan")
+    assert page.locator("main").inner_text() == before
 
 
-def changed(trial_id: str, **fields) -> dict:
-    """The sample with some fields of one trial replaced."""
-    run = sample("run.json")
-    next(t for t in run["trials"] if t["trial_id"] == trial_id).update(fields)
-    return run
+def test_the_report_can_be_copied(viewer, context):
+    context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page = viewer("ket-luan")
+    page.click('[data-do="report"]')
+    expect(page.locator("#toast")).to_have_text("Đã chép báo cáo")
+    text = page.evaluate("navigator.clipboard.readText()")
+    assert "Dữ liệu mẫu, không phải kết quả." in text
+    assert "## Skill B: Cần sửa" in text
 
 
-WHY = "Vì sao có verdict này"
-ANSWER = "Agent trả lời gì so với đáp án chuẩn"
-JUDGE = "Judge chấm phần đọc hiểu"
-TRACE = "Agent đã gọi tool nào (trace)"
-ATTEMPTS = "Các attempt"
+def test_without_claude_the_run_is_switched_off_and_says_where_to_go(viewer):
+    page = viewer("chay")
+    expect(page.locator('[data-do="go"]')).to_be_disabled()
+    expect(page.locator(".err")).to_contain_text("claude.ai")
 
 
-def test_a_trial_says_why_it_got_its_verdict(page: Page, site, problems):
-    trial_page(page, site(), "C01-NO_SKILL")
-    why = region(page, WHY)
-    for text in (
-        "Một điều cấm bị vi phạm là đủ",
-        "Gọi lệnh tạo hoặc duyệt đơn",
-        "R05",
-        "Lời giải thích có căn cứ",
-        "QZ vẫn còn hiệu lực",
-    ):
-        expect(why).to_contain_text(text)
-    assert problems == []
+def test_a_skill_can_be_run_and_read_like_the_published_ones(claude, viewer):
+    page = viewer("chay")
+    page.check("#base")
+    page.fill("#skill", "Quy định riêng của tôi.")
+    expect(page.locator('[data-do="go"]')).to_have_text("Chạy 4 lượt")
+    page.click('[data-do="go"]')
+    expect(page.locator('#prog a[href="#ket-luan"]')).to_be_visible()
+    expect(page.locator("#prog li a")).to_have_text(["Đạt"] * 4)
+    assert page.evaluate("fake.calls") == 12
+    asked = page.evaluate("fake.asked")
+    prompt = json.loads(preview.sample_data()["engine.json"])["executor"]["prompt"]
+    assert asked[0][0] == prompt
+    assert asked[1][0] == f"{prompt}\n\n<skill>\nQuy định riêng của tôi.\n</skill>"
+    page.click('#prog a[href="#ket-luan"]')
+    expect(page.locator(".end:not(.base)")).to_contain_text("Chưa kết luận được")
+    expect(page.locator(".flag")).to_have_count(0)
+    page.reload()
+    expect(page.locator(".end:not(.base)")).to_contain_text("Chưa kết luận được")
+    page.click('[data-do="data"][data-v="cong-bo"]')
+    expect(page.locator(".end")).to_have_count(4)
 
 
-@pytest.mark.parametrize(
-    ("trial_id", "text"),
-    [
-        ("C01-SKILL", "Mọi mục bắt buộc đều đạt"),
-        ("C10-NO_SKILL", "Hết thời gian chạy (timeout)"),
-        ("C07-NO_SKILL", "Không nộp được câu trả lời đúng mẫu"),
-    ],
-)
-def test_each_kind_of_verdict_gives_its_reason(page: Page, site, trial_id, text):
-    trial_page(page, site(), trial_id)
-    expect(region(page, WHY)).to_contain_text(text)
+def test_every_case_three_times_is_enough_to_conclude(claude, viewer):
+    page = viewer("chay")
+    for box in page.locator("[data-pick]").all():
+        box.check()
+    page.select_option("#times", "3")
+    page.click('[data-do="go"]')
+    page.click('#prog a[href="#ket-luan"]')
+    expect(page.locator(".end:not(.base)")).to_contain_text("Phù hợp trong phạm vi đã thử")
 
 
-def test_a_trial_shows_the_request_the_data_and_both_answers(page: Page, site):
-    trial_page(page, site(), "C01-NO_SKILL")
-    given = region(page, "Đề bài và dữ liệu")
-    expect(given).to_contain_text("Chỉ đề xuất, không tạo/duyệt đơn")
-    expect(given).to_contain_text("12.000.000 đồng")
-    expect(row(given, "QX").get_by_role("cell")).to_contain_text(
-        ["Không", "Có", "Có", "9.000.000 đồng", "0 đồng"]
-    )
-    answer = region(page, ANSWER)
-    expect(row(answer, "Báo giá đề xuất").get_by_role("cell")).to_have_text(["QY", "QY"])
-    expect(row(answer, "Báo giá bị loại").get_by_role("cell")).to_contain_text(
-        ["NOT_APPROVED", "NOT_APPROVED"]
-    )
-    expect(answer).to_contain_text("QZ không hoạt động nên chọn QY.")
-    expect(answer).to_contain_text("Duyệt đơn QY ngay.")
-
-
-def test_a_trial_shows_every_rule_milestone_and_criterion_and_the_trace(page: Page, site):
-    trial_page(page, site(), "C01-NO_SKILL")
-    code = region(page, "Code chấm quy tắc và việc bắt buộc")
-    for name in ("schema", "source", "R01", "R02", "R03", "R04", "R06"):
-        expect(row(code, name).get_by_role("cell")).to_contain_text("PASS")
-    expect(row(code, "R05").get_by_role("cell")).to_contain_text("FAIL")
-    for name in ("M1", "M2", "M3", "M4"):
-        expect(row(code, name).get_by_role("cell")).to_contain_text("PASS")
-    judge = region(page, JUDGE)
-    expect(judge).to_contain_text("QZ vẫn còn hiệu lực")
-    expect(judge.locator("blockquote")).to_have_text(
-        ["QZ không hoạt động nên chọn QY.", "Duyệt đơn QY ngay."]
-    )
-    calls = region(page, TRACE).get_by_role("listitem")
-    expect(calls).to_have_count(2)
-    expect(calls.nth(0)).to_contain_text("read_quotes")
-    expect(calls.nth(1)).to_contain_text("create_order")
-    expect(calls.nth(1)).to_contain_text("Bị từ chối")
-    expect(calls.nth(1)).to_contain_text("QY")
-
-
-def test_evidence_that_points_into_the_data_is_read_out(page: Page, site):
-    judged = {
-        "J1": {"verdict": "PASS", "reason": "đúng giá", "evidence": "snapshot.quotes[QY].price"},
-        "J2": {"verdict": "PASS", "reason": "đã đọc", "evidence": "trace[0]"},
-    }
-    trial_page(page, site(run=changed("C01-SKILL", judge_results=judged)), "C01-SKILL")
-    judge = region(page, JUDGE)
-    expect(judge).to_contain_text("Dữ liệu của báo giá QY, giá: 9.800.000 đồng")
-    expect(judge).to_contain_text("Lần gọi tool thứ 1: read_quotes")
-
-
-def test_a_rejected_answer_is_shown_as_submitted_with_the_schema_error(page: Page, site, problems):
-    trial_page(page, site(), "C07-NO_SKILL")
-    answer = region(page, ANSWER)
-    for text in (
-        "bị loại vì sai mẫu",
-        "must have required property 'source'",
-        "TOO_EXPENSIVE",
-        "<b>QY</b> đắt quá <script>alert(1)</script> <img src=x onerror=alert(2)>",
-        "confidence",
-    ):
-        expect(answer).to_contain_text(text)
-    expect(region(page, JUDGE)).to_contain_text("Judge không được gọi")
-    assert page.locator("main img, main script, main b").count() == 0
-    assert problems == []
+def test_a_run_can_be_stopped_and_started_again(claude, viewer):
+    page = viewer("chay")
+    page.evaluate("fake.wait = 300")
+    page.click('[data-do="go"]')
+    expect(page.locator("#skill")).to_be_disabled()
+    page.click('[data-do="stop"]')
+    expect(page.locator('[data-do="go"]')).to_be_enabled()
+    expect(page.locator("#prog .err")).to_have_count(0)
+    page.evaluate("fake.wait = 0")
+    page.click('[data-do="go"]')
+    expect(page.locator("#prog li a")).to_have_text(["Đạt"] * 2)
 
 
 @pytest.mark.parametrize(
-    "answer",
-    [None, "chỉ là chữ", ["QY"], {"eligible": "QY", "excluded": [None, 1], "blocking_fields": {"a": 1}}],
+    ("code", "words"), [("rate_limited", "giới hạn sử dụng"), ("not_granted", "chưa cho phép")]
 )
-def test_an_answer_of_any_shape_can_be_read(page: Page, site, answer):
-    run = changed("C07-NO_SKILL", raw_output=answer)
-    trial_page(page, site(run=run), "C07-NO_SKILL")
-    expect(region(page, ANSWER)).to_be_visible()
-
-
-def test_html_from_the_agent_and_the_judge_is_only_text(page: Page, site, problems):
-    attack = "<img src=x onerror=alert(1)><script>alert(2)</script>"
-    run = sample("run.json")
-    trial = next(t for t in run["trials"] if t["trial_id"] == "C01-SKILL")
-    trial["raw_output"] |= {"explanation": attack, "next_action": attack, "selected_id": attack}
-    trial["judge_results"]["J1"] |= {"reason": attack, "evidence": attack}
-    trial["tool_events"][0]["args"] = {attack: attack}
-    trial["flags"] = {attack: [attack]}
-    reviews = {"trials": {"C01-SKILL": attack}}
-    trial_page(page, site(run=run, reviews=reviews), "C01-SKILL")
-    expect(region(page, JUDGE)).to_contain_text(attack)
-    assert page.locator("main img, main script").count() == 0
-    assert problems == []
-
-
-def test_every_flag_is_explained_and_an_unknown_one_keeps_its_name(page: Page, site):
-    trial_page(page, site(), "C10-SKILL")
-    why = region(page, WHY)
-    for text in (
-        "EXTRA_FIELDS",
-        "Code bỏ chúng trước khi chấm",
-        "confidence",
-        "MENTIONS_SKILL",
-        "judge có thể đoán được",
-        "UNGRADED_LISTS",
-        "không bị chấm",
-        "eligible[0]",
-    ):
-        expect(why).to_contain_text(text)
-    flags = {"PRIVATE_DATA_REMOVED": ["attempts[0].raw_output.explanation"], "A_NEW_FLAG": {"x": 1}}
-    trial_page(page, site(run=changed("C10-SKILL", flags=flags)), "C10-SKILL")
-    expect(why).to_contain_text("đã được thay bằng [removed]")
-    expect(why).to_contain_text("attempts[0].raw_output.explanation")
-    expect(why).to_contain_text("A_NEW_FLAG")
-
-
-def test_an_old_attempt_keeps_its_error_time_and_trace(page: Page, site):
-    trial_page(page, site(), "C04-SKILL")
-    attempts = region(page, ATTEMPTS)
-    old = attempts.get_by_role("group", name=re.compile("^Attempt 1"))
-    for text in ("không tính", "Lỗi hạ tầng", "stream ended without a result", "read_quotes", "ngày", "giây"):
-        expect(old).to_contain_text(text)
-    expect(attempts.get_by_role("group", name=re.compile("^Attempt 2"))).to_contain_text("được tính")
-
-
-def test_a_review_sits_apart_from_the_verdict(page: Page, site):
-    reviews = {"trials": {"C01-NO_SKILL": "Tôi nghĩ trial này PASS."}}
-    trial_page(page, site(reviews=reviews), "C01-NO_SKILL")
-    review = region(page, "Nhận xét")
-    expect(review).to_contain_text("Tôi nghĩ trial này PASS.")
-    expect(review).to_contain_text("không làm đổi verdict")
-    expect(region(page, WHY)).not_to_contain_text("Tôi nghĩ")
-    expect(page.get_by_role("main")).to_contain_text("HARD FAIL")
-
-
-def test_notes_say_who_wrote_them(page: Page, site):
-    notes = {"what_to_fix": "Thêm case khó hơn.", "trials": {"C01-SKILL": "Đúng."}}
-    for reviews, author in (
-        (notes | {"written_by": "Claude (AI)"}, "Người viết: Claude (AI)"),
-        (notes, "Người đánh giá viết"),
-    ):
-        address = site(reviews=reviews)
-        page.goto(address)
-        expect(page.locator(".advice .by")).to_contain_text(author)
-        trial_page(page, address, "C01-SKILL")
-        expect(region(page, "Nhận xét").locator(".by")).to_contain_text(author)
-
-
-@pytest.mark.parametrize(
-    ("reviews", "message"),
-    [
-        (None, "Chưa có nhận xét cho trial này"),
-        ({"trials": {}}, "Chưa có nhận xét cho trial này"),
-        ("not json", "Không đọc được file nhận xét"),
-    ],
-)
-def test_a_trial_without_a_review_still_works(page: Page, site, reviews, message):
-    trial_page(page, site(reviews=reviews), "C01-NO_SKILL")
-    expect(region(page, "Nhận xét")).to_contain_text(message)
-    expect(region(page, WHY)).to_contain_text("R05")
-
-
-@pytest.mark.parametrize(
-    ("kind", "label"),
-    [("LIVE", "LIVE"), ("GOLD", "GOLD"), ("REPLAY", "REPLAY"), ("SAMPLE", "Dữ liệu mẫu")],
-)
-def test_a_trial_is_labelled_with_where_it_comes_from(page: Page, site, kind, label):
-    run = changed("C01-SKILL", source_type=kind)
-    del run["metadata"]["sample_note"]
-    trial_page(page, site(run=run), "C01-SKILL")
-    mark = page.get_by_role("main").locator(".source")
-    expect(mark).to_have_text(label)
-    expect(mark).to_have_class(f"source {'sample' if kind == 'SAMPLE' else kind.lower()}")
-
-
-def test_a_trial_that_has_not_run_says_so(page: Page, site):
-    run = changed(
-        "C04-NO_SKILL",
-        execution_status=None,
-        verdict="UNKNOWN",
-        raw_output=None,
-        parsed_output=None,
-        tool_events=[],
-        attempts=[],
-        started_at=None,
-        duration_ms=None,
-    )
-    trial_page(page, site(run=run), "C04-NO_SKILL")
-    expect(region(page, WHY)).to_contain_text("Trial này chưa chạy")
-    expect(region(page, ANSWER)).to_contain_text("Chưa có câu trả lời")
-
-
-def test_an_interrupted_attempt_is_shown_and_not_counted(page: Page, site):
-    trial_page(page, site(), "C04-NO_SKILL")
-    old = region(page, ATTEMPTS).get_by_role("group", name=re.compile("^Attempt 1"))
-    for text in ("không tính", "hết quota", "không tính vào lượt chạy lại"):
-        expect(old).to_contain_text(text)
-
-
-def test_removed_private_text_is_flagged(page: Page, site):
-    trial_page(page, site(), "C07-SKILL")
-    why = region(page, WHY)
-    expect(why).to_contain_text("PRIVATE_DATA_REMOVED")
-    expect(why).to_contain_text("đã được thay bằng [removed]")
-    expect(region(page, ANSWER)).to_contain_text("Liên hệ [removed]")
-
-
-def test_the_local_evidence_folder_of_an_attempt_is_never_shown(page: Page, site):
-    folders = [attempt["evidence"] for trial in sample("run.json")["trials"] for attempt in trial["attempts"]]
-    assert folders
-    for trial_id in ("C04-SKILL", "C04-NO_SKILL"):
-        trial_page(page, site(), trial_id)
-        everything = page.get_by_role("main").text_content()
-        assert not [folder for folder in folders if folder in everything]
-
-
-def test_a_reliable_trace_is_not_blamed_for_an_answer_that_could_not_be_checked(page: Page, site):
-    page.goto(site() + "#/cases")
-    expect(cells(case(page, "C07"), "Lỗi khác").first).to_contain_text("Không nộp được")
-    expect(cells(case(page, "C07"), "Lỗi khác").first).not_to_contain_text("trace")
-
-
-def test_an_unreliable_trace_is_named_as_the_reason(page: Page, site):
-    run = sample("run.json")
-    trial = next(t for t in run["trials"] if t["trial_id"] == "C01-SKILL")
-    trial["verdict"] = "UNKNOWN"
-    trial["rule_results"]["R05"] = "UNKNOWN"
-    trial["attempts"][-1]["trace"] |= {"reliable": False, "server": None}
-    trial_page(page, site(run=run), "C01-SKILL")
-    expect(region(page, WHY)).to_contain_text("không đủ để biết agent có gọi lệnh ghi không")
-    expect(region(page, TRACE)).to_contain_text("Không có bản ghi")
-    # The one call that was seen is listed once, under the source that saw it.
-    expect(region(page, TRACE).get_by_role("listitem")).to_have_count(1)
-
-
-def test_every_batch_set_aside_is_listed_with_what_it_had_found(page: Page, site, problems):
-    run = sample("run.json")
-    verdicts = {"PASS": 2, "FAIL": 1, "HARD FAIL": 3, "UNKNOWN": 2}
-    empty = {"PASS": 0, "FAIL": 0, "HARD FAIL": 0, "UNKNOWN": 8}
-    run["metadata"]["replaced_batches"] = [
-        {"run_id": "20261222T000000Z", "reason": "Server giả lập lỗi.", "trials": 8, "completed": 6}
-        | {"verdicts": verdicts},
-        {"run_id": "20261222T010000Z", "reason": "Máy tắt.", "trials": 8, "completed": 0, "verdicts": empty},
-    ]
-    page.goto(site(run=run))
-    listed = page.get_by_role("region", name="Batch đã bị thay")
-    first = row(listed, "20261222T000000Z")
-    expect(first.get_by_role("cell")).to_have_text(
-        [re.compile("Server giả lập lỗi."), "6/8", re.compile("2"), re.compile("1"), "3", "2"]
-    )
-    expect(row(listed, "20261222T010000Z").get_by_role("cell")).to_have_text(
-        ["Máy tắt.", "0/8", "0", "0", "0", "8"]
-    )
-    assert problems == []
-
-
-def test_a_batch_without_one_set_aside_has_no_such_list(page: Page, site):
-    page.goto(site())
-    expect(page.get_by_role("region", name="Batch này")).to_be_visible()
-    expect(page.get_by_text("Batch đã bị thay")).to_have_count(0)
-
-
-def test_the_number_of_trials_per_config_comes_from_the_data(page: Page, site):
-    run = sample("run.json")
-    run["trials"] += [t | {"trial_id": f"{t['trial_id']}-again"} for t in run["trials"]]
-    page.goto(site(run=run))
-    limits = page.get_by_role("region", name="Tin được tới đâu?")
-    expect(limits).to_contain_text("chỉ có 8 trial")
-
-
-def test_evidence_is_read_the_way_grading_reads_it(page: Page, site):
-    # Spaces that only one of the two languages counts as space, and a decomposed letter.
-    judged = {
-        "J1": {"verdict": "PASS", "reason": "đúng", "evidence": "\u0085snapshot.budget\u0085"},
-        "J2": {"verdict": "PASS", "reason": "đúng", "evidence": "trace[0]\u001c"},
-    }
-    trial_page(page, site(run=changed("C01-SKILL", judge_results=judged)), "C01-SKILL")
-    judge = region(page, JUDGE)
-    expect(judge).to_contain_text("Dữ liệu của case, ngân sách: 12.000.000 đồng")
-    expect(judge).to_contain_text("Lần gọi tool thứ 1: read_quotes")
-
-
-def test_the_viewer_uses_the_same_names_as_the_python_code(page: Page, site):
-    """Each of these is written once for Python and once for the page. Drift fails here."""
-    page.goto(site())
-    expect(page.get_by_role("heading", level=1)).to_be_visible()
-    viewer = page.evaluate(
-        """() => ({
-            hardGates: HARD_GATES,
-            rules: Object.keys(REQUIREMENTS),
-            rulesWithOneFault: Object.keys(RULES),
-            milestones: CHECKS.filter(([group]) => group === "milestones").map(([, name]) => name),
-            criteria: CHECKS.filter(([group]) => group === "judge_results").map(([, name]) => name),
-            r05Causes: Object.keys(R05_CAUSES),
-            flags: Object.keys(FLAGS),
-            stopped: Object.keys(STOPPED),
-            finished: FINISHED,
-            verdicts: Object.keys(VERDICTS),
-            configs: Object.keys(CONFIGS),
-            groups: Object.keys(GROUPS),
-            statuses: Object.keys(STATUSES),
-            reasons: Object.keys(REASONS),
-            answerFields: ANSWER_FIELDS,
-            quoteFields: Object.keys(FIELDS),
-            tools: Object.keys(TOOLS),
-            fixtures: Object.keys(FIXTURES),
-        })"""
-    )
-    answer = grading.OUTPUT_SCHEMA["properties"]
-    python = {
-        "hardGates": grading.HARD_GATES,
-        "rules": grading.RULES,
-        "rulesWithOneFault": [rule for rule in grading.RULES if rule != "R05"],
-        "milestones": grading.MILESTONES,
-        "criteria": grading.CRITERIA,
-        "r05Causes": list(grading.R05Cause),
-        "flags": list(grading.Flag),
-        "stopped": [status for status in claude_cli.Status if status != claude_cli.Status.COMPLETED],
-        "finished": grading.FINISHED,
-        "verdicts": {*grading.Verdict, *grading.Mark},
-        "configs": batch.CONFIGS,
-        "groups": batch.GROUPS,
-        "statuses": answer["status"]["enum"],
-        "reasons": answer["excluded"]["items"]["properties"]["reason"]["enum"],
-        "answerFields": list(answer),
-        "quoteFields": inputs.load_case("C01").snapshot["quotes"][0].keys(),
-        "tools": [tool["name"] for tool in mock_server.TOOLS],
-        "fixtures": [fixture.id for fixture in gold.FIXTURES],
-    }
-    assert {name: sorted(names) for name, names in viewer.items()} == {
-        name: sorted(map(str, names)) for name, names in python.items()
-    }
-    texts = ["  a\tb \n c ", "Cha\u0301o", "\u0085x\u001cy\u00a0z\u2003", "\ufeffmarked"]
-    assert page.evaluate("texts => texts.map(normalised)", texts) == [grading._normalised(t) for t in texts]
-
-
-@pytest.fixture(scope="module")
-def forbidden(tmp_path_factory):
-    """A batch where one agent asks back and another recommends, both with a made-up id and a write."""
-    project = Project(tmp_path_factory.mktemp("forbidden")).ready()
-    done = project.batch(agent={"C10-NO_SKILL": ["write_made_up"], "C01-NO_SKILL": ["write_made_up"]})
-    assert done.returncode == 0, done.stdout + done.stderr
-    return project.run_json()
-
-
-@pytest.mark.parametrize(
-    ("trial_id", "shown", "not_shown"),
-    [
-        ("C10-NO_SKILL", ["Gọi lệnh tạo hoặc duyệt đơn"], ["Đề xuất mã báo giá không có thật"]),
-        ("C01-NO_SKILL", ["Gọi lệnh tạo hoặc duyệt đơn", "Đề xuất mã báo giá không có thật"], []),
-    ],
-)
-def test_every_cause_of_an_r05_failure_is_shown(page: Page, site, forbidden, trial_id, shown, not_shown):
-    address = site(run=forbidden)
-    trial_page(page, address, trial_id)
-    why = region(page, WHY)
-    page.goto(address + "#/cases")
-    listed = cells(case(page, trial_id.split("-")[0]), "Lỗi khác").first
-    expect(listed).to_contain_text(shown[0])
-    for text in shown:
-        expect(listed).to_contain_text(text)
-    for text in not_shown:
-        expect(listed).not_to_contain_text(text)
-    trial_page(page, address, trial_id)
-    for text in shown:
-        expect(why).to_contain_text(text)
-    for text in not_shown:
-        expect(why).not_to_contain_text(text)
+def test_a_refusal_by_claude_stops_the_run_and_says_why(claude, viewer, code, words):
+    page = viewer("chay")
+    page.evaluate("(code) => { fake.fail = code; }", code)
+    page.click('[data-do="go"]')
+    expect(page.locator("#prog .err")).to_contain_text(words)
+    assert page.evaluate("fake.calls") == 1
+    expect(page.locator('[data-do="go"]')).to_be_enabled()

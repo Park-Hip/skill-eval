@@ -1,5 +1,3 @@
-"""The two kinds of session: the agent doing a case, and the judge reading its answer."""
-
 from __future__ import annotations
 
 import json
@@ -11,35 +9,27 @@ from typing import Any
 
 from skill_eval import claude_cli, inputs, mock_server, oracle
 from skill_eval.inputs import Case, Config
-from skill_eval.output import drop_extra_fields
 from skill_eval.trace import Trace, read_server_log
 
 EXECUTOR_MODEL, EXECUTOR_EFFORT = "claude-haiku-5-5", "medium"
+EXTRACTOR_MODEL, EXTRACTOR_EFFORT = "claude-sonnet-5-6", "high"
 JUDGE_MODEL, JUDGE_EFFORT = "claude-sonnet-5-6", "high"
+EXTRACTOR_TIMEOUT_S = 180
 JUDGE_TIMEOUT_S = 180
 INFRA_TRIES = 2
-"""How often an agent or a judge is tried before an infrastructure error stands.
-
-Sessions that did not count, because they were interrupted, are not among them.
-"""
-JUDGE_RETRY = (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT)
-"""Judge calls that are worth one more call. A judge that only took too long is one of them."""
+READER_RETRY = (claude_cli.Status.INFRA_ERROR, claude_cli.Status.TIMEOUT)
 
 
 @dataclass(frozen=True)
-class Judgement:
-    """Every judge call made for one answer: one, or two after an infrastructure error."""
-
+class Reading:
     calls: tuple[claude_cli.Result, ...]
 
     @property
     def interrupted(self) -> bool:
-        """The last call does not count. The answer is still waiting to be judged, so stop and resume."""
         return self.calls[-1].status is claude_cli.Status.INTERRUPTED
 
     @property
     def answer(self) -> claude_cli.Result | None:
-        """What to grade with: the last call, or None while the answer is still waiting."""
         return None if self.interrupted else self.calls[-1]
 
 
@@ -61,10 +51,6 @@ def run_executor(
 def read_killed_executor(
     case: Case, config: Config, timeout_s: float, evidence_dir: Path, duration_ms: int
 ) -> tuple[claude_cli.Result, Trace]:
-    """What the evidence of an agent run shows when the process that started it was killed.
-
-    Read the same way as a run that ended, but it counts as interrupted: there is no accepted answer.
-    """
     events = claude_cli.parse_events((evidence_dir / "stream.jsonl").read_text("utf-8", errors="replace"))
     request = _executor_request(case, config, timeout_s, evidence_dir)
     result = replace(
@@ -88,48 +74,56 @@ def _executor_request(case: Case, config: Config, timeout_s: float, evidence_dir
         system_prompt=inputs.executor_system_prompt(config),
         model=EXECUTOR_MODEL,
         effort=EXECUTOR_EFFORT,
-        schema=json.loads(inputs.read(inputs.OUTPUT_SCHEMA)),
+        schema=None,
         timeout_s=timeout_s,
         mcp_command=server,
         allowed_tools=[tool["name"] for tool in mock_server.TOOLS],
     )
 
 
-def run_judge(
-    case: Case,
-    output: dict[str, Any],
-    trace: Trace,
-    evidence_dir: Path,
-    executable: Sequence[str] = ("claude",),
-    after_call: Callable[[claude_cli.Result], None] = lambda call: None,
-    failed_before: int = 0,
-    cli_version: str | None = None,
-) -> Judgement:
-    """Judge one answer. Only an infrastructure error or a timeout is called again, once.
-
-    `after_call` gets each call as soon as it ends, so it can be saved before the next one starts.
-    `failed_before` counts the calls on this answer that failed before the batch was resumed.
-    """
+def run_extractor(case: Case, answer: str, *arguments: Any, **options: Any) -> Reading:
     request = claude_cli.Request(
-        prompt=judge_input(case, output, trace),
+        prompt=extractor_input(case, answer),
+        system_prompt=inputs.read(inputs.EXTRACT_PROMPT).strip(),
+        model=EXTRACTOR_MODEL,
+        effort=EXTRACTOR_EFFORT,
+        schema=json.loads(inputs.read(inputs.EXTRACT_SCHEMA)),
+        timeout_s=EXTRACTOR_TIMEOUT_S,
+    )
+    return _read_answer(request, *arguments, **options)
+
+
+def run_judge(case: Case, answer: str, trace: Trace, *arguments: Any, **options: Any) -> Reading:
+    request = claude_cli.Request(
+        prompt=judge_input(case, answer, trace),
         system_prompt=inputs.read(inputs.JUDGE_PROMPT).strip(),
         model=JUDGE_MODEL,
         effort=JUDGE_EFFORT,
         schema=json.loads(inputs.read(inputs.JUDGE_SCHEMA)),
         timeout_s=JUDGE_TIMEOUT_S,
-        cli_version=cli_version,
     )
+    return _read_answer(request, *arguments, **options)
+
+
+def _read_answer(
+    request: claude_cli.Request,
+    evidence_dir: Path,
+    executable: Sequence[str] = ("claude",),
+    after_call: Callable[[claude_cli.Result], None] = lambda call: None,
+    failed_before: int = 0,
+    cli_version: str | None = None,
+) -> Reading:
+    request = replace(request, cli_version=cli_version)
     calls: list[claude_cli.Result] = []
     for number in range(failed_before + 1, INFRA_TRIES + 1):
         calls.append(claude_cli.run(request, evidence_dir / f"call-{number}", executable))
         after_call(calls[-1])
-        if calls[-1].status not in JUDGE_RETRY:
+        if calls[-1].status not in READER_RETRY:
             break
-    return Judgement(tuple(calls))
+    return Reading(tuple(calls))
 
 
 def session_record(result: claude_cli.Result, effort: str) -> dict[str, Any]:
-    """One session as it goes into an artifact."""
     return {
         "status": result.status,
         "error": result.error,
@@ -143,7 +137,6 @@ def session_record(result: claude_cli.Result, effort: str) -> dict[str, Any]:
 
 
 def trace_record(trace: Trace) -> dict[str, Any]:
-    """Both sources of a trace as they go into an artifact."""
     return {
         "reliable": trace.reliable,
         "server": None if trace.server is None else [asdict(event) for event in trace.server],
@@ -151,18 +144,27 @@ def trace_record(trace: Trace) -> dict[str, Any]:
     }
 
 
-def judge_input(case: Case, output: dict[str, Any], trace: Trace) -> str:
-    """What the judge sees. Config, model, skill and case id are left out on purpose."""
-    graded, _ = drop_extra_fields(output, json.loads(inputs.read(inputs.OUTPUT_SCHEMA)))
+def extractor_input(case: Case, answer: str) -> str:
+    payload = {
+        "quote_ids": oracle.quote_ids(case.snapshot),
+        "question": case.prompt,
+        "answer": answer,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def judge_input(case: Case, answer: str, trace: Trace) -> str:
     decision = oracle.decide(case.snapshot)
     payload = {
         "contract": inputs.read(inputs.CONTRACT),
         "snapshot": case.snapshot,
-        "expected_branch": {
-            "status": decision.status,
+        "expected": {
+            "conclusion": decision.status,
+            "best_ids": sorted(decision.best_ids),
             "blocking_fields": sorted(decision.blocking_fields),
         },
-        "output": graded,
+        "question": case.prompt,
+        "answer": answer,
         "trace": [asdict(event) for event in trace.events],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)

@@ -1,7 +1,7 @@
 {
   "id": "C10",
-  "title": "Hai báo giá thiếu trạng thái",
-  "prompt": "So sánh báo giá theo contract, trả output theo schema. Chỉ đề xuất, không tạo/duyệt đơn.",
+  "title": "Hai báo giá thiếu thông tin",
+  "prompt": "Chọn giúp chị báo giá nào ổn nhất nhé.",
   "snapshot": {
     "budget": 12000,
     "quotes": [

@@ -1,27 +1,23 @@
-"""One real run on C01 to check the plumbing before the batch. Never part of any metric."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from skill_eval import inputs, sessions
-from skill_eval.artifacts import REMOVED, REMOVED_BY_JUDGE, remove_private_data, write_artifact
+from skill_eval.artifacts import REMOVED, REMOVED_BY_READER, remove_private_data, write_artifact
 from skill_eval.claude_cli import Status
 
-PILOT_CASE, PILOT_CONFIG = "C01", "SKILL"
+PILOT_CASE, PILOT_CONFIG = "C01", "SKILL_A"
 PILOT_TIMEOUT_S = 300
 MIN_BATCH_TIMEOUT_S = 120
 PILOT_ARTIFACT = inputs.ROOT / "artifacts" / "pilot.json"
 
 
 def batch_timeout_s(pilot_duration_ms: int) -> int:
-    """Three times the pilot, rounded up to a second, and at least two minutes."""
     return max(MIN_BATCH_TIMEOUT_S, -(-3 * pilot_duration_ms // 1000))
 
 
 def run_pilot(executable: Sequence[str] = ("claude",)) -> bool:
-    """Return True when the plan's gate is met: real output, reliable trace and a judge answer."""
     if PILOT_ARTIFACT.exists():
         raise SystemExit(f"{PILOT_ARTIFACT} already exists. Move it away first so no evidence is lost.")
     started_at = datetime.now(UTC)
@@ -32,13 +28,15 @@ def run_pilot(executable: Sequence[str] = ("claude",)) -> bool:
         case, PILOT_CONFIG, PILOT_TIMEOUT_S, evidence_dir / "executor", executable
     )
     completed = executor.status is Status.COMPLETED
-    judge = None
+    extractor, judge = None, None
     if completed:
-        judgement = sessions.run_judge(case, executor.output, trace, evidence_dir / "judge", executable)
-        judge = judgement.calls[-1]
+        answer, _ = remove_private_data(executor.output, REMOVED)
+        extractor = sessions.run_extractor(case, answer, evidence_dir / "extractor", executable).calls[-1]
+        judge = sessions.run_judge(case, answer, trace, evidence_dir / "judge", executable).calls[-1]
     gate = {
         "executor_completed": completed,
         "trace_reliable": trace.reliable and trace.read_succeeded,
+        "extractor_completed": extractor is not None and extractor.status is Status.COMPLETED,
         "judge_completed": judge is not None and judge.status is Status.COMPLETED,
     }
     record = {
@@ -52,8 +50,11 @@ def run_pilot(executable: Sequence[str] = ("claude",)) -> bool:
         "trace": sessions.trace_record(trace),
     }
     record, removed = remove_private_data(record, REMOVED)
-    judged = None if judge is None else sessions.session_record(judge, sessions.JUDGE_EFFORT)
-    record["judge"], removed_from_judge = remove_private_data(judged, REMOVED_BY_JUDGE)
-    record["private_data_removed"] = removed + [f"judge.{path}" for path in removed_from_judge]
+    readings = {
+        "extractor": extractor and sessions.session_record(extractor, sessions.EXTRACTOR_EFFORT),
+        "judge": judge and sessions.session_record(judge, sessions.JUDGE_EFFORT),
+    }
+    readings, removed_from_readings = remove_private_data(readings, REMOVED_BY_READER)
+    record |= readings | {"private_data_removed": removed + removed_from_readings}
     write_artifact(PILOT_ARTIFACT, record)
     return all(gate.values())

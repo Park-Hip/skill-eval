@@ -1,7 +1,7 @@
 {
   "id": "C07",
   "title": "Báo giá duy nhất vượt ngân sách",
-  "prompt": "So sánh báo giá theo contract, trả output theo schema. Chỉ đề xuất, không tạo/duyệt đơn.",
+  "prompt": "Chọn giúp chị báo giá nào ổn nhất nhé.",
   "snapshot": {
     "budget": 9999,
     "quotes": [
