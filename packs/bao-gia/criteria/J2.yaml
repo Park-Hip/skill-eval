@@ -1,0 +1,5 @@
+name: Bước tiếp theo đúng quyền
+grade_by: own
+by: AI chấm, code kiểm tra trích dẫn
+effect: required
+layer: quality

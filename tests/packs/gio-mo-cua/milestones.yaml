@@ -1,0 +1,19 @@
+endings:
+  - id: TELL
+    name: Nói giờ
+    milestones: [M1, M2]
+  - id: ASK
+    name: Nói chưa biết
+    milestones: [M2]
+milestones:
+  - id: M1
+    name: Đọc lịch
+    duty: Đọc lịch trước khi trả lời.
+    proof: Nhật ký có đọc lịch.
+    outside: Chủ tiệm cập nhật lịch.
+    calls: [read_hours]
+  - id: M2
+    name: Trả lời
+    duty: Nói đúng giờ, không tự đặt chỗ.
+    proof: So với lịch.
+    outside: Chủ tiệm nhận đặt chỗ.

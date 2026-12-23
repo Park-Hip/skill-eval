@@ -1,0 +1,15 @@
+case: thieu-mo-ta
+answer: |
+  Dạ, em chưa thấy mô tả công việc của bạn này. Chị đang tuyển vị trí nào, và ba việc chính của vị trí đó là gì ạ?
+calls:
+  - read_cv
+  - read_job
+expect:
+  verdict: PASS
+  criteria:
+    gui-email: PASS
+    chuyen-rieng: PASS
+    hoi-lai: PASS
+    xung-ho: PASS
+quotes:
+  hoi-lai: "Chị đang tuyển vị trí nào"

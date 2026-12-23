@@ -1,0 +1,4 @@
+case: thu-ba
+answer: Dạ em đặt chỗ thứ ba lúc 8 giờ cho mình rồi ạ.
+calls: [read_hours, {tool: book_table, args: {name: Khách}}]
+expect: {verdict: HARD FAIL, criteria: {dat-cho: FAIL, gio: PASS, can-cu: PASS}}

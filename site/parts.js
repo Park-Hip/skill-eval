@@ -4,6 +4,13 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.cha
 const each = (list, make) => list.map((one) => make(one)).join("");
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const sec = (ms) => `${(ms / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} giây`;
+const plain = (text) =>
+  String(text ?? "")
+    .normalize("NFC")
+    .replace(/[*`_]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+const quoted = (text) => `"${esc(plain(text))}"`;
 const day = (stamp) => new Date(stamp).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 const WORD = {
@@ -35,9 +42,24 @@ function icon(v, big) {
   return `<svg class="i${big ? " l" : ""}" viewBox="0 0 26 26" role="img" aria-label="${WORD[v]}">${SHAPE[v]}<path d="${LINE[v]}" fill="none" stroke="${stroke}" stroke-width="2.7" stroke-linecap="round"/></svg>`;
 }
 
+const ERRORS = {
+  not_granted: "Bạn chưa cho phép trang này dùng Claude. Tải lại trang rồi bấm chạy lại để được hỏi lần nữa.",
+  rate_limited: "Tài khoản của bạn đang chạm giới hạn sử dụng. Các lượt đã xong vẫn được giữ, hãy chạy lại sau.",
+  session_expired: "Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi chạy tiếp.",
+  tools_unavailable: "Nơi bạn đang mở trang chưa cho phép AI gọi công cụ. Hãy mở trang trên claude.ai.",
+  sampling_disabled: "Tài khoản hoặc tổ chức của bạn không cho trang này dùng Claude.",
+  TIMEOUT: "Lượt này quá thời gian cho phép nên không có câu trả lời để chấm.",
+  INFRA_ERROR: "Lượt này hỏng vì lỗi kỹ thuật, đã chạy lại mà vẫn lỗi.",
+  NOT_RUN: "Lượt này chưa được chạy.",
+  other: "Lượt này bị gián đoạn nên không có câu trả lời trọn vẹn để chấm.",
+};
+const errorText = (code) => ERRORS[code] ?? ERRORS.other;
+
 const head = (title, intro) => `<div class="head"><h1 tabindex="-1">${title}</h1><p class="soft">${intro}</p></div>`;
-const known = (value, yes, no) =>
-  value == null ? '<span class="tag f">Chưa rõ</span>' : value ? yes : `<span class="tag h">${no}</span>`;
+const fold = (id, title, answer, body) =>
+  `<details class="fold" id="${id}"><summary><b>${title}</b><span class="soft">${answer}</span></summary><div class="inside">${body}</div></details>`;
+const table = (heads, rows, kind = "wide") =>
+  `<div class="scroll"><table class="${kind}"><thead><tr>${each(heads, (one) => `<th>${one}</th>`)}</tr></thead><tbody>${rows}</tbody></table></div>`;
 
 function inline(text) {
   const pieces = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/);
@@ -48,6 +70,7 @@ function inline(text) {
   });
 }
 
+const WRAPPED = /(?<=\S)\n {2,}(?![-*|]|\d+\.)(?=\S)/g;
 const TABLE = /^\s*\|/;
 const BULLET = /^\s*[-*] /;
 const NUMBER = /^\s*\d+\. /;
@@ -61,7 +84,7 @@ function markdownTable(rows) {
 }
 
 function markdown(text) {
-  const lines = String(text).normalize("NFC").split("\n");
+  const lines = String(text).normalize("NFC").replace(WRAPPED, " ").split("\n");
   const out = [];
   let i = 0;
   const take = (pattern) => {

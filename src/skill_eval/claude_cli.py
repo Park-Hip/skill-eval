@@ -16,10 +16,6 @@ from typing import Any
 
 from skill_eval.trace import ToolEvent
 
-# The agent sees this name in every tool, so it must not reveal that the tools are simulated.
-MCP_SERVER = "procurement"
-MCP_PREFIX = f"mcp__{MCP_SERVER}__"
-
 ENV_ALLOWLIST = frozenset(
     {
         "PATH",
@@ -80,6 +76,7 @@ class Request:
     """The form of the answer. Without one the answer is free text."""
     timeout_s: float
     mcp_command: Sequence[str] | None = None
+    mcp_server: str = ""
     allowed_tools: Sequence[str] = ()
     cli_version: str | None = None
     """The CLI version the session has to report, when one is frozen."""
@@ -194,7 +191,7 @@ def interpret(
         error=error,
         output=_answer(final, request) if status is Status.COMPLETED else None,
         submission=_submission(events) if request.schema else _last_text(events),
-        tool_events=_tool_events(events),
+        tool_events=_tool_events(events, tool_prefix(request.mcp_server)),
         actual_model=(unexpected or models or [None])[0],
         cli_version=init.get("claude_code_version") if init else None,
         duration_ms=duration_ms,
@@ -213,8 +210,9 @@ def _classify(init, final, events, models, request, timed_out, exit_code) -> tup
         return Status.INTERRUPTED, account_error
     if init and request.mcp_command:
         servers = {server["name"]: server["status"] for server in init.get("mcp_servers", [])}
-        if servers.get(MCP_SERVER) != "connected":
-            return Status.INFRA_ERROR, f"mock server status: {servers.get(MCP_SERVER, 'missing')}"
+        status = servers.get(request.mcp_server, "missing")
+        if status != "connected":
+            return Status.INFRA_ERROR, f"mock server status: {status}"
     unexpected = [model for model in models if model != request.model]
     if unexpected:
         return Status.INFRA_ERROR, f"expected model {request.model}, got {unexpected[0]}"
@@ -256,14 +254,18 @@ def _models(init: dict[str, Any] | None, events: list[dict[str, Any]]) -> list[s
     return [model for model in dict.fromkeys(seen) if model and model != "<synthetic>"]
 
 
-def _tool_events(events: list[dict[str, Any]]) -> tuple[ToolEvent, ...]:
+def tool_prefix(server: str) -> str:
+    return f"mcp__{server}__"
+
+
+def _tool_events(events: list[dict[str, Any]], prefix: str) -> tuple[ToolEvent, ...]:
     """Calls to the mock server only. StructuredOutput is how the CLI submits the answer, not a tool."""
     blocks = _blocks(events)
     denied = {b["tool_use_id"]: bool(b.get("is_error")) for b in blocks if b.get("type") == "tool_result"}
-    calls = [b for b in blocks if b.get("type") == "tool_use" and b["name"].startswith(MCP_PREFIX)]
+    calls = [b for b in blocks if b.get("type") == "tool_use" and b["name"].startswith(prefix)]
     statuses = {None: "NO_RESULT", False: "OK", True: "DENIED"}
     return tuple(
-        ToolEvent(call["name"].removeprefix(MCP_PREFIX), call["input"], statuses[denied.get(call["id"])])
+        ToolEvent(call["name"].removeprefix(prefix), call["input"], statuses[denied.get(call["id"])])
         for call in calls
     )
 
@@ -287,10 +289,10 @@ def _blocks(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def mcp_config(command: Sequence[str]) -> dict[str, Any]:
+def mcp_config(server: str, command: Sequence[str]) -> dict[str, Any]:
     """The MCP settings of a session, which start the server with `command`."""
     program, *args = command
-    return {"mcpServers": {MCP_SERVER: {"command": program, "args": args}}}
+    return {"mcpServers": {server: {"command": program, "args": args}}}
 
 
 def _arguments(request: Request, evidence_dir: Path) -> list[str]:
@@ -300,10 +302,13 @@ def _arguments(request: Request, evidence_dir: Path) -> list[str]:
     arguments += ["--tools", "", "--strict-mcp-config"]
     if request.mcp_command:
         config_path = evidence_dir / "mcp.json"
-        config = mcp_config(request.mcp_command)
+        config = mcp_config(request.mcp_server, request.mcp_command)
         config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
         arguments += ["--mcp-config", str(config_path)]
-        arguments += ["--allowedTools", ",".join(MCP_PREFIX + tool for tool in request.allowed_tools)]
+        arguments += [
+            "--allowedTools",
+            ",".join(tool_prefix(request.mcp_server) + tool for tool in request.allowed_tools),
+        ]
     if request.schema:
         arguments += ["--json-schema", json.dumps(request.schema, ensure_ascii=False)]
     return [*arguments, "--output-format", "stream-json", "--verbose"]

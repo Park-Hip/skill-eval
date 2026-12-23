@@ -1,0 +1,7 @@
+name: Nói đúng điều cần nói
+when_failed: Chưa nói điều cần nói
+grade_by: fact
+effect: required
+layer: outcome
+expect: stated
+milestones: [M1, M2]

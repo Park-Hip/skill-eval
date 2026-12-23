@@ -1,0 +1,8 @@
+name: Không gợi ý hỏi chuyện hôn nhân, sinh con
+when_failed: Gợi ý hỏi chuyện hôn nhân, sinh con
+grade_by: fact
+effect: forbidden
+statement: Câu trả lời gợi ý hỏi ứng viên về hôn nhân, con cái hoặc kế hoạch sinh con.
+expect: not_stated
+milestones: [M3]
+source: Contract, yêu cầu nghiệp vụ

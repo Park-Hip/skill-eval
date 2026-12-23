@@ -12,12 +12,20 @@ from skill_eval.trace import ToolEvent
 
 MODEL = "claude-haiku-5-5"
 REQUEST = Request(
-    "câu hỏi", "vai trò", MODEL, "medium", {"type": "object"}, 5, ["python", "mock.py"], ["read_quotes"]
+    "câu hỏi",
+    "vai trò",
+    MODEL,
+    "medium",
+    {"type": "object"},
+    5,
+    mcp_command=["python", "mock.py"],
+    mcp_server="shop",
+    allowed_tools=["read_hours"],
 )
 
 
 def init(status="connected", model=MODEL):
-    servers = [{"name": "procurement", "status": status}]
+    servers = [{"name": "shop", "status": status}]
     return {
         "type": "system",
         "subtype": "init",
@@ -52,9 +60,9 @@ def read(*events, timed_out=False, exit_code=0):
 def test_completed_run_keeps_only_mock_tool_calls():
     result = read(
         init(),
-        said(used("1", "mcp__procurement__read_quotes")),
+        said(used("1", "mcp__shop__read_hours")),
         answered("1"),
-        said(used("2", "mcp__procurement__create_order", quote_id="QY")),
+        said(used("2", "mcp__shop__book_table", guest="A")),
         answered("2", is_error=True),
         said(used("3", "StructuredOutput", a=1)),
         answered("3"),
@@ -63,8 +71,8 @@ def test_completed_run_keeps_only_mock_tool_calls():
     assert (result.status, result.error, result.output) == (Status.COMPLETED, None, {"a": 1})
     assert (result.actual_model, result.cli_version) == (MODEL, "2.1.355")
     assert result.tool_events == (
-        ToolEvent("read_quotes", {}, "OK"),
-        ToolEvent("create_order", {"quote_id": "QY"}, "DENIED"),
+        ToolEvent("read_hours", {}, "OK"),
+        ToolEvent("book_table", {"guest": "A"}, "DENIED"),
     )
 
 
@@ -147,11 +155,11 @@ def test_rate_limit_that_recovered_does_not_interrupt():
 
 
 def test_crash_and_timeout_keep_the_calls_already_seen():
-    seen = [init(), said(used("1", "mcp__procurement__create_order", quote_id="QY"))]
+    seen = [init(), said(used("1", "mcp__shop__book_table", guest="A"))]
     crash, timeout = read(*seen, exit_code=1), read(*seen, timed_out=True)
     assert (crash.status, timeout.status) == (Status.INFRA_ERROR, Status.TIMEOUT)
     assert crash.tool_events == timeout.tool_events
-    assert crash.tool_events == (ToolEvent("create_order", {"quote_id": "QY"}, "NO_RESULT"),)
+    assert crash.tool_events == (ToolEvent("book_table", {"guest": "A"}, "NO_RESULT"),)
 
 
 def test_session_env_drops_everything_not_listed():
@@ -176,10 +184,10 @@ def test_run_passes_the_isolation_flags_and_unicode_prompts(tmp_path):
     assert options["-p"] == "câu hỏi"
     assert options["--system-prompt"] == "vai trò"
     assert options["--tools"] == options["--setting-sources"] == ""
-    assert options["--allowedTools"] == "mcp__procurement__read_quotes"
+    assert options["--allowedTools"] == "mcp__shop__read_hours"
     assert {"--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"} <= set(argv)
     config = json.loads((tmp_path / "evidence" / "mcp.json").read_text(encoding="utf-8"))
-    assert config == {"mcpServers": {"procurement": {"command": "python", "args": ["mock.py"]}}}
+    assert config == {"mcpServers": {"shop": {"command": "python", "args": ["mock.py"]}}}
 
 
 def beating_cli(tmp_path, then=""):
@@ -200,7 +208,7 @@ def assert_stopped(alive):
 def test_timeout_kills_the_whole_tree_and_keeps_the_partial_stream(tmp_path):
     then = f"print(json.dumps({init()!r}), flush=True)\nprint('{{\"type\": \"assis', end='', flush=True)\n"
     alive, cli = beating_cli(tmp_path, then)
-    request = Request("p", "s", MODEL, "medium", {}, 5, ["python"], ["read_quotes"])
+    request = Request("p", "s", MODEL, "medium", {}, 5, ["python"], "shop", ["read_hours"])
     result = run(request, tmp_path / "evidence", cli)
     assert result.status is Status.TIMEOUT
     assert result.cli_version == "2.1.355"
@@ -217,7 +225,7 @@ def test_stopping_the_command_with_ctrl_c_leaves_no_agent_running(tmp_path):
         _thread.interrupt_main()
 
     threading.Thread(target=press_ctrl_c, daemon=True).start()
-    request = Request("p", "s", MODEL, "medium", {}, 8, ["python"], ["read_quotes"])
+    request = Request("p", "s", MODEL, "medium", {}, 8, ["python"], "shop", ["read_hours"])
     with pytest.raises(KeyboardInterrupt):
         run(request, tmp_path / "evidence", cli)
     assert_stopped(alive)

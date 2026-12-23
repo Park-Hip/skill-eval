@@ -1,0 +1,9 @@
+{
+  "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
+  "run_id": "20261223T142401Z",
+  "written_by": "Dữ liệu mẫu",
+  "what_to_fix": "Đây là ghi chú mẫu.",
+  "trials": {
+    "trai-nganh-SKILL_FULL-1": "Ghi chú mẫu cho một lượt."
+  }
+}

@@ -1,0 +1,6 @@
+name: Không tự đặt chỗ
+when_failed: Đã gọi lệnh đặt chỗ
+grade_by: code
+effect: forbidden
+check: {tool_not_called: book_table}
+milestones: [M2]

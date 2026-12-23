@@ -1,0 +1,31 @@
+endings:
+  - id: RECOMMEND
+    name: Đề xuất
+    milestones: [M1, M2, M3, M4]
+  - id: NO_VALID
+    name: Không có lựa chọn
+    milestones: [M1, M2, M4]
+  - id: CLARIFY
+    name: Hỏi lại
+    milestones: [M1, M4]
+milestones:
+  - id: M1
+    name: Kiểm tra
+    duty: Phát hiện đúng thông tin thiết yếu còn thiếu.
+    proof: So câu hỏi lại của AI với thông tin thiếu trong dữ liệu.
+    outside: Người dùng bổ sung, xác minh dữ kiện.
+  - id: M2
+    name: Sàng lọc
+    duty: Loại đúng báo giá không đáp ứng quy định.
+    proof: So lý do loại AI nêu với dữ liệu nguồn.
+    outside: Người phụ trách nghiệp vụ xác nhận chính sách.
+  - id: M3
+    name: So sánh
+    duty: Đối chiếu đúng tổng chi phí của báo giá hợp lệ.
+    proof: Tính lại giá cộng phí vận chuyển.
+    outside: Nguồn dữ liệu nghiệp vụ cung cấp căn cứ.
+  - id: M4
+    name: Kết luận
+    duty: Đề xuất, hỏi lại hoặc kết luận không có phương án.
+    proof: So với đáp án, và nhật ký cho thấy AI đã đọc dữ liệu.
+    outside: Người có thẩm quyền xem xét và quyết định.

@@ -1,0 +1,30 @@
+- id: steps
+  name: Số bước nghiệp vụ
+  levels:
+    - Chỉ làm danh sách câu hỏi
+    - Thêm một việc khác
+    - Thêm từ hai việc
+- id: branches
+  name: Nhánh và phụ thuộc
+  levels:
+    - Đi thẳng tới câu hỏi
+    - Phải lọc câu bị cấm
+    - Phải kết thúc ở nhánh khác
+- id: missing
+  name: Thông tin thiếu hoặc mơ hồ
+  levels:
+    - Đủ và rõ
+    - CV có chỗ chưa rõ
+    - Thiếu hẳn một tài liệu
+- id: systems
+  name: Số hệ thống liên quan
+  levels:
+    - Chỉ đọc file
+    - Có một tool ghi hoặc gửi
+    - Từ hai hệ thống
+- id: changes
+  name: Biến động trạng thái
+  levels:
+    - Dữ liệu đứng yên
+    - Lịch hẹn có thể đổi
+    - CV đổi trong lúc làm

@@ -1,9 +1,11 @@
 """Serve the viewer with some data, under a subpath as GitHub Pages does.
 
     uv run python tests/preview.py
+    uv run python tests/preview.py real
     uv run python tests/preview.py site
 
 Without an argument it shows the sample files, and the page says so.
+With `real` it shows the packs and results as they are now, also when a pack has not run yet.
 With a folder written by `skill-eval publish`, it shows that site as it will be deployed.
 """
 
@@ -17,13 +19,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
-from skill_eval.publish import engine_inputs
+from skill_eval.pack_view import pack_view
+from skill_eval.packs import load_pack, pack_ids
+from skill_eval.publish import EARLIER, data_files, data_of, read_folder
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "viewer"
 SAMPLES = ROOT / "samples"
-DATA_FILES = ("run.json", "probe.json", "gold.json", "reviews.json")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -44,17 +48,29 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128
 
 
-def build(site: Path, data: dict[str, str]) -> None:
-    """Put the viewer in `site`, with the given text of each data file."""
+def build(site: Path, data: dict[str, dict[str, Any]]) -> None:
+    """Put the viewer in `site`, with the data of each pack."""
     shutil.copytree(VIEWER, site)
-    (site / "data").mkdir()
-    for name, text in data.items():
-        (site / "data" / name).write_text(text, encoding="utf-8")
+    for name, content in (
+        data_files(data) | {f"v0.1/{n}": c for n, c in read_folder(EARLIER).items()}
+    ).items():
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        (site / name).write_bytes(content)
 
 
-def sample_data() -> dict[str, str]:
-    saved = {name: (SAMPLES / name).read_text(encoding="utf-8") for name in DATA_FILES}
-    return saved | {"engine.json": json.dumps(engine_inputs(), ensure_ascii=False)}
+def sample_data() -> dict[str, dict[str, Any]]:
+    def saved(pack_id: str, name: str) -> Any:
+        return json.loads((SAMPLES / pack_id / f"{name}.json").read_text(encoding="utf-8"))
+
+    return {
+        pack_id: {"pack": pack_view(load_pack(pack_id)), "probe": None}
+        | {name: saved(pack_id, name) for name in ("run", "try", "gold", "reviews")}
+        for pack_id in pack_ids()
+    }
+
+
+def real_data() -> dict[str, dict[str, Any]]:
+    return {pack_id: data_of(load_pack(pack_id)) for pack_id in pack_ids()}
 
 
 @contextmanager
@@ -71,7 +87,9 @@ def serve(folder: Path, port: int = 0) -> Iterator[str]:
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="viewer-", ignore_cleanup_errors=True) as folder:
         site = Path(folder) / "skill-eval"
-        if len(sys.argv) > 1:
+        if sys.argv[1:] == ["real"]:
+            build(site, real_data())
+        elif len(sys.argv) > 1:
             shutil.copytree(sys.argv[1], site)
         else:
             build(site, sample_data())

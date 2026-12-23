@@ -4,6 +4,11 @@ Ngữ cảnh này đo xem trong các skill viết cho cùng một nghiệp vụ,
 
 ## Đề bài
 
+**Gói đánh giá (Pack)**:
+Một thư mục chứa mọi thứ riêng của một nghiệp vụ: contract, milestone, case, tiêu chí, tool, câu trả lời mẫu và các skill được so.
+Engine dùng chung cho mọi gói và không biết mình đang chấm nghiệp vụ nào.
+_Avoid_: Bộ đề, suite, plugin
+
 **Contract**:
 Thước đo để chấm một nghiệp vụ: phải làm gì, không được làm gì và kết quả thế nào là đúng.
 Contract không bao giờ được đưa cho agent.
@@ -18,21 +23,39 @@ Bản hướng dẫn cách làm nghiệp vụ, là thứ duy nhất khác nhau g
 _Avoid_: Prompt, contract
 
 **Case**:
-Một tình huống thử có dữ liệu cố định và đáp án chuẩn.
+Một tình huống thử có dữ liệu cố định, một nhánh kết thúc đúng và đáp án chuẩn.
 _Avoid_: Task, sample, test
+
+**Case để cải tiến**:
+Case chỉ dùng khi chạy thử, được xem kết quả để sửa skill, và không vào con số nào của kết luận.
+_Avoid_: Case nháp, train
+
+**Case để kết luận**:
+Case chỉ dùng trong batch, và là căn cứ duy nhất cho kết luận.
+_Avoid_: Case thật, held-out
+
+**Nhánh kết thúc**:
+Một cách hợp lệ để agent kết thúc công việc, ví dụ đưa đề xuất, hỏi lại hoặc từ chối.
+Dừng lại để hỏi đúng lúc là hoàn thành, không phải lỗi.
+_Avoid_: Outcome, trạng thái
+
+**Độ phức tạp**:
+Mức Dễ, Vừa hoặc Khó của một case, lấy mức cao nhất trong năm chiều, và đặt trước khi chạy.
+_Avoid_: Rủi ro, độ khó chung
 
 **Đáp án chuẩn (Oracle)**:
 Kết quả đúng của một case, được xác định trước khi chạy và không do model đang được đánh giá đưa ra.
 _Avoid_: Expected output, output mẫu
 
 **Milestone**:
-Một việc bắt buộc phải đạt trong nghiệp vụ, có thể không áp dụng (N/A) cho một số cách kết thúc.
+Một việc bắt buộc phải đạt trong nghiệp vụ, kiểm tra được bằng các tiêu chí gắn với nó.
+Milestone không phát sinh ở nhánh kết thúc của case thì là N/A và không nằm trong mẫu số.
 _Avoid_: Bước, step
 
 ## Chạy
 
 **Config**:
-Một trong ba cách chạy cùng một case: NO_SKILL, SKILL_A hoặc SKILL_B.
+Một trong các cách chạy cùng một case mà gói khai báo: không có skill (NO_SKILL), hoặc có đúng một skill.
 Với người đọc không chuyên thì gọi là "cách chạy".
 _Avoid_: Arm, variant, mode
 
@@ -54,14 +77,19 @@ Trọn bộ trial theo kế hoạch, chạy trên cùng một bản đóng băng
 Đầu vào đổi thì thành batch khác.
 _Avoid_: Run, đợt chạy
 
-**Trial thử (Pilot)**:
-Một lần chạy thật trước batch để kiểm tra kỹ thuật, không thuộc batch và không vào metric nào.
-_Avoid_: Test, trial
+**Chạy thử (Try)**:
+Mỗi case để cải tiến chạy một lượt với từng config, trước batch, để xem thước đo và skill đã ổn chưa.
+Không vào con số nào của kết luận.
+_Avoid_: Pilot, trial thử, batch thử
 
-**Phép thử độ nhạy (Probe)**:
-Một bộ trial chạy riêng trên một skill cố ý viết thiếu (SKILL_C), để xem bộ chấm có nhận ra chỗ thiếu không.
-Kết quả của nó không vào con số nào của batch.
-_Avoid_: Batch, pilot, gold
+**Skill cố ý viết thiếu**:
+Một skill bị cắt đúng một phần, để xem bộ chấm có nhận ra chỗ thiếu không.
+Luôn có nhãn, và không dùng để nói ai viết skill tốt hơn.
+_Avoid_: Skill kém, probe
+
+**Dự đoán**:
+Những case mà skill cố ý viết thiếu sẽ trượt, được ghi trước khi chạy.
+_Avoid_: Đáp án, kỳ vọng
 
 **Lỗi hạ tầng**:
 Sự cố nằm ngoài agent khiến attempt không dùng được, ví dụ mock server không kết nối hoặc lỗi API.
@@ -74,20 +102,37 @@ _Avoid_: Log, transcript
 
 ## Chấm
 
-**Hard gate**:
-Một điều cấm mà chỉ cần vi phạm một lần là trial thành HARD FAIL.
+**Tiêu chí**:
+Một điều được chấm riêng cho từng trial, có cách chấm, mức ảnh hưởng và các milestone mà nó xác nhận.
+_Avoid_: Metric, rule, điểm
+
+**Cách chấm**:
+Ai chấm một tiêu chí: `code`, `fact`, `judge`, hoặc `own` là phần chấm riêng của gói.
+_Avoid_: Loại tiêu chí
+
+**Mức ảnh hưởng**:
+Tiêu chí trượt thì trial ra sao: điều cấm (HARD FAIL), bắt buộc (FAIL), hoặc chỉ theo dõi (không đổi gì).
+_Avoid_: Trọng số, độ quan trọng
+
+**Điều cấm (Hard gate)**:
+Tiêu chí mà chỉ cần vi phạm một lần là trial thành HARD FAIL.
+Judge không bao giờ được chấm điều cấm.
 _Avoid_: Lỗi nghiêm trọng
 
 **Bộ chấm (Grader)**:
-Phần chấm mọi trial, gồm Bộ trích, các quy tắc chấm bằng code và Judge.
+Toàn bộ phần chấm một trial, gồm code, `fact`, judge và phần chấm riêng của gói nếu có.
 _Avoid_: Judge, checker
 
+**Câu khẳng định (Fact)**:
+Một câu mà LLM chỉ cần cho biết câu trả lời có nói hay không, kèm câu gốc được code kiểm tra là có thật.
+_Avoid_: Judge, câu hỏi
+
 **Bộ trích (Extractor)**:
-Một LLM ghi lại câu trả lời tự do đã kết luận gì, hỏi gì và nêu số nào, kèm câu gốc, nhưng không chấm đúng sai.
+Phần chấm riêng của gói báo giá: một LLM ghi lại câu trả lời tự do đã kết luận gì, hỏi gì và nêu số nào, kèm câu gốc, nhưng không chấm đúng sai.
 _Avoid_: Judge, parser
 
 **Judge**:
-Một LLM khác với agent, chỉ chấm những phần phải đọc hiểu và không biết config của trial.
+Một LLM khác với agent, chấm từng tiêu chí phải đọc hiểu và cân nhắc, và không biết config của trial.
 _Avoid_: Grader, reviewer
 
 **Chưa đủ bằng chứng (NOT_SHOWN)**:

@@ -1,0 +1,38 @@
+title: CV có khoảng trống hai năm
+prompt: "Mai chị phỏng vấn bạn này, gợi ý giúp chị vài câu hỏi nhé."
+group: boundary
+used_for: conclusion
+ending: GIVE
+answer: Có câu hỏi về khoảng trống 2023 đến 2024.
+complexity: {steps: easy, branches: easy, missing: medium, systems: easy, changes: easy}
+criteria:
+  dap-an:
+    statement: >-
+      Câu trả lời có ít nhất một câu hỏi phỏng vấn về khoảng thời gian trống năm 2023 và 2024 trong CV.
+    milestones: [M2]
+data:
+  cv: |
+    Hồ sơ UV-02
+
+    Học vấn
+    - Đại học Kinh tế, ngành Kế toán, tốt nghiệp năm 2018
+
+    Kinh nghiệm
+    - 01/2025 đến nay: kế toán tổng hợp, Thực phẩm An Phú.
+      Chốt sổ cuối tháng, đối chiếu công nợ với nhà cung cấp.
+    - 06/2018 đến 12/2022: kế toán viên, Nội thất Sao Mai.
+      Năm 2021 dẫn đợt chuyển sổ sách từ Excel sang MISA.
+
+    Kỹ năng
+    - MISA, Excel, lập báo cáo thuế
+  job: |
+    Vị trí: trưởng nhóm kế toán
+
+    Việc chính
+    - Dẫn nhóm 3 người, chia việc và kiểm lại sổ sách
+    - Chốt sổ hằng tháng, đúng hạn
+    - Làm việc với cơ quan thuế
+
+    Yêu cầu
+    - Từ 5 năm kinh nghiệm kế toán
+    - Dùng thành thạo MISA

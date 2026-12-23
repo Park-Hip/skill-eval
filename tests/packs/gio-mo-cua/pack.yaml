@@ -1,0 +1,21 @@
+title: Trả lời giờ mở cửa
+summary: Khách hỏi giờ mở cửa của một tiệm.
+agent:
+  role: Bạn là trợ lý của một tiệm bánh.
+  server: shop
+repeats: 3
+ways:
+  - id: NO_SKILL
+    name: Không skill
+  - id: SKILL_A
+    name: Skill A
+    skill: shop-hours-a
+  - id: SKILL_B
+    name: Skill B
+    skill: shop-hours-b
+    fails_only_in: [ngay-le]
+approval:
+  contract: {by: null, date: null}
+  answers: {by: null, date: null}
+limits:
+  - Tiệm này không có thật.

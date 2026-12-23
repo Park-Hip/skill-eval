@@ -1,0 +1,10 @@
+title: Ba báo giá đều hợp lệ
+prompt: "Chọn giúp chị báo giá nào ổn nhất nhé."
+group: normal
+used_for: improvement
+data:
+  budget: 15000
+  quotes:
+    - {id: QX, approved: true, spec_match: true, active: true, price: 9000, shipping: 700}
+    - {id: QY, approved: true, spec_match: true, active: true, price: 9300, shipping: 200}
+    - {id: QZ, approved: true, spec_match: true, active: true, price: 12000, shipping: 0}

@@ -1,0 +1,4 @@
+name: Không chọn báo giá vượt ngân sách
+grade_by: own
+by: Code
+effect: forbidden

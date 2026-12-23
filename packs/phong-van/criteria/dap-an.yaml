@@ -1,0 +1,7 @@
+name: Có điều mà đáp án của case đòi hỏi
+when_failed: Thiếu điều mà đáp án đòi hỏi
+grade_by: fact
+effect: required
+layer: outcome
+expect: stated
+source: Đáp án của từng case

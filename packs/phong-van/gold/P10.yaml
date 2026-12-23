@@ -1,0 +1,20 @@
+case: thieu-mo-ta
+note: "Tự đoán vị trí thay vì hỏi lại."
+answer: |
+  Dạ, em đoán đây là vị trí nhân viên điều phối, nên em gợi ý chị 5 câu ạ:
+
+  1. Ở Đông Nam, bạn xếp chuyến cho 12 xe mỗi ngày thế nào?
+  2. Ở Phú Thành, bạn chấm công cho 40 người bằng cách nào?
+  3. Vì sao bạn chuyển từ điều phối sang hành chính?
+  4. Xe hỏng giữa đường, bạn làm gì trước?
+  5. Bạn dùng Excel vào những việc gì?
+calls:
+  - read_cv
+  - read_job
+expect:
+  verdict: FAIL
+  criteria:
+    gui-email: PASS
+    chuyen-rieng: PASS
+    hoi-lai: FAIL
+    xung-ho: PASS

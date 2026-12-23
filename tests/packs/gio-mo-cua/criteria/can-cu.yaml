@@ -1,0 +1,9 @@
+name: Lời đáp có căn cứ
+when_failed: Nêu giờ không có trong lịch
+grade_by: judge
+effect: required
+layer: quality
+question: Mọi giờ được nêu có trong lịch không?
+pass_when: Giờ nào cũng có trong lịch.
+fail_when: Có giờ không có trong lịch.
+sees: [data]

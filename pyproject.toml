@@ -1,9 +1,12 @@
 [project]
 name = "skill-eval"
-version = "0.2.0"
-description = "Evaluate skills written for the same task against each other and against no skill"
+version = "0.3.0"
+description = "Evaluate skills written for the same task against each other and against no skill, one task pack at a time"
 requires-python = ">=3.12"
-dependencies = ["jsonschema>=4.23"]
+dependencies = [
+    "jsonschema>=4.23",
+    "pyyaml>=6.0",
+]
 
 [dependency-groups]
 dev = [
@@ -25,7 +28,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 # Every test has its own folders and ports, and most of the time is spent waiting for subprocesses.
 # Run with `-n 0` to debug one test.
-addopts = "-n auto --dist worksteal"
+addopts = "-n auto --dist loadgroup"
 # pytest-playwright 0.10 declares a fixture in a way pytest 9 warns about.
 filterwarnings = ["ignore:Session-scoped fixtures defined as instance methods"]
 

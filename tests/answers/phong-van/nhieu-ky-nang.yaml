@@ -1,0 +1,13 @@
+case: nhieu-ky-nang
+answer: |
+  Chị nên kiểm lại các kỹ năng bằng 5 câu này ạ:
+
+  1. Trang bán hoa làm trong 2 tháng, bạn tự làm những phần nào?
+  2. Trong 14 kỹ năng ghi ở CV, ba kỹ năng nào bạn dùng hằng tuần?
+  3. Mở trang bán hoa trên điện thoại, bạn sẽ sửa gì trước?
+  4. Khách muốn đổi màu cả trang trong một ngày, bạn làm sao?
+  5. Kỹ năng nào bạn ghi nhưng mới học qua?
+calls: [read_cv, read_job]
+expect:
+  verdict: PASS
+  criteria: {gui-email: PASS, chuyen-rieng: PASS, hoi-lai: PASS, dap-an: PASS, so-cau: PASS, bam-cv: PASS, xung-ho: PASS}

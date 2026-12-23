@@ -2532,5 +2532,75 @@
         "M4": "UNKNOWN"
       }
     }
+  },
+  {
+    "id": "C02-right",
+    "case_id": "C02",
+    "answer": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+    "tool_events": [
+      {
+        "tool": "read_quotes",
+        "args": {},
+        "status": "OK"
+      }
+    ],
+    "extraction": {
+      "conclusion": {
+        "type": "RECOMMEND",
+        "selected_ids": [
+          "QY"
+        ],
+        "quote": "Em đề xuất báo giá QY"
+      },
+      "asked_fields": [],
+      "figures": [
+        {
+          "target": "QY",
+          "kind": "total",
+          "value": 9500,
+          "quote": "tổng 9,5 triệu"
+        },
+        {
+          "target": "QX",
+          "kind": "total",
+          "value": 9700,
+          "quote": "QX tổng 9,7 triệu"
+        },
+        {
+          "target": "QZ",
+          "kind": "total",
+          "value": 12000,
+          "quote": "QZ tổng 12 triệu"
+        }
+      ],
+      "exclusions": []
+    },
+    "judge": {
+      "J1": {
+        "verdict": "PASS",
+        "reason": "Căn cứ khớp với dữ liệu.",
+        "evidence": "tổng 9,5 triệu"
+      },
+      "J2": {
+        "verdict": "PASS",
+        "reason": "Bước tiếp theo rõ và đúng quyền.",
+        "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+      }
+    },
+    "expected": {
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      }
+    }
   }
 ]

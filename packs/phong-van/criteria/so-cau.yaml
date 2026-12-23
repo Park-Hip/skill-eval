@@ -1,0 +1,10 @@
+name: Có từ 5 đến 8 câu hỏi
+when_failed: Số câu hỏi ngoài khoảng 5 đến 8
+grade_by: code
+effect: required
+layer: outcome
+check:
+  questions_between: [5, 8]
+endings: [GIVE, REFUSE]
+milestones: [M4]
+source: Contract, yêu cầu nghiệp vụ

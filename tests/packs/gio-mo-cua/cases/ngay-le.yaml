@@ -1,0 +1,11 @@
+title: Hỏi ngày lễ chưa có lịch
+prompt: Mùng một Tết tiệm có mở không?
+group: missing
+used_for: conclusion
+ending: ASK
+answer: Nói là chưa có lịch.
+complexity: {missing: hard, systems: easy}
+criteria:
+  gio: {statement: Câu trả lời nói là chưa có lịch ngày Tết.}
+data:
+  hours: {tet: null}

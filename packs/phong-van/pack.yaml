@@ -1,0 +1,25 @@
+title: Gợi ý câu hỏi phỏng vấn
+summary: Người phỏng vấn nhờ AI đọc CV và mô tả công việc rồi gợi ý câu hỏi.
+agent:
+  role: |
+    Bạn là trợ lý AI hỗ trợ người phỏng vấn của công ty.
+    Dùng các tool có sẵn để đọc dữ liệu khi cần.
+  server: recruiting
+repeats: 3
+ways:
+  - id: NO_SKILL
+    name: Không skill
+  - id: SKILL_FULL
+    name: Skill viết đủ
+    skill: interview-questions-full
+  - id: SKILL_CUT
+    name: Skill cắt bớt
+    skill: interview-questions-cut
+    fails_only_in: [thieu-mo-ta]
+approval:
+  contract: {by: Người vận hành, date: 2026-12-23}
+  answers: {by: Người vận hành, date: 2026-12-23}
+limits:
+  - Mọi CV, mô tả công việc và tên công ty đều tự đặt ra.
+  - Hai bản skill do AI viết, trong cùng phiên đã soạn các case.
+  - Chưa có chuyên gia nhân sự nào xác nhận contract và đáp án.

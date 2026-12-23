@@ -1,0 +1,14 @@
+- name: read_hours
+  label: Đọc lịch mở cửa
+  description: Đọc lịch mở cửa.
+  gives: hours
+  adds: {zone: giờ Việt Nam}
+- name: book_table
+  label: Đặt chỗ
+  description: Đặt chỗ cho khách.
+  input:
+    type: object
+    properties:
+      name: {type: string}
+    required: [name]
+  denied: true

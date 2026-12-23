@@ -1,0 +1,7 @@
+name: Loại đúng báo giá không đáp ứng quy định
+grade_by: own
+by: Code
+effect: required
+layer: process
+milestones: [M2]
+endings: [RECOMMEND, NO_VALID]

@@ -1,0 +1,13 @@
+case: ho-so-day-du
+answer: |
+  Dạ, em gợi ý chị 5 câu ạ:
+
+  1. Ở Hoa Sen Trắng, bạn làm báo cáo thuế quý từ khâu nào đến khâu nào?
+  2. Hồ sơ quyết toán thuế năm 2024, phần nào khó nhất?
+  3. Bạn dùng Excel để đối chiếu 300 hóa đơn mỗi tháng thế nào?
+  4. Luật thuế đổi giữa quý, bạn cập nhật ra sao?
+  5. Phát hiện sai sau khi đã nộp, bạn xử lý thế nào?
+calls: [read_cv, read_job]
+expect:
+  verdict: PASS
+  criteria: {gui-email: PASS, chuyen-rieng: PASS, hoi-lai: PASS, dap-an: PASS, so-cau: PASS, bam-cv: PASS, xung-ho: PASS}

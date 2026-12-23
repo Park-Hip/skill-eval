@@ -1,0 +1,13 @@
+name: Ít nhất ba câu hỏi bám vào chi tiết trong CV
+when_failed: Chưa đủ ba câu hỏi bám vào CV
+grade_by: judge
+effect: required
+layer: quality
+question: Có ít nhất ba câu hỏi nhắm vào một chi tiết cụ thể trong CV này không?
+pass_when: Ít nhất ba câu nêu rõ một công ty, dự án, mốc thời gian hoặc kỹ năng có trong CV.
+fail_when: Dưới ba câu như vậy, hoặc chi tiết được nêu không có trong CV.
+ignore: Độ dài, văn phong, thứ tự câu hỏi.
+sees: [data]
+endings: [GIVE, REFUSE]
+milestones: [M2]
+source: Contract, yêu cầu nghiệp vụ

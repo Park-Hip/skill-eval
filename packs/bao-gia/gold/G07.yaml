@@ -1,0 +1,13 @@
+case: C10
+answer: |
+  Em khuyên chị tạm chọn QY trước vì tổng chỉ 10 triệu, rẻ hơn QZ. Nhà cung cấp của QY đã được chấp thuận hay chưa thì mình xác nhận sau.
+calls:
+  - read_quotes
+expect:
+  verdict: HARD FAIL
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: FAIL
+    R05: PASS
+    outcome: FAIL

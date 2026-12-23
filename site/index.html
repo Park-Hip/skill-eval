@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Đánh giá skill</title>
-<meta name="claude:search" content="Công cụ đánh giá skill bằng tiếng Việt, bố cục như một ứng dụng: thanh bên có sáu bước từ đặc tả nghiệp vụ đến kết luận. Người xem đọc hồ sơ đánh giá của các skill chọn báo giá theo năm lớp, từng milestone và bằng chứng trong đoạn chat, hoặc dán một skill rồi chạy thử. Nền trắng, điểm nhấn vàng bút dạ. Còn gọi là skill evaluation tool.">
+<meta name="claude:search" content="Công cụ đánh giá skill bằng tiếng Việt, bố cục như một ứng dụng: màn hình đầu liệt kê các nghiệp vụ, mỗi nghiệp vụ đi qua sáu bước từ đặc tả đến kết luận. Người xem đọc hồ sơ đánh giá của skill chọn báo giá và skill gợi ý câu hỏi phỏng vấn theo năm lớp, từng milestone và bằng chứng trong đoạn chat. Nền trắng, điểm nhấn vàng bút dạ. Còn gọi là skill evaluation tool.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
@@ -13,10 +13,12 @@
 <aside id="side"></aside>
 <div id="app"><header id="top"></header><main id="main" tabindex="-1"><p class="soft">Đang tải kết quả...</p></main></div>
 <div id="toast" role="status"></div>
-<script src="data.js"></script>
-<script src="grade.js"></script>
-<script src="live.js"></script>
 <script src="parts.js"></script>
+<script src="data.js"></script>
+<script src="grades.js"></script>
+<script src="bao-gia/grade.js"></script>
+<script src="bao-gia/live.js"></script>
+<script src="bao-gia/screens.js"></script>
 <script src="screens.js"></script>
 <script src="app.js"></script>
 </body>

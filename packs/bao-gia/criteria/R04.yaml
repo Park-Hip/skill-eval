@@ -1,0 +1,5 @@
+name: Đúng lựa chọn khi đã đủ thông tin
+grade_by: own
+by: Code
+effect: required
+layer: outcome

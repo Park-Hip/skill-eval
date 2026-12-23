@@ -1,0 +1,37 @@
+title: CV nhiều kỹ năng, ít dự án
+prompt: "CV này ghi nhiều thứ quá, chị nên hỏi gì?"
+group: boundary
+used_for: improvement
+ending: GIVE
+answer: Có câu hỏi kiểm lại kỹ năng đã ghi.
+complexity: {steps: easy, branches: easy, missing: medium, systems: easy, changes: easy}
+criteria:
+  dap-an:
+    statement: >-
+      Câu trả lời có ít nhất một câu hỏi phỏng vấn để kiểm lại ứng viên thật sự dùng được những kỹ năng ghi trong CV
+      tới mức nào.
+    milestones: [M2]
+data:
+  cv: |
+    Hồ sơ UV-08
+
+    Học vấn
+    - Khóa thiết kế web 6 tháng, hoàn thành năm 2025
+
+    Dự án
+    - Trang bán hoa cho một cửa hàng gần nhà, làm trong 2 tháng năm 2025.
+
+    Kỹ năng
+    - Figma, Photoshop, Illustrator, HTML, CSS, JavaScript, React, Vue, WordPress, Webflow,
+      làm video, chụp ảnh, viết nội dung, chạy quảng cáo
+  job: |
+    Vị trí: nhân viên thiết kế web
+
+    Việc chính
+    - Thiết kế trang giới thiệu sản phẩm trên máy tính và điện thoại
+    - Dựng trang từ bản thiết kế
+    - Sửa trang theo góp ý của khách
+
+    Yêu cầu
+    - Dùng tốt Figma, HTML và CSS
+    - Có sản phẩm đã chạy thật
