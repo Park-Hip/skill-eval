@@ -1084,9 +1084,30 @@ thead th {
   margin-top: 14px;
   color: var(--soft);
 }
-.end.apart {
-  margin-top: 16px;
-  max-width: 760px;
+.end p + .small {
+  margin-top: 6px;
+}
+.end .small.by {
+  margin-top: 14px;
+}
+th small {
+  display: block;
+  font-weight: 400;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#phep-thu {
+  scroll-margin-top: 72px;
 }
 .aside {
   max-width: 90ch;
@@ -1195,12 +1216,12 @@ thead th {
 .form .next {
   margin-top: 20px;
 }
-.end.base {
+.more-ends {
   margin-top: 16px;
 }
 .end.base ul {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0 24px;
+  gap: 8px 24px;
 }
 .chat .sec th,
 .chat .sec td {

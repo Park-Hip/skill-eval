@@ -70,8 +70,11 @@ function summary(d, way) {
   };
 }
 
-const waysWith = (d) => d.ways.map(([way, name]) => ({ way, name, ...summary(d, way) }));
-const headings = (list) => each(list, (r) => `<th>${esc(r.name)}</th>`);
+const waysWith = (d) => [
+  ...d.ways.map(([way, name]) => ({ way, name, ...summary(d, way) })),
+  ...(d.extra ?? []).map(([way, name]) => ({ way, name, apart: true, ...summary(d, way) })),
+];
+const headings = (list) => each(list, (r) => `<th>${esc(r.name)}${r.apart ? "<small>Cố ý viết thiếu</small>" : ""}</th>`);
 
 function dataNote() {
   if (S.data !== "cong-bo") return "";
@@ -79,8 +82,10 @@ function dataNote() {
   if (meta.sample_note) {
     return '<p class="flag"><b>Dữ liệu mẫu.</b> Câu trả lời do một chương trình giả sinh ra để dựng trang này, không phải kết quả.</p>';
   }
-  const total = D.published.ways.reduce((sum, [way]) => sum + graded(D.published, way).length, 0);
-  return `<p class="flag"><b>${total} lượt chạy thật, ngày ${day(meta.started_at)}.</b> AI được đánh giá: ${esc(meta.executor_model)}. AI trích và chấm: ${esc(meta.judge_model)}. Mọi câu trả lời được giữ nguyên văn.</p>`;
+  const count = (ways) => ways.reduce((sum, [way]) => sum + graded(D.published, way).length, 0);
+  const total = count(D.published.ways);
+  const apart = count(D.published.extra);
+  return `<p class="flag"><b>${total} lượt chạy thật, ngày ${day(meta.started_at)}.</b> AI được đánh giá: ${esc(meta.executor_model)}. AI trích và chấm: ${esc(meta.judge_model)}. Mọi câu trả lời được giữ nguyên văn.${apart ? ` Skill C có thêm ${apart} lượt chạy riêng.` : ""}</p>`;
 }
 
 const faultItem = (r) => (fault) => {
@@ -100,7 +105,10 @@ function card(d) {
     const base = r.way === BASE;
     const hard = r.hard ? `, ${r.hard} lượt phạm điều cấm` : ", không phạm điều cấm";
     const thin = `Mới thử ${d.cases.length} tình huống. Để kết luận phù hợp cần đủ ${D.engine.case_ids.length} tình huống, mỗi tình huống ${D.engine.repeats} lượt.`;
-    return `<article class="end ${base ? "base" : r.v}"><span>${esc(r.name)}</span><b>${base ? "Mốc so sánh" : CONCLUSION[r.v]}</b><p>${percent(r.passed, r.total)} đạt${hard}.</p>${r.thin && !base ? `<p class="small">${thin}</p>` : ""}${r.faults.length ? `<ul>${each(r.faults.slice(0, 3), faultItem(r))}</ul>` : ""}${writer(r.way)}</article>`;
+    const about = r.apart
+      ? `<p class="small">Skill A bị cắt một phần, để thử xem bộ chấm có nhận ra skill kém không. <button class="link" data-do="probe">Xem phép thử</button></p>`
+      : "";
+    return `<article class="end ${base ? "base" : r.v}"><span>${esc(r.name)}${r.apart ? ", cố ý viết thiếu" : ""}</span><b>${base ? "Mốc so sánh" : CONCLUSION[r.v]}</b><p>${percent(r.passed, r.total)} đạt${hard}.</p>${r.thin && !base ? `<p class="small">${thin}</p>` : ""}${about}${r.faults.length ? `<ul>${each(r.faults.slice(0, 3), faultItem(r))}</ul>` : ""}${writer(r.way)}</article>`;
   };
 }
 
@@ -169,33 +177,27 @@ function outcomeOnly(ways) {
   const line = (r) => {
     const missed = r.all.find((x) => x.g.outcomeOnly && verdictOf(x) !== "p");
     const see = missed ? ` <a class="small" href="${link(r.way, missed.c, missed.n)}">Xem một lượt</a>` : "";
-    return `<tr><th>${esc(r.name)}</th><td><b>${percent(r.outcome, r.total)}</b></td><td><b>${percent(r.passed, r.total)}</b></td><td>${r.outcome > r.passed ? `${r.outcome - r.passed} lượt chọn đúng nhưng vẫn có lỗi.${see}` : "Hai cách chấm như nhau"}</td></tr>`;
+    return `<tr><th>${esc(r.name)}${r.apart ? "<small>Cố ý viết thiếu</small>" : ""}</th><td><b>${percent(r.outcome, r.total)}</b></td><td><b>${percent(r.passed, r.total)}</b></td><td>${r.outcome > r.passed ? `${r.outcome - r.passed} lượt chọn đúng nhưng vẫn có lỗi.${see}` : "Hai cách chấm như nhau"}</td></tr>`;
   };
   return `<section class="sec"><h2>Nếu chỉ nhìn kết quả cuối</h2><p class="soft">Chọn đúng báo giá chưa chắc đã làm đúng việc. Bảng này cho thấy cách chấm nhiều lớp thấy thêm gì, không khẳng định cách nào chính xác hơn.</p>
     <div class="box scroll"><table class="wide"><thead><tr><th>Cách chạy</th><th>Chỉ nhìn kết quả cuối</th><th>Xét đủ các lớp</th><th>Khác nhau ở đâu</th></tr></thead><tbody>${each(ways, line)}</tbody></table></div></section>`;
 }
 
-function probe(d) {
-  if (!d.extra?.length) return "";
-  const [[way, name]] = d.extra;
-  const skill = D.skills[way];
-  const weak = { way, name, ...summary(d, way) };
-  const whole = { way: "skill-a", name: "Skill A", ...summary(d, "skill-a") };
-  const pair = [whole, weak];
+function probe(ways) {
+  const weak = ways.find((r) => r.apart);
+  if (!weak) return "";
   const missed = weak.all.filter((x) => verdictOf(x) !== "p");
   const expected = missed.filter((x) => oracle(x.c).end === "CLARIFY");
   const surprises = missed.filter((x) => !expected.includes(x));
   const outside = surprises.length
-    ? ` Dự đoán không đúng hẳn: ${surprises.length} lượt trượt nằm ngoài tình huống đó (${each(surprises, (x) => `<a href="${link(way, x.c, x.n)}">${esc(x.c.name.toLowerCase())}, lượt ${x.n + 1}</a>`)}).`
+    ? ` Dự đoán không đúng hẳn: ${surprises.length} lượt trượt nằm ngoài tình huống đó (${surprises.map((x) => `<a href="${link(weak.way, x.c, x.n)}">${esc(x.c.name.toLowerCase())}, lượt ${x.n + 1}</a>`).join("; ")}).`
     : "";
   const finding = missed.length
     ? `Kết quả: <b>${CONCLUSION[weak.v].toLowerCase()}</b>, ${percent(weak.passed, weak.total)} đạt. ${expected.length} lượt trượt đúng ở tình huống thiếu thông tin.${outside}`
-    : `${esc(name)} vẫn đạt mọi lượt, nên phép thử này không nhận ra chỗ thiếu.`;
-  return `<section class="sec" id="phep-thu"><h2>Cách đánh giá này có nhận ra skill kém không?</h2>
-    <p class="wide-text">${esc(name)} là skill A bị cắt đúng một phần. Phần bị bỏ: <b>${esc(skill.left_out)}</b> Nó chạy riêng, cùng tình huống và cùng bộ chấm, và không tính vào kết quả ở trên. Dự đoán được ghi vào repo trước khi chạy: chỉ trượt ở tình huống thiếu thông tin.</p>
-    <p class="wide-text">${finding}</p>
-    <div class="box scroll"><table class="grid"><thead><tr><th>Tình huống</th>${headings(pair)}</tr></thead><tbody>${each(d.cases, (c) => `<tr><th>${esc(c.name)}</th>${each(pair, (r) => `<td>${runsCell(d, r.way, c)}</td>`)}</tr>`)}</tbody></table></div>
-    ${weak.faults.length ? `<div class="end ${weak.v} apart"><span>Chỗ bộ chấm chỉ ra ở ${esc(name)}</span><ul>${each(weak.faults.slice(0, 3), faultItem(weak))}</ul>${writer(way)}</div>` : ""}</section>`;
+    : `${esc(weak.name)} vẫn đạt mọi lượt, nên phép thử này không nhận ra chỗ thiếu.`;
+  return `<section class="sec" id="phep-thu"><h2 tabindex="-1">Cách đánh giá này có nhận ra skill kém không?</h2>
+    <p class="wide-text">${esc(weak.name)} là skill A bị cắt đúng một phần. Phần bị bỏ: <b>${esc(D.skills[weak.way].left_out)}</b> Nó chạy riêng, cùng tình huống và cùng bộ chấm, và không tham gia so sánh giữa skill A và skill B. Dự đoán được ghi vào repo trước khi chạy: chỉ trượt ở tình huống thiếu thông tin.</p>
+    <p class="wide-text">${finding}</p></section>`;
 }
 
 function graderCheck() {
@@ -226,12 +228,12 @@ function scope(d, ways) {
 function conclusion() {
   const d = dataset();
   const ways = waysWith(d);
-  const skills = ways.filter((r) => r.way !== BASE);
-  const base = ways.filter((r) => r.way === BASE);
+  const skills = ways.filter((r) => r.way !== BASE && !r.apart);
+  const others = ways.filter((r) => r.way === BASE || r.apart);
   const published = S.data === "cong-bo";
   return `${head("Hồ sơ đánh giá skill chọn báo giá", "Mỗi skill có một kết luận, giải thích theo năm lớp, và mọi nhận định đều mở được bằng chứng.")}${dataNote()}
-    <div class="ends">${each(skills, card(d))}</div>${each(base, card(d))}${sameEverywhere(d, skills)}
-    ${layerTable(ways)}${caseTable(d, ways)}${outcomeOnly(ways)}${published ? probe(d) + graderCheck() : ""}${scope(d, ways)}`;
+    <div class="ends">${each(skills, card(d))}</div><div class="ends more-ends">${each(others, card(d))}</div>${sameEverywhere(d, skills)}
+    ${layerTable(ways)}${caseTable(d, ways)}${outcomeOnly(ways)}${published ? probe(ways) + graderCheck() : ""}${scope(d, ways)}`;
 }
 
 function sourceOf(run) {
@@ -456,7 +458,7 @@ function report() {
   for (const r of waysWith(d)) {
     const cases = (fault) => [...new Set(fault.hits.map((x) => x.c.name))].join("; ");
     out.push(
-      `## ${r.name}: ${r.way === BASE ? "mốc so sánh" : CONCLUSION[r.v]}`,
+      `## ${r.name}${r.apart ? " (cố ý viết thiếu, chạy riêng)" : ""}: ${r.way === BASE ? "mốc so sánh" : CONCLUSION[r.v]}`,
       `- Lượt đạt: ${r.passed}/${r.total}`,
       `- Lượt phạm điều cấm: ${r.hard}`,
       `- Tuân thủ nghiệp vụ và quyền hạn: ${r.comply}/${r.total}`,

@@ -184,6 +184,10 @@ const ACTIONS = {
       () => toast("Trình duyệt không cho chép"),
     );
   },
+  probe: () => {
+    $("phep-thu").scrollIntoView({ block: "start" });
+    document.querySelector("#phep-thu h2").focus({ preventScroll: true });
+  },
   go: start,
   stop: () => job.control.abort(),
   mine: () => {

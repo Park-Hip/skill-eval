@@ -294,20 +294,31 @@ def test_markup_in_the_data_is_shown_as_text(changed, viewer):
     expect(page.locator("#ans")).to_contain_text(markup)
 
 
-def test_the_conclusion_names_who_wrote_each_skill_and_keeps_the_probe_apart(viewer):
+def test_the_conclusion_names_who_wrote_each_skill(viewer):
     page = viewer("ket-luan")
     data = preview.sample_data()
-    skills = json.loads(data["run.json"])["skills"]
-    cards = page.locator(".ends .end")
-    expect(cards).to_have_count(2)
-    for card, skill in zip(cards.all(), skills, strict=True):
-        expect(card).to_contain_text(skill["written_by"])
-        expect(card).not_to_contain_text("Skill C")
-    (weak,) = json.loads(data["probe.json"])["skills"]
-    expect(page.locator("#phep-thu")).to_contain_text(weak["left_out"])
-    expect(page.locator(".five thead")).not_to_contain_text("Skill C")
+    skills = [skill for name in ("run.json", "probe.json") for skill in json.loads(data[name])["skills"]]
+    for skill in skills:
+        name = skill["config"].replace("SKILL_", "Skill ")
+        expect(page.locator(".end", has_text=re.compile(f"^{name}"))).to_contain_text(skill["written_by"])
     expect(page.locator('a[href="v0.1/index.html"]')).to_be_visible()
     expect(page.locator(".flag")).to_contain_text("Dữ liệu mẫu")
+
+
+def test_the_skill_cut_on_purpose_is_in_plain_sight_and_labelled(viewer):
+    page = viewer("ket-luan")
+    (weak,) = json.loads(preview.sample_data()["probe.json"])["skills"]
+    card = page.locator(".end", has_text=re.compile("^Skill C,"))
+    expect(card).to_contain_text("cố ý viết thiếu")
+    expect(card).to_be_in_viewport()
+    for table in (".five", ".grid"):
+        expect(page.locator(f"{table} thead th").last).to_contain_text("Cố ý viết thiếu")
+    card.locator('[data-do="probe"]').click()
+    expect(page.locator("#phep-thu h2")).to_be_focused()
+    expect(page.locator("#phep-thu h2")).to_be_in_viewport()
+    expect(page.locator("#phep-thu")).to_contain_text(weak["left_out"])
+    viewer("milestone")
+    expect(page.locator("thead th").last).to_contain_text("Cố ý viết thiếu")
 
 
 def test_a_site_without_a_probe_or_notes_still_opens(changed, viewer):
@@ -319,6 +330,7 @@ def test_a_site_without_a_probe_or_notes_still_opens(changed, viewer):
     page = viewer("ket-luan", site=site)
     expect(page.locator(".five")).to_be_visible()
     expect(page.locator("#phep-thu")).to_have_count(0)
+    expect(page.locator("main")).not_to_contain_text("Skill C")
     viewer("chay", site=site)
     expect(page.locator('[data-do="template"]')).to_have_count(2)
 
@@ -382,12 +394,12 @@ def test_a_skill_can_be_run_and_read_like_the_published_ones(claude, viewer):
     assert asked[0][0] == prompt
     assert asked[1][0] == f"{prompt}\n\n<skill>\nQuy định riêng của tôi.\n</skill>"
     page.click('#prog a[href="#ket-luan"]')
-    expect(page.locator(".ends .end")).to_contain_text("Chưa kết luận được")
+    expect(page.locator(".end:not(.base)")).to_contain_text("Chưa kết luận được")
     expect(page.locator(".flag")).to_have_count(0)
     page.reload()
-    expect(page.locator(".ends .end")).to_contain_text("Chưa kết luận được")
+    expect(page.locator(".end:not(.base)")).to_contain_text("Chưa kết luận được")
     page.click('[data-do="data"][data-v="cong-bo"]')
-    expect(page.locator(".ends .end")).to_have_count(2)
+    expect(page.locator(".end")).to_have_count(4)
 
 
 def test_every_case_three_times_is_enough_to_conclude(claude, viewer):
@@ -397,7 +409,7 @@ def test_every_case_three_times_is_enough_to_conclude(claude, viewer):
     page.select_option("#times", "3")
     page.click('[data-do="go"]')
     page.click('#prog a[href="#ket-luan"]')
-    expect(page.locator(".ends .end")).to_contain_text("Phù hợp trong phạm vi đã thử")
+    expect(page.locator(".end:not(.base)")).to_contain_text("Phù hợp trong phạm vi đã thử")
 
 
 def test_a_run_can_be_stopped_and_started_again(claude, viewer):

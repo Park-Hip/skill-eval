@@ -253,6 +253,7 @@ Lần chạy đầu tiên (`20261223T061043Z`) chỉ đúng một phần dự đ
 - Các trial còn lại đều PASS.
 
 Kết quả nằm ở `artifacts/probes/`, tách khỏi batch, và không vào con số nào của batch.
+Trang hiện skill C cạnh các cách chạy khác, luôn kèm nhãn "cố ý viết thiếu".
 Cách chạy tiếp, `--new` và `replaced.md` giống như `batch`.
 `publish` từ chối nếu probe chạy với model, phiên bản Claude Code hay bộ chấm khác batch được công bố.
 
@@ -319,7 +320,8 @@ Bỏ chữ `site` thì trang mở với dữ liệu mẫu trong `samples/`, ti�
 ### Chạy thử skill ngay trên trang
 
 Màn "Chạy skill của bạn" cho dán một skill và chạy nó bằng Claude của người xem.
-Phần này chỉ dùng được khi trang được mở trên claude.ai, vì GitHub Pages không gọi được Claude.
+Phần này chỉ dùng được khi trang được mở trên claude.ai, nên đó là nơi đặt bản chính.
+GitHub Pages dùng cùng mã nguồn nhưng chỉ xem được kết quả, vì ở đó trang không gọi được Claude.
 Lượt chạy thử không đi qua Claude Code nên không hoàn toàn giống điều kiện của batch, và không bao giờ được tính vào kết quả công bố.
 Bộ chấm bằng JavaScript của trang được test đối chiếu với bộ chấm Python trên mọi trial của batch, probe và các câu trong `tests/graded_answers.json`.
 
