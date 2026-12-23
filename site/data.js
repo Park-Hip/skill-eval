@@ -1,80 +1,75 @@
 "use strict";
-const BASE = "no-skill";
-const WAY_NAMES = {
-  NO_SKILL: "Không skill",
-  SKILL_A: "Skill A",
-  SKILL_B: "Skill B",
-  SKILL_C: "Skill C",
-};
+const MARK = { PASS: "p", FAIL: "f", BROKEN: "h", "HARD FAIL": "h", UNKNOWN: "u", NOT_SHOWN: "n", "N/A": "-" };
 const ANSWERED = ["COMPLETED", "NO_OUTPUT"];
+const PARTS = ["pack", "run", "probe", "try", "gold", "reviews"];
+const PUBLISHED = "cong-bo";
+const TRIED = "chay-thu";
+const YOURS = "cua-toi";
+const OWN = {};
 const slug = (name) => name.toLowerCase().replaceAll("_", "-");
 
+async function readJson(name) {
+  const response = await fetch(`data/${name}.json`);
+  if (!response.ok) throw new Error(`data/${name}.json: ${response.status}`);
+  return response.json();
+}
+
 function caseOf(record) {
-  const quotes = record.snapshot.quotes.map(({ id, ...fields }) => [id, fields]);
-  return {
-    id: slug(record.case_id),
-    name: record.title,
-    ask: record.prompt,
-    budget: record.snapshot.budget,
-    quotes: Object.fromEntries(quotes),
-  };
+  const { title, prompt, details, used_for: use, case_id: id, ...rest } = record;
+  return { ...rest, id: slug(id), name: title, ask: prompt, counts: details.counts, improving: use === "improvement" };
 }
 
 function runOf(trial, note) {
   const attempt = trial.attempts.at(-1);
-  const last = (calls) => {
-    const call = calls?.at(-1);
-    return call?.status === "COMPLETED" ? call.output : undefined;
-  };
   return {
     trial,
     note,
     answer: trial.answer ?? "",
     error: ANSWERED.includes(trial.execution_status) ? undefined : (trial.execution_status ?? "NOT_RUN"),
     unreliable: attempt ? !attempt.trace.reliable : false,
-    tools: trial.tool_events.map((event) => ({ name: event.tool, id: event.args.quote_id, args: event.args, status: event.status })),
+    tools: trial.tool_events.map((event) => ({ name: event.tool, args: event.args, status: event.status })),
     ms: trial.duration_ms ?? 0,
-    extract: last(attempt?.extract_calls),
-    judge: last(attempt?.judge_calls),
   };
 }
 
-function runsOfBatch(record, notes) {
+function wayOf(way, apart) {
+  return { id: slug(way.id), name: way.name, base: !way.skill, cut: Boolean(way.left_out), apart };
+}
+
+function setOf(pack, own, record, probe, notes) {
+  if (!record) return null;
   const runs = {};
-  for (const trial of record?.trials ?? []) {
-    const way = (runs[slug(trial.config)] ??= {});
-    (way[slug(trial.case_id)] ??= [])[trial.repeat - 1] = runOf(trial, notes[trial.trial_id]);
-  }
-  return runs;
+  const add = (trials) => {
+    for (const trial of trials) {
+      const cases = (runs[slug(trial.config)] ??= {});
+      const run = runOf(trial, notes[trial.trial_id]);
+      (cases[slug(trial.case_id)] ??= [])[trial.repeat - 1] = own ? own.runOf(run) : run;
+    }
+  };
+  add(record.trials);
+  const inside = new Set(Object.keys(runs));
+  add(probe?.trials ?? []);
+  const ways = pack.ways.filter((way) => runs[slug(way.id)]).map((way) => wayOf(way, !inside.has(slug(way.id))));
+  return { ways, cases: record.cases.map(own?.caseOf ?? caseOf), runs, meta: record.metadata };
 }
 
-const waysOf = (record) =>
-  [...new Set((record?.trials ?? []).map((trial) => trial.config))]
-    .sort()
-    .map((config) => [slug(config), WAY_NAMES[config]]);
-
-async function loadData() {
-  const read = async (name) => {
-    const response = await fetch(`data/${name}.json`);
-    if (!response.ok) throw new Error(`data/${name}.json: ${response.status}`);
-    return response.json();
-  };
-  const names = ["engine", "run", "probe", "gold", "reviews"];
-  const [engine, run, probe, gold, reviews] = await Promise.all(names.map(read));
-  const notes = reviews.trials ?? {};
-  const skills = [...run.skills, ...(probe?.skills ?? [])];
+async function loadPack(id) {
+  const parts = await Promise.all(PARTS.map((name) => readJson(`${id}/${name}`)));
+  const [view, run, probe, tried, gold, reviews] = parts;
+  const own = OWN[id];
+  const ran = [...(run?.skills ?? []), ...(probe?.skills ?? [])];
+  const skillOf = (way) => ({ ...way, ...ran.find((skill) => skill.config === way.id) });
   return {
-    engine,
+    id,
+    view,
     gold,
     reviews,
-    meta: run.metadata,
-    probe: probe?.metadata,
-    skills: Object.fromEntries(skills.map((skill) => [slug(skill.config), { ...skill, name: WAY_NAMES[skill.config] }])),
-    published: {
-      ways: waysOf(run),
-      extra: waysOf(probe),
-      cases: run.cases.map(caseOf),
-      runs: { ...runsOfBatch(run, notes), ...runsOfBatch(probe, {}) },
+    own,
+    cases: view.cases.map(own?.caseOf ?? caseOf),
+    skills: view.ways.filter((way) => way.skill).map(skillOf),
+    sets: {
+      [PUBLISHED]: setOf(view, own, run, probe, reviews.trials ?? {}),
+      [TRIED]: setOf(view, own, tried, null, {}),
     },
   };
 }

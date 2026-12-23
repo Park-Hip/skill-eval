@@ -10,17 +10,6 @@ const STOP = new Set([
   "session_expired",
   "cancelled",
 ]);
-const ERRORS = {
-  not_granted: "Bạn chưa cho phép trang này dùng Claude. Tải lại trang rồi bấm chạy lại để được hỏi lần nữa.",
-  rate_limited: "Tài khoản của bạn đang chạm giới hạn sử dụng. Các lượt đã xong vẫn được giữ, hãy chạy lại sau.",
-  session_expired: "Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi chạy tiếp.",
-  tools_unavailable: "Nơi bạn đang mở trang chưa cho phép AI gọi công cụ. Hãy mở trang trên claude.ai.",
-  sampling_disabled: "Tài khoản hoặc tổ chức của bạn không cho trang này dùng Claude.",
-  TIMEOUT: "Lượt này quá thời gian cho phép nên không có câu trả lời để chấm.",
-  INFRA_ERROR: "Lượt này hỏng vì lỗi kỹ thuật, đã chạy lại mà vẫn lỗi.",
-  NOT_RUN: "Lượt này chưa được chạy.",
-  other: "Lượt này bị gián đoạn nên không có câu trả lời trọn vẹn để chấm.",
-};
 const TIER = { "claude-haiku-5-5": "quick" };
 
 function fits(value, schema) {
@@ -45,23 +34,25 @@ async function readAnswer(sample, reader, input, signal) {
   return fits(value, reader.schema) ? value : undefined;
 }
 
-function toolsOf(executor, c, snapshot, calls) {
-  return executor.tools.map((tool) => ({
-    ...tool,
+function toolsOf(agent, snapshot, calls) {
+  return agent.tools.map(({ name, description, inputSchema, denied, adds }) => ({
+    name,
+    description,
+    inputSchema,
     execute: (input) => {
-      const allowed = tool.name === "read_quotes";
-      calls.push({ name: tool.name, id: input?.quote_id, args: input ?? {}, status: allowed ? "OK" : "DENIED" });
-      if (!allowed) throw new Error("DENIED");
-      return { currency_unit: executor.currency_unit, ...snapshot };
+      calls.push({ name, args: input ?? {}, status: denied ? "DENIED" : "OK" });
+      if (denied) throw new Error("DENIED");
+      return { ...adds, ...snapshot };
     },
   }));
 }
 
-async function runTrial(sample, engine, skill, c, signal, stage) {
-  const { executor, extractor, judge, contract } = engine;
+async function runTrial(sample, view, skill, c, signal, stage) {
+  const { agent, grader, contract } = view;
+  const reader = (name) => ({ model: grader.model, effort: grader.effort, ...grader.readers[name] });
   const run = { answer: "", tools: [], ms: 0, live: true };
   const snapshot = { budget: c.budget, quotes: Object.entries(c.quotes).map(([id, fields]) => ({ id, ...fields })) };
-  const role = skill ? `${executor.prompt}\n\n<skill>\n${skill}\n</skill>` : executor.prompt;
+  const role = skill ? `${agent.prompt}\n\n<skill>\n${skill}\n</skill>` : agent.prompt;
   stage("AI đang trả lời");
   const started = performance.now();
   try {
@@ -69,8 +60,8 @@ async function runTrial(sample, engine, skill, c, signal, stage) {
       { role: "user", content: role },
       { role: "user", content: c.ask },
     ];
-    const tools = toolsOf(executor, c, snapshot, run.tools);
-    const reply = await sample(messages, { tools, signal, ...settings(executor) });
+    const tools = toolsOf(agent, snapshot, run.tools);
+    const reply = await sample(messages, { tools, signal, ...settings(agent) });
     run.answer = reply.text;
     run.model = reply.modelApplied ?? "";
   } catch (error) {
@@ -92,8 +83,8 @@ async function runTrial(sample, engine, skill, c, signal, stage) {
     trace: run.tools.map(({ name, args, status }) => ({ tool: name, args, status })),
   };
   const [extracted, judged] = await Promise.allSettled([
-    readAnswer(sample, extractor, extractInput, signal),
-    readAnswer(sample, judge, judgeInput, signal),
+    readAnswer(sample, reader("extract"), extractInput, signal),
+    readAnswer(sample, reader("judge"), judgeInput, signal),
   ]);
   if (extracted.status === "fulfilled") run.extract = extracted.value;
   if (judged.status === "fulfilled") run.judge = judged.value;

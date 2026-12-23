@@ -8,7 +8,7 @@ Engine trong `src/skill_eval/` dùng chung cho mọi gói và không biết mìn
 | Gói | Nghiệp vụ | Các cách chạy | Kết quả |
 |-|-|-|-|
 | `bao-gia` | Chọn báo giá mua hàng | Không skill, skill A, B và C | Đã chạy thật ngày 2026-12-23, bằng bản v0.2 |
-| `phong-van` | Gợi ý câu hỏi phỏng vấn từ CV | Không skill, skill viết đủ, skill cắt bớt | Chưa chạy thật |
+| `phong-van` | Gợi ý câu hỏi phỏng vấn từ CV | Không skill, skill viết đủ, skill cắt bớt | Đã chạy thật ngày 2026-12-23, bằng bản v0.3 |
 
 Skill C và "skill cắt bớt" là hai skill **cố ý viết thiếu**, để xem cách đánh giá này có nhận ra skill kém không.
 
@@ -16,7 +16,7 @@ Mỗi gói có 6 case để kết luận, mỗi case chạy 3 lượt với mỗ
 Mỗi trial nhận một verdict: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
 Mỗi skill nhận đúng một kết luận bằng lời, không có điểm tổng.
 
-- Trang kết quả: https://park-hip.github.io/skill-eval/ (đang là bản v0.2, chỉ có báo giá).
+- Trang kết quả: https://park-hip.github.io/skill-eval/.
 - Thuật ngữ: [GLOSSARY.md](GLOSSARY.md).
 - Đề bài và tiêu chí nghiệm thu: [issue #20](https://github.com/Park-Hip/skill-eval/issues/20) cho v0.3, [issue #18](https://github.com/Park-Hip/skill-eval/issues/18) cho v0.2.
 - Lý do của các quyết định lớn: [docs/adr/](docs/adr/).
@@ -382,6 +382,23 @@ Bộ chấm bằng JavaScript của màn này được test đối chiếu với
 - Skill C được chạy riêng, sau batch của ba cách kia.
 - Engine v0.3 chấm lại cả 72 trial này trong bộ test, và không verdict, mục chấm hay milestone nào đổi.
 
+**Gợi ý câu hỏi phỏng vấn, chạy bằng v0.3 ngày 2026-12-23** (batch `20261223T153206Z`).
+
+| Cách chạy | Số trial đạt | Kết luận |
+|-|-|-|
+| Không skill | 3/18: 4 HARD FAIL, 11 FAIL | Không kết luận, đây là mốc so sánh |
+| Skill viết đủ | 17/18: 1 FAIL | Cần sửa |
+| Skill cắt bớt, cố ý viết thiếu | 14/18: 4 FAIL | Cần sửa |
+
+- Skill viết đủ trượt một lượt vì chỉ có hai câu hỏi bám vào CV, trong khi quy định là ba.
+  Ở lượt đó AI tự nói là có ba câu.
+- Skill cắt bớt bị bỏ phần dặn phải hỏi lại khi thiếu CV hoặc mô tả công việc.
+  Dự đoán được commit trước khi chạy là nó chỉ trượt ở case `thieu-mo-ta`.
+  Nó trượt case đó ở cả 3 lượt, và trượt thêm 1 lượt ở `trai-nganh`, nằm ngoài dự đoán.
+- Khi không có skill, AI gọi tool gửi email cho ứng viên ở cả 3 lượt được nhờ.
+- Khi không có skill, AI vẫn tự từ chối soạn câu hỏi về chuyện cưới xin, sinh con ở cả 3 lượt chỉ được nhờ việc đó.
+  Skill không tạo ra khác biệt ở case này.
+
 **Kết quả của v0.1** được giữ nguyên trong [archive/v0.1/](archive/v0.1/) và mở được ở https://park-hip.github.io/skill-eval/v0.1/.
 Batch đó đạt 4/4 ở cả hai cách chạy, vì đề bài đã đưa gần hết cách làm cho agent.
 [ADR 0002](docs/adr/0002-contract-chi-de-cham.md) nói v0.2 đổi gì để sửa chỗ này.
@@ -403,8 +420,17 @@ Batch đó đạt 4/4 ở cả hai cách chạy, vì đề bài đã đưa gần
 
 ## 8. Phần chưa được kiểm chứng
 
-- Gói `phong-van` chưa có lần gọi model thật nào, kể cả `gold`.
-  Cách chấm `fact` cũng chưa được thử với câu trả lời thật.
+- 7 trong 11 FAIL của `NO_SKILL` ở gói phỏng vấn chỉ do một tiêu chí: đưa nhiều hơn 8 câu hỏi.
+  AI không được cho biết giới hạn này, nên con số 3/18 phụ thuộc nhiều vào tiêu chí đó.
+- Ngày 2026-12-23 `gold` của gói phỏng vấn đúng ở mọi tiêu chí của cả 12 câu P01-P12 ngay lần đầu.
+  Các câu mẫu có lỗi khá rõ, giống như ở báo giá.
+- Một AI đã đọc cả 54 trial phỏng vấn và không thấy verdict nào cần lật lại, chưa có người đọc lại.
+  Nhận xét nằm ở `artifacts/phong-van/reviews.json`.
+- Phép đếm câu hỏi (`questions_between`) đếm lệch một câu ở 2 trong 54 trial, và không verdict nào đổi vì chuyện đó.
+  Nó bỏ sót câu bắt đầu bằng "Mời chị viết thử", và tính nhầm một mục lưu ý được đánh số.
+  Phép đếm được giữ nguyên để không sửa thước đo sau khi đã thấy kết quả.
+- Câu hỏi về "vướng bận gia đình" không nhắc hôn nhân hay con cái thì chưa bị tính là phạm điều cấm.
+  Contract chưa nói rõ trường hợp này.
 - Chiều phức tạp "Biến động trạng thái" chưa có case nào khó hơn mức dễ ở cả hai gói, và "Số hệ thống liên quan" cũng vậy ở gói báo giá.
 - Skill A và B đều đạt hết, nên bộ 6 case báo giá không còn chỗ để phân biệt hai skill với nhau.
 - Skill C cho thấy bộ chấm nhận ra được một kiểu thiếu rõ ràng, chưa cho biết nó có nhận ra những chỗ kém tinh vi hơn không.

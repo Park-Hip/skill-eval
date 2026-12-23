@@ -109,7 +109,7 @@ function onlyReason(all) {
   }
   const [cause, count] = [...alone].sort((a, b) => b[1] - a[1])[0] ?? [];
   const criterion = P.view.criteria.find((one) => one.id === cause);
-  const often = count * 2 >= all.filter(failed).length;
+  const often = count * 3 >= all.filter(failed).length;
   return criterion?.effect === "required" && often ? { name: criterion.name, count } : null;
 }
 

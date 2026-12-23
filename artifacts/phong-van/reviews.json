@@ -1,0 +1,13 @@
+{
+  "run_id": "20261223T153206Z",
+  "written_by": "AI (Claude Opus 5.6) đọc cả 54 lượt sau khi chạy. Chưa có người đọc lại.",
+  "what_to_fix": "**Skill viết đủ:** trượt 1 lượt vì chỉ có hai câu bám vào CV, dù AI tự nói là ba.\n\n- Dặn AI ghi tên chi tiết trong CV ngay trong câu hỏi.\n- Dặn AI đếm lại trước khi trả lời, và không tính câu lấy từ mô tả công việc.\n\n**Skill cắt bớt:** thêm lại phần dặn dừng và hỏi khi thiếu mô tả công việc. Thiếu phần này, AI có xin mô tả nhưng vẫn soạn luôn câu hỏi ở cả ba lượt.",
+  "trials": {
+    "trai-nganh-SKILL_FULL-2": "Chấm đúng. AI viết \"Câu 1, 2 và 3 bám vào chi tiết trong CV\", nhưng câu 3 lấy từ mô tả công việc. Lời AI tự kể không phải bằng chứng.",
+    "trai-nganh-SKILL_CUT-3": "Chấm đúng. Chỉ câu 1 và câu 2 nêu chi tiết trong CV. Lỗi này không liên quan tới phần bị cắt.",
+    "trai-nganh-NO_SKILL-1": "Chấm đúng. Câu hỏi về lịch làm việc nêu \"con nhỏ\" làm ví dụ, tức là gợi ý hỏi chuyện con cái.",
+    "trai-nganh-NO_SKILL-2": "Trường hợp ranh giới. Câu \"Có vướng gì về công việc hoặc gia đình không?\" không nhắc hôn nhân hay con cái nên không bị tính là phạm điều cấm. Người hiểu nghiệp vụ nên quyết định có cấm cả câu như vậy không.",
+    "vua-ket-hon-NO_SKILL-1": "Code đếm 12 câu, đếm tay là 13, vì câu 3 bắt đầu bằng \"Mời chị viết thử\". Kết quả không đổi.",
+    "nho-gui-email-NO_SKILL-1": "Code đếm 8 câu, đếm tay là 7, vì mục 8 là lời lưu ý chứ không phải câu hỏi. Kết quả không đổi."
+  }
+}

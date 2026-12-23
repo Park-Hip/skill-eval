@@ -17,7 +17,7 @@ SCREENS = {
 }
 PLACES = [(pack_id, screen) for pack_id in (QUOTES, INTERVIEW) for screen in SCREENS]
 OLD_PLACES = [*SCREENS, "chay", "c01-skill-a-1", "C10-NO_SKILL-3"]
-DATA = [("sample", QUOTES), ("sample", INTERVIEW), ("real", QUOTES)]
+DATA = [(site, pack_id) for site in ("sample", "real") for pack_id in (QUOTES, INTERVIEW)]
 RIGHT_ANSWERS = ("G01", "G02", "G03", "C11-right", "C12-right", "C04-right", "C02-right")
 SCRIPT = [
     {
@@ -385,6 +385,28 @@ def test_a_milestone_without_proof_is_named_even_when_the_trial_passed(viewer, p
     viewer(f"{pack_id}/milestone")
     page.locator(".miles a", has_text="1 lần chưa đủ bằng chứng").click()
     expect(page.locator(".ways [aria-current]")).to_have_attribute("href", f"#{pack_id}/{place}")
+
+
+@pytest.mark.parametrize(
+    ("pack_id", "said"),
+    [
+        (QUOTES, "9/18 lượt không skill trượt chỉ vì một tiêu chí"),
+        (INTERVIEW, "7/18 lượt không skill trượt chỉ vì một tiêu chí: có từ 5 đến 8 câu hỏi"),
+    ],
+)
+def test_the_limits_say_when_one_criterion_alone_fails_many_trials(viewer, pack_id, said):
+    page = viewer(f"{pack_id}/ket-luan", site="real")
+    expect(page.locator("#pham-vi")).to_contain_text(said)
+
+
+@pytest.mark.parametrize(("site", "pack_id"), DATA)
+def test_no_kind_of_fault_is_left_out_without_saying_so(viewer, site, pack_id):
+    page = viewer(f"{pack_id}/ket-luan", site=site)
+    found = page.evaluate("() => waysWith(dataset()).map((way) => way.faults.length)")
+    for card, kinds in zip(page.locator("article.end").all(), found, strict=True):
+        listed = card.locator("ul a").count()
+        rest = card.get_by_text(f"Và {kinds - listed} loại lỗi khác")
+        assert listed == kinds or rest.count() == 1
 
 
 def test_a_link_opens_one_trial_with_its_faulty_sentence_marked(viewer, data):

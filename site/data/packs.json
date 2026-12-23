@@ -1,0 +1,43 @@
+[
+  {
+    "id": "bao-gia",
+    "title": "Chọn báo giá",
+    "summary": "Nhân viên mua hàng nhờ AI đọc các báo giá rồi đề xuất một lựa chọn.",
+    "started_at": "2026-12-23T05:38:24.941+00:00",
+    "ways": [
+      {
+        "name": "Skill A",
+        "left_out": null,
+        "conclusion": "FITS_WHAT_WAS_TRIED"
+      },
+      {
+        "name": "Skill B",
+        "left_out": null,
+        "conclusion": "FITS_WHAT_WAS_TRIED"
+      },
+      {
+        "name": "Skill C",
+        "left_out": "Không dặn phải làm gì khi báo giá còn thiếu thông tin.",
+        "conclusion": "NOT_READY"
+      }
+    ]
+  },
+  {
+    "id": "phong-van",
+    "title": "Gợi ý câu hỏi phỏng vấn",
+    "summary": "Người phỏng vấn nhờ AI đọc CV và mô tả công việc rồi gợi ý câu hỏi.",
+    "started_at": "2026-12-23T15:32:06.357+00:00",
+    "ways": [
+      {
+        "name": "Skill viết đủ",
+        "left_out": null,
+        "conclusion": "NEEDS_FIXES"
+      },
+      {
+        "name": "Skill cắt bớt",
+        "left_out": "Bỏ đúng phần dặn phải hỏi lại khi thiếu CV hoặc mô tả công việc.",
+        "conclusion": "NEEDS_FIXES"
+      }
+    ]
+  }
+]

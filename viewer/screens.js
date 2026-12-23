@@ -68,6 +68,13 @@ const faultLink = (fault) => {
   return `<li><a href="${link(first)}">${esc(fault.text)}</a><span class="soft">${fault.hits.length} lượt</span></li>`;
 };
 
+function faultList(faults) {
+  if (!faults.length) return "";
+  const shown = faults.length > 4 ? faults.slice(0, 3) : faults;
+  const rest = faults.length - shown.length;
+  return `<ul class="small">${each(shown, faultLink)}${rest ? `<li class="soft">Và ${rest} loại lỗi khác</li>` : ""}</ul>`;
+}
+
 function card(d) {
   const trying = current() === TRIED;
   return (r) => {
@@ -75,7 +82,7 @@ function card(d) {
     const thin = `Mới thử ${d.cases.length} tình huống. Để kết luận phù hợp cần đủ ${concluding} tình huống, mỗi tình huống ${P.view.repeats} lượt.`;
     const title = r.base ? "Mốc so sánh" : trying ? "Chưa phải kết luận" : CONCLUSION[r.v];
     const tone = r.base ? "base" : trying ? "" : r.v;
-    return `<article class="end ${tone}"><span>${esc(r.name)}${r.cut ? `, ${lower(CUT)}` : ""}</span><b>${title}</b><p>${percent(r.passed, r.total)} đạt</p>${r.base ? '<p class="small">AI chưa được cho biết quy định công ty.</p>' : ""}${r.thin && !r.base && !trying ? `<p class="small">${thin}</p>` : ""}${r.faults.length ? `<ul class="small">${each(r.faults.slice(0, 3), faultLink)}</ul>` : ""}${r.cut && !trying ? `<button class="link small" data-do="open" data-v="phep-thu-${r.id}">Vì sao có skill này?</button>` : ""}</article>`;
+    return `<article class="end ${tone}"><span>${esc(r.name)}${r.cut ? `, ${lower(CUT)}` : ""}</span><b>${title}</b><p>${percent(r.passed, r.total)} đạt</p>${r.base ? '<p class="small">AI chưa được cho biết quy định công ty.</p>' : ""}${r.thin && !r.base && !trying ? `<p class="small">${thin}</p>` : ""}${faultList(r.faults)}${r.cut && !trying ? `<button class="link small" data-do="open" data-v="phep-thu-${r.id}">Vì sao có skill này?</button>` : ""}</article>`;
   };
 }
 
@@ -228,7 +235,7 @@ function advice() {
   const { what_to_fix: text, written_by: writer } = P.reviews;
   if (!text) return "";
   const by = writer ? `<p class="small soft">Người viết: ${esc(writer)}</p>` : "";
-  return fold("de-nghi", "Nên sửa gì ở skill?", "Đề nghị của người đánh giá.", `${by}<div class="wide-text ans">${markdown(text)}</div>`);
+  return fold("de-nghi", "Nên sửa gì ở skill?", "Đề nghị sau khi đọc lại các lượt.", `${by}<div class="wide-text ans">${markdown(text)}</div>`);
 }
 
 function origins(meta) {
@@ -360,7 +367,7 @@ function evidence(open) {
     return `<option value="${link({ way: same, c: one, n: 0 })}"${one === c ? " selected" : ""}>${esc(one.name)}</option>`;
   };
   const tab = (w) => `<li class="${w.id === way ? "on" : ""}"><span>${heading(w)}</span>${runsCell(d, w.id, c, open)}</li>`;
-  const note = run.note ? `<div class="note small"><b>Nhận xét của người đánh giá</b><p>${esc(run.note)}</p></div>` : "";
+  const note = run.note ? `<div class="note small"><b>Nhận xét khi đọc lại</b><p>${esc(run.note)}</p>${P.reviews.written_by ? `<p class="soft">Người viết: ${esc(P.reviews.written_by)}</p>` : ""}</div>` : "";
   const source = P.own?.source(c) ?? sourceTexts(c);
   return `${head(title, "Chọn tình huống, rồi bấm vào một dấu để đọc lượt chạy đó.")}${current() === TRIED ? dataNote(d) : ""}
     <label class="f1 which">Tình huống<select id="which">${each(d.cases.filter((one) => has(one).length), option)}</select></label>
