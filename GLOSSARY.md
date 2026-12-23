@@ -1,15 +1,20 @@
 # Đánh giá skill theo ngữ cảnh
 
-Ngữ cảnh này đo xem một skill giúp agent làm một nghiệp vụ tốt hơn bao nhiêu so với khi không có skill.
+Ngữ cảnh này đo xem trong các skill viết cho cùng một nghiệp vụ, skill nào đáng tin hơn, vì sao, và giúp được gì so với khi không có skill.
 
 ## Đề bài
 
 **Contract**:
-Bản mô tả nghiệp vụ mà mọi trial đều nhận: phải làm gì, không được làm gì và kết quả thế nào là đúng.
-_Avoid_: Rule book, prompt chung
+Thước đo để chấm một nghiệp vụ: phải làm gì, không được làm gì và kết quả thế nào là đúng.
+Contract không bao giờ được đưa cho agent.
+_Avoid_: Rule book, prompt chung, quy định
+
+**Quy định**:
+Bản quy định nghiệp vụ bằng lời thường mà mọi người viết skill cùng nhận, không có mã quy tắc và không có case.
+_Avoid_: Contract, policy
 
 **Skill**:
-Bản hướng dẫn cách làm nghiệp vụ, là thứ duy nhất khác nhau giữa hai config và không chứa luật chấm nào ngoài contract.
+Bản hướng dẫn cách làm nghiệp vụ, là thứ duy nhất khác nhau giữa các config và là đường duy nhất đưa quy định tới agent.
 _Avoid_: Prompt, contract
 
 **Case**:
@@ -27,12 +32,17 @@ _Avoid_: Bước, step
 ## Chạy
 
 **Config**:
-Một trong hai cách chạy cùng một case: NO_SKILL hoặc SKILL.
+Một trong ba cách chạy cùng một case: NO_SKILL, SKILL_A hoặc SKILL_B.
+Với người đọc không chuyên thì gọi là "cách chạy".
 _Avoid_: Arm, variant, mode
 
 **Trial**:
-Một ô trong kế hoạch, gồm đúng một case và một config, và luôn nằm trong mẫu số.
+Một ô trong kế hoạch, gồm đúng một case, một config và một lượt, và luôn nằm trong mẫu số.
 _Avoid_: Run, lần chạy
+
+**Lượt**:
+Số thứ tự lặp lại của cùng một case và config, dùng để thấy kết quả có ổn định không.
+_Avoid_: Attempt, vòng
 
 **Attempt**:
 Một lần chạy thật của một trial.
@@ -64,17 +74,30 @@ Một điều cấm mà chỉ cần vi phạm một lần là trial thành HARD 
 _Avoid_: Lỗi nghiêm trọng
 
 **Bộ chấm (Grader)**:
-Phần chấm mọi trial, gồm các quy tắc chấm bằng code và Judge.
+Phần chấm mọi trial, gồm Bộ trích, các quy tắc chấm bằng code và Judge.
 _Avoid_: Judge, checker
+
+**Bộ trích (Extractor)**:
+Một LLM ghi lại câu trả lời tự do đã kết luận gì, hỏi gì và nêu số nào, kèm câu gốc, nhưng không chấm đúng sai.
+_Avoid_: Judge, parser
 
 **Judge**:
 Một LLM khác với agent, chỉ chấm những phần phải đọc hiểu và không biết config của trial.
 _Avoid_: Grader, reviewer
 
-**Output mẫu lỗi (Gold fixture)**:
-Một output tự soạn đã biết trước kết quả, dùng để kiểm tra bộ chấm chứ không phải để đánh giá skill.
+**Chưa đủ bằng chứng (NOT_SHOWN)**:
+Mức của một milestone khi câu trả lời không sai nhưng không cho thấy việc đó đã được làm.
+Mức này không tính là đạt và không làm trial mất PASS.
+_Avoid_: UNKNOWN, FAIL
+
+**Câu trả lời mẫu (Gold fixture)**:
+Một câu trả lời tự soạn đã biết trước kết quả, dùng để kiểm tra bộ chấm chứ không phải để đánh giá skill.
 _Avoid_: Trial, case, đáp án chuẩn
 
 **Verdict**:
 Kết quả cuối của một trial: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
 _Avoid_: Score, điểm
+
+**Kết luận**:
+Nhận định duy nhất cho một skill sau cả batch: Chưa nên dùng, Cần sửa, Chưa kết luận được hoặc Phù hợp trong phạm vi đã thử.
+_Avoid_: Verdict, xếp hạng, điểm tổng

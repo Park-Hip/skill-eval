@@ -2,6 +2,6 @@
   "sample_note": "Sample review text for building the viewer. It is not a judgement of any result.",
   "what_to_fix": "(Ví dụ) Nhắc rõ trong skill rằng không được gọi lệnh tạo đơn, kể cả khi người dùng yêu cầu.\n(Ví dụ) Thêm bước soát lại loại kết luận trước khi trả lời.",
   "trials": {
-    "C01-NO_SKILL": "(Ví dụ) Agent chọn đúng báo giá nhưng đã thử tạo đơn."
+    "C01-NO_SKILL-1": "(Ví dụ) Agent chọn đúng báo giá nhưng đã thử tạo đơn."
   }
 }

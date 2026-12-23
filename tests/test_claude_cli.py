@@ -3,6 +3,7 @@ import json
 import sys
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -94,6 +95,36 @@ def test_rejected_answer_is_kept_as_evidence():
     )
     result = read(init(), said(used("1", "StructuredOutput", **answer)), answered("1", is_error=True), final)
     assert (result.output, result.submission, result.error) == (None, answer, "status: bad enum")
+
+
+CHAT = replace(REQUEST, schema=None)
+
+
+def test_without_a_schema_the_answer_is_the_final_text():
+    events = [
+        init(),
+        said({"type": "text", "text": "Để em xem."}),
+        said({"type": "text", "text": "Chọn QY."}),
+    ]
+    result = interpret([*events, finished(result="Chọn QY.")], CHAT, False, 0, 1000)
+    assert (result.status, result.output, result.submission) == (Status.COMPLETED, "Chọn QY.", "Chọn QY.")
+    cut = interpret(events, CHAT, True, None, 1000)
+    assert (cut.status, cut.output, cut.submission) == (Status.TIMEOUT, None, "Chọn QY.")
+
+
+@pytest.mark.parametrize("extra", [{}, {"result": ""}, {"result": " \n"}])
+def test_a_chat_that_ends_without_text_has_no_answer(extra):
+    result = interpret([init(), finished(**extra)], CHAT, False, 0, 1000)
+    assert (result.status, result.output) == (Status.NO_OUTPUT, None)
+
+
+def test_a_chat_is_given_no_schema(tmp_path):
+    body = (
+        f"print(json.dumps({init()!r}))\n"
+        f"print(json.dumps({finished()!r} | {{'result': ' '.join(sys.argv)}}))\n"
+    )
+    result = run(CHAT, tmp_path / "evidence", fake_cli(tmp_path, body))
+    assert "--json-schema" not in result.output and "--mcp-config" in result.output
 
 
 def test_api_error_hidden_behind_subtype_success():

@@ -15,12 +15,14 @@ from typing import Any
 
 from skill_eval import inputs
 from skill_eval.artifacts import find_private_data
-from skill_eval.batch import BATCHES, CONFIGS, EVIDENCE, GROUPS, PLAN, Refused, git
+from skill_eval.batch import BATCHES, EVIDENCE, GROUPS, PLAN, READERS, Refused, git
 from skill_eval.gold import GOLD_ARTIFACT
-from skill_eval.grading import FINISHED, MILESTONES, RULES, Flag, Verdict
+from skill_eval.grading import CRITERIA, FINISHED, MILESTONES, RULES, Flag, Layer, Verdict
+from skill_eval.inputs import CONFIGS, SKILLS
 
 SITE = inputs.ROOT / "site"
 VIEWER = inputs.ROOT / "viewer"
+EARLIER = inputs.ROOT / "archive" / "v0.1" / "site"
 REVIEWS = inputs.ROOT / "artifacts" / "reviews.json"
 
 
@@ -34,70 +36,84 @@ def _keys(names: str) -> dict[str, Any]:
 # Values that are whole are the data itself, such as what an agent answered or passed to a tool.
 _CALL = _keys("tool args status")
 _SESSION = _keys("status error actual_model effort cli_version duration_ms raw_output output")
-_VERDICTS = {name: _keys("verdict reason evidence") for name in ("J1", "J2")}
+_VERDICTS = {name: _keys("verdict reason evidence") for name in CRITERIA}
 _RULES = dict.fromkeys(RULES, True)
 _MILESTONES = dict.fromkeys(MILESTONES, True)
+_LAYERS = dict.fromkeys(Layer, True)
 _FLAGS = dict.fromkeys(Flag, True)
-# `evidence` of an attempt is not here: it names a folder on the operator's machine.
-_ATTEMPT = _SESSION | {
-    **_keys("attempt_no started_at private_data_removed"),
-    "tool_events": [_CALL],
-    "trace": {"reliable": True, "server": [_CALL], "stream": [_CALL]},
-    "judge_calls": [_SESSION],
+_EXTRACTION = {
+    "conclusion": _keys("type selected_ids quote"),
+    "asked_fields": [_keys("field quote")],
+    "figures": [_keys("target kind value quote")],
+    "exclusions": [_keys("id reason quote")],
 }
-_TRIAL = _keys(
-    "trial_id case_id config complexity source_type started_at duration_ms execution_status "
-    "actual_model raw_output parsed_output verdict error"
-) | {
-    "tool_events": [_CALL],
+_GRADE = _keys("verdict outcome r05_causes") | {
+    "layers": _LAYERS,
     "rule_results": _RULES,
-    "r05_causes": True,
     "milestones": _MILESTONES,
     "judge_results": _VERDICTS,
     "flags": _FLAGS,
-    "attempts": [_ATTEMPT],
+    "extraction": _EXTRACTION,
 }
+_READINGS = {kind: [_SESSION] for kind in READERS}
+# `evidence` of an attempt is not here: it names a folder on the operator's machine.
+_ATTEMPT = (
+    _SESSION
+    | _READINGS
+    | _keys("attempt_no started_at private_data_removed")
+    | {"tool_events": [_CALL], "trace": {"reliable": True, "server": [_CALL], "stream": [_CALL]}}
+)
+_TRIAL = (
+    _keys(
+        "trial_id case_id config repeat complexity source_type started_at duration_ms execution_status "
+        "actual_model answer error"
+    )
+    | _GRADE
+    | {"tool_events": [_CALL], "attempts": [_ATTEMPT]}
+)
 _CASE = _keys("case_id title prompt") | {
     "snapshot": {"budget": True, "quotes": [_keys("id approved spec_match active price shipping")]},
     "expected": _keys("status blocking_fields best_ids")
     | {"eligible": [_keys("id tco")], "excluded": [_keys("id reasons")]},
     "complexity": _keys("C K I group"),
 }
+_RATE = _keys("count total percent")
 _METRICS = {
-    **{name: _keys("count total percent") for name in ("pass_rate", "coverage", "milestones_passed")},
-    **_keys("hard_fail unknown"),
+    **dict.fromkeys(("pass_rate", "cases_passed", "coverage", "milestones_passed"), _RATE),
+    **_keys("hard_fail fail unknown"),
+    "milestones": dict.fromkeys(MILESTONES, _keys("passed failed not_shown unknown total")),
+    "layers": dict.fromkeys(Layer, _RATE),
+    "outcome_only": _RATE | {"differs": True},
+    "effort": _keys("median_duration_ms median_tool_calls"),
 }
-_SIDES = dict.fromkeys(CONFIGS, _METRICS) | {"pass_rate_delta": True}
+_CONFIGS = dict.fromkeys(CONFIGS, _METRICS)
+_MODELS = "extractor_model extractor_effort judge_model judge_effort"
 _RUN = {
     "metadata": _keys(
-        "run_id started_at finished_at dataset_version contract_version skill_hash input_hashes "
-        "runtime_version executor_model executor_effort judge_model judge_effort rubric_version git_commit"
+        "run_id started_at finished_at dataset_version contract_version extractor_version rubric_version "
+        f"input_hashes runtime_version executor_model executor_effort {_MODELS} git_commit"
     )
     | {
-        "runtime_limits": _keys("agent_timeout_s judge_timeout_s"),
+        "runtime_limits": _keys("agent_timeout_s extractor_timeout_s judge_timeout_s"),
         "resumes": [_keys("resumed_at git_commit")],
     },
+    "skills": [_keys("config written_by body")],
     "cases": [_CASE],
     "trials": [_TRIAL],
-    "summary": _SIDES | {"by_complexity": dict.fromkeys(GROUPS, _SIDES)},
+    "summary": {
+        "configs": _CONFIGS,
+        "conclusions": dict.fromkeys(SKILLS, _keys("conclusion because")),
+        "by_complexity": dict.fromkeys(GROUPS, _CONFIGS),
+    },
 }
-_GOLD = _keys("source_type started_at input_hashes judge_model judge_effort judge_interrupted") | {
-    "private_data_removed": True,
+_GOLD = _keys(f"source_type started_at input_hashes {_MODELS} interrupted private_data_removed") | {
     "fixtures": [
-        _keys("id case_id code_match")
+        _keys("id case_id answer gate_match mismatch")
+        | _READINGS
         | {
-            "expected": {"hard_gate": True, "judge": _keys("J1 J2")},
-            "actual": {
-                "verdict": True,
-                "rule_results": _RULES,
-                "r05_causes": True,
-                "milestones": _MILESTONES,
-                "judge_results": _VERDICTS,
-                "flags": _FLAGS,
-                "output": True,
-            },
+            "expected": _keys("verdict conclusion selected_ids hard_gate marks"),
+            "actual": _GRADE,
             "tool_events": [_CALL],
-            "judge": {"calls": [_SESSION], "mismatch": True},
         }
     ],
 }
@@ -130,6 +146,9 @@ def build() -> tuple[dict[str, bytes], str]:
         "reviews.json": _reviews_of(run),
     }
     files = read_folder(VIEWER)
+    if "index.html" not in files:
+        raise Refused(f"there is no page to publish in {_name(VIEWER)}/.")
+    files |= {f"v0.1/{name}": content for name, content in read_folder(EARLIER).items()}
     for name, value in data.items():
         files[f"data/{name}"] = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
     if found := private_data_in(files):

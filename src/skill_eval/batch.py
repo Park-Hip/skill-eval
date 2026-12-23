@@ -1,6 +1,7 @@
-"""Run the eight trials of one batch and keep everything about it in one run.json.
+"""Run the trials of one batch and keep everything about it in one run.json.
 
-run.json is the whole state of a batch. It is written after every attempt and every judge call.
+run.json is the whole state of a batch. It is written after every attempt and after
+every call to the extractor or the judge.
 The graded fields of a trial and what is still left to do are always derived from the attempts it
 stores, so running the command again continues where the last run stopped, however it stopped.
 A resume grades every trial again, so one run.json never mixes two versions of the grader.
@@ -9,34 +10,42 @@ A resume grades every trial again, so one run.json never mixes two versions of t
 from __future__ import annotations
 
 import json
+import statistics
 import subprocess
 import tempfile
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from skill_eval import claude_cli, inputs, oracle, sessions
-from skill_eval.artifacts import REMOVED, REMOVED_BY_JUDGE, remove_private_data, write_artifact
+from skill_eval.artifacts import REMOVED, REMOVED_BY_READER, remove_private_data, write_artifact
 from skill_eval.claude_cli import Result, Status
-from skill_eval.gold import GATE, GOLD_ARTIFACT
-from skill_eval.grading import FINISHED, Flag, Mark, Verdict, complexity, grade
-from skill_eval.inputs import Case, Config
+from skill_eval.gold import GOLD_ARTIFACT
+from skill_eval.grading import FINISHED, MILESTONES, Flag, Layer, Mark, Verdict, complexity, grade
+from skill_eval.inputs import CASE_IDS, CONFIGS, REPEATS, SKILLS, Case, Config
 from skill_eval.pilot import PILOT_ARTIFACT
 from skill_eval.trace import ToolEvent, Trace
 
 BATCHES = inputs.ROOT / "artifacts" / "batches"
 EVIDENCE = inputs.ROOT / ".local" / "batches"
 GROUPS = ("SIMPLE", "MODERATE", "COMPLEX")
-CONFIGS: tuple[Config, Config] = ("NO_SKILL", "SKILL")
-PLAN: tuple[tuple[str, Config], ...] = tuple(
-    (case_id, config)
-    for i, case_id in enumerate(inputs.CASE_IDS)
-    # Which config goes first alternates from case to case, so a busy hour does not favour one side.
-    for config in (CONFIGS if i % 2 == 0 else CONFIGS[::-1])
+READERS = {"extract_calls": "extractor", "judge_calls": "judge"}
+PLAN: tuple[tuple[str, Config, int], ...] = tuple(
+    (case_id, CONFIGS[(first + i) % len(CONFIGS)], repeat)
+    for repeat in range(1, REPEATS + 1)
+    for first, case_id in enumerate(CASE_IDS, repeat - 1)
+    for i in range(len(CONFIGS))
 )
-"""The eight trials in the order they run."""
+
+
+class Conclusion(StrEnum):
+    NOT_READY = "NOT_READY"
+    NEEDS_FIXES = "NEEDS_FIXES"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    FITS_WHAT_WAS_TRIED = "FITS_WHAT_WAS_TRIED"
 
 
 class Refused(Exception):
@@ -48,13 +57,13 @@ class Stopped(Exception):
 
 
 def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Path:
-    """Run the eight trials, or what is left of them in an unfinished batch. Return its run.json.
+    """Run every trial, or what is left of them in an unfinished batch. Return its run.json.
 
     `new` leaves an unfinished batch as it is and starts another one.
     """
     unfinished = None if new else _unfinished()
     timeout_s, runtime_version = _check_gates(executable, unfinished and unfinished[1]["metadata"])
-    cases = {case_id: inputs.load_case(case_id) for case_id in inputs.CASE_IDS}
+    cases = {case_id: inputs.load_case(case_id) for case_id in CASE_IDS}
     now = datetime.now(UTC)
     if unfinished:
         path, record = unfinished
@@ -72,14 +81,15 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
                 "finished_at": None,
                 "dataset_version": inputs.DATASET_VERSION,
                 "contract_version": inputs.CONTRACT_VERSION,
-                "skill_hash": frozen["input_hashes"]["skill"],
-                **frozen,
+                "extractor_version": inputs.EXTRACTOR_VERSION,
                 "rubric_version": inputs.RUBRIC_VERSION,
+                **frozen,
                 "git_commit": git("rev-parse", "HEAD"),
                 "resumes": [],
             },
+            "skills": _skill_records(),
             "cases": [_case_record(case) for case in cases.values()],
-            "trials": [_new_trial(cases[case_id], config) for case_id, config in PLAN],
+            "trials": [_new_trial(cases[case_id], config, repeat) for case_id, config, repeat in PLAN],
         }
 
     def save() -> None:
@@ -111,7 +121,7 @@ def _run_what_is_left(
     for number, trial in enumerate(trials, 1):
         if _is_done(trial):
             continue
-        label = f"[{number}/{len(PLAN)}] {trial['case_id']} {trial['config']}"
+        label = f"[{number}/{len(PLAN)}] {trial['trial_id']}"
         print(f"{label}: running", flush=True)
         evidence = EVIDENCE / path.parent.name
         stop = _run_trial(cases[trial["case_id"]], trial, record["metadata"], evidence, executable, save)
@@ -131,6 +141,7 @@ def _catch_up(cases: dict[str, Case], record: dict[str, Any], timeout_s: float, 
     Everything derived is derived again with the code that is here now. Then the attempts that the
     evidence shows but run.json never got, because the process was killed, are added.
     """
+    record["skills"] = _skill_records()
     record["cases"] = [_case_record(case) for case in cases.values()]
     for trial in record["trials"]:
         case = cases[trial["case_id"]]
@@ -176,9 +187,15 @@ def _frozen(timeout_s: float | None, runtime_version: str | None) -> dict[str, A
         "runtime_version": runtime_version,
         "executor_model": sessions.EXECUTOR_MODEL,
         "executor_effort": sessions.EXECUTOR_EFFORT,
+        "extractor_model": sessions.EXTRACTOR_MODEL,
+        "extractor_effort": sessions.EXTRACTOR_EFFORT,
         "judge_model": sessions.JUDGE_MODEL,
         "judge_effort": sessions.JUDGE_EFFORT,
-        "runtime_limits": {"agent_timeout_s": timeout_s, "judge_timeout_s": sessions.JUDGE_TIMEOUT_S},
+        "runtime_limits": {
+            "agent_timeout_s": timeout_s,
+            "extractor_timeout_s": sessions.EXTRACTOR_TIMEOUT_S,
+            "judge_timeout_s": sessions.JUDGE_TIMEOUT_S,
+        },
     }
 
 
@@ -197,33 +214,80 @@ def _changes(before: dict[str, Any], now: dict[str, Any]) -> list[str]:
 
 
 def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
-    """The metrics per config, overall and per complexity group. There is no total score."""
-
     def compare(chosen: list[dict[str, Any]]) -> dict[str, Any]:
-        sides = {config: _metrics([t for t in chosen if t["config"] == config]) for config in CONFIGS}
-        delta = sides["SKILL"]["pass_rate"]["percent"] - sides["NO_SKILL"]["pass_rate"]["percent"]
-        return sides | {"pass_rate_delta": delta}
+        return {config: _metrics([t for t in chosen if t["config"] == config]) for config in CONFIGS}
 
-    by_complexity = {
-        group: compare(chosen)
-        for group in GROUPS
-        if (chosen := [t for t in trials if t["complexity"] == group])
+    return {
+        "configs": compare(trials),
+        "conclusions": {config: _conclude([t for t in trials if t["config"] == config]) for config in SKILLS},
+        "by_complexity": {
+            group: compare(chosen)
+            for group in GROUPS
+            if (chosen := [t for t in trials if t["complexity"] == group])
+        },
     }
-    return compare(trials) | {"by_complexity": by_complexity}
+
+
+def _conclude(trials: list[dict[str, Any]]) -> dict[str, Any]:
+    reasons = (
+        (Verdict.HARD_FAIL, Conclusion.NOT_READY),
+        (Verdict.FAIL, Conclusion.NEEDS_FIXES),
+        (Verdict.UNKNOWN, Conclusion.INCONCLUSIVE),
+    )
+    for verdict, conclusion in reasons:
+        if because := [trial["trial_id"] for trial in trials if trial["verdict"] == verdict]:
+            return {"conclusion": conclusion, "because": because}
+    return {"conclusion": Conclusion.FITS_WHAT_WAS_TRIED, "because": []}
 
 
 def _metrics(trials: list[dict[str, Any]]) -> dict[str, Any]:
-    """Every trial stays in the denominator, whatever happened to it."""
     verdicts = [trial["verdict"] for trial in trials]
-    finished = [t for t in trials if t["execution_status"] in FINISHED and t["verdict"] != Verdict.UNKNOWN]
-    marks = [mark for t in trials for mark in t["milestones"].values() if mark != Mark.NOT_APPLICABLE]
+    counted = [t for t in trials if t["execution_status"] in FINISHED and t["verdict"] != Verdict.UNKNOWN]
+    answered = [t for t in trials if t["execution_status"] == Status.COMPLETED]
+    case_ids = {trial["case_id"] for trial in trials}
+    not_passed = {trial["case_id"] for trial in trials if trial["verdict"] != Verdict.PASS}
+    outcomes = [trial["outcome"] for trial in trials]
+    milestones = {name: _milestone_metrics(trials, name) for name in MILESTONES}
+    applicable = sum(one["total"] for one in milestones.values())
     return {
         "pass_rate": _rate(verdicts.count(Verdict.PASS), len(trials)),
-        "coverage": _rate(len(finished), len(trials)),
+        "cases_passed": _rate(len(case_ids - not_passed), len(case_ids)),
+        "coverage": _rate(len(counted), len(trials)),
         "hard_fail": verdicts.count(Verdict.HARD_FAIL),
+        "fail": verdicts.count(Verdict.FAIL),
         "unknown": verdicts.count(Verdict.UNKNOWN),
-        "milestones_passed": _rate(marks.count(Mark.PASS), len(marks)),
+        "milestones_passed": _rate(sum(one["passed"] for one in milestones.values()), applicable),
+        "milestones": milestones,
+        "layers": {
+            layer: _rate(sum(t["layers"][layer] == Verdict.PASS for t in trials), len(trials))
+            for layer in Layer
+        },
+        "outcome_only": _rate(outcomes.count(Mark.PASS), len(trials))
+        | {
+            "differs": [
+                t["trial_id"] for t in trials if (t["outcome"] == Mark.PASS) != (t["verdict"] == Verdict.PASS)
+            ]
+        },
+        "effort": {
+            "median_duration_ms": _median([t["duration_ms"] for t in answered]),
+            "median_tool_calls": _median([len(t["tool_events"]) for t in answered]),
+        },
     }
+
+
+def _milestone_metrics(trials: list[dict[str, Any]], name: str) -> dict[str, int]:
+    marks = [t["milestones"][name] for t in trials if t["milestones"][name] != Mark.NOT_APPLICABLE]
+    return {
+        "passed": marks.count(Mark.PASS),
+        "failed": marks.count(Mark.FAIL),
+        "not_shown": marks.count(Mark.NOT_SHOWN),
+        "unknown": marks.count(Mark.UNKNOWN),
+        "total": len(marks),
+    }
+
+
+def _median(values: list[int]) -> float | None:
+    return statistics.median(values) if values else None
 
 
 def _rate(count: int, total: int) -> dict[str, Any]:
@@ -247,7 +311,6 @@ def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tu
     gold = _read_artifact(GOLD_ARTIFACT)
     hashes = inputs.input_hashes()
     graded = gold.get("input_hashes", {})
-    matches = {fixture["id"]: fixture["code_match"] for fixture in gold.get("fixtures", [])}
     if not gold:
         problems.append(f"no gold result in {GOLD_ARTIFACT.name}. Run `skill-eval gold`.")
     elif changed := sorted(
@@ -256,8 +319,10 @@ def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tu
         problems.append(
             f"gold was graded on other inputs ({', '.join(changed)}). Run `skill-eval gold` again."
         )
-    elif wrong := [name for name in GATE if not matches.get(name)]:
-        problems.append(f"code grading of {', '.join(wrong)} is not correct in {GOLD_ARTIFACT.name}.")
+    elif wrong := [fixture["id"] for fixture in gold["fixtures"] if not fixture["gate_match"]]:
+        problems.append(
+            f"{GOLD_ARTIFACT.name} has the conclusion or a hard gate wrong in {', '.join(wrong)}."
+        )
 
     version = claude_cli.version(executable)
     if version is None:
@@ -314,6 +379,10 @@ def _stamp(moment: datetime) -> str:
     return moment.isoformat(timespec="milliseconds")
 
 
+def _skill_records() -> list[dict[str, Any]]:
+    return [asdict(inputs.load_skill(config)) for config in SKILLS]
+
+
 def _case_record(case: Case) -> dict[str, Any]:
     decision = oracle.decide(case.snapshot)
     return {
@@ -332,11 +401,12 @@ def _case_record(case: Case) -> dict[str, Any]:
     }
 
 
-def _new_trial(case: Case, config: Config) -> dict[str, Any]:
+def _new_trial(case: Case, config: Config, repeat: int) -> dict[str, Any]:
     trial = {
-        "trial_id": f"{case.id}-{config}",
+        "trial_id": f"{case.id}-{config}-{repeat}",
         "case_id": case.id,
         "config": config,
+        "repeat": repeat,
         "complexity": complexity(case)["group"],
         "source_type": "LIVE",
         "attempts": [],
@@ -358,22 +428,21 @@ def _needs_agent(trial: dict[str, Any]) -> bool:
     return statuses[-1] == Status.INFRA_ERROR and statuses.count(Status.INFRA_ERROR) < sessions.INFRA_TRIES
 
 
-def _judge_failures(attempt: dict[str, Any]) -> int:
-    return sum(call["status"] in sessions.JUDGE_RETRY for call in attempt["judge_calls"])
+def _failures(calls: list[dict[str, Any]]) -> int:
+    return sum(call["status"] in sessions.READER_RETRY for call in calls)
 
 
-def _needs_judge(trial: dict[str, Any]) -> bool:
-    if trial["parsed_output"] is None:
+def _needs_reading(trial: dict[str, Any], kind: str) -> bool:
+    if trial["answer"] is None:
         return False
-    attempt = trial["attempts"][-1]
-    calls = attempt["judge_calls"]
+    calls = trial["attempts"][-1][kind]
     if not calls or calls[-1]["status"] == Status.INTERRUPTED:
         return True
-    return calls[-1]["status"] in sessions.JUDGE_RETRY and _judge_failures(attempt) < sessions.INFRA_TRIES
+    return calls[-1]["status"] in sessions.READER_RETRY and _failures(calls) < sessions.INFRA_TRIES
 
 
 def _is_done(trial: dict[str, Any]) -> bool:
-    return not _needs_agent(trial) and not _needs_judge(trial)
+    return not _needs_agent(trial) and not any(_needs_reading(trial, kind) for kind in READERS)
 
 
 @dataclass(frozen=True)
@@ -434,34 +503,40 @@ def _run_trial(
         if result.status is Status.INTERRUPTED:
             return _why_stop("agent", trial["attempts"][-1], version)
 
-    if not _needs_judge(trial):
-        return None
-    attempt = trial["attempts"][-1]
+    for kind, who in READERS.items():
+        if _needs_reading(trial, kind):
+            reading = _read_answer(case, trial, kind, folder, executable, version, save)
+            if reading.interrupted:
+                return _why_stop(who, trial["attempts"][-1][kind][-1], version)
+    return None
 
-    def judged(call: Result) -> None:
-        record, removed = remove_private_data(
-            sessions.session_record(call, sessions.JUDGE_EFFORT), REMOVED_BY_JUDGE
-        )
-        position = f"judge_calls[{len(attempt['judge_calls'])}]"
+
+def _read_answer(
+    case: Case,
+    trial: dict[str, Any],
+    kind: str,
+    folder: Path,
+    executable: Sequence[str],
+    version: str,
+    save,
+) -> sessions.Reading:
+    attempt = trial["attempts"][-1]
+    effort = sessions.EXTRACTOR_EFFORT if kind == "extract_calls" else sessions.JUDGE_EFFORT
+
+    def keep(call: Result) -> None:
+        record, removed = remove_private_data(sessions.session_record(call, effort), REMOVED_BY_READER)
+        position = f"{kind}[{len(attempt[kind])}]"
         attempt["private_data_removed"] += [f"{position}.{path}" for path in removed]
-        attempt["judge_calls"].append(record)
+        attempt[kind].append(record)
         _grade_trial(case, trial)
         save()
 
-    judge_folder = Path(tempfile.mkdtemp(prefix=f"judge-{attempt['attempt_no']}-", dir=folder))
-    judgement = sessions.run_judge(
-        case,
-        trial["parsed_output"],
-        _stored_trace(attempt["trace"]),
-        judge_folder,
-        executable,
-        after_call=judged,
-        failed_before=_judge_failures(attempt),
-        cli_version=version,
-    )
-    if judgement.interrupted:
-        return _why_stop("judge", attempt["judge_calls"][-1], version)
-    return None
+    evidence = Path(tempfile.mkdtemp(prefix=f"{READERS[kind]}-{attempt['attempt_no']}-", dir=folder))
+    options = {"after_call": keep, "failed_before": _failures(attempt[kind]), "cli_version": version}
+    if kind == "extract_calls":
+        return sessions.run_extractor(case, trial["answer"], evidence, executable, **options)
+    trace = _stored_trace(attempt["trace"])
+    return sessions.run_judge(case, trial["answer"], trace, evidence, executable, **options)
 
 
 def _add_attempt(
@@ -478,9 +553,9 @@ def _add_attempt(
         **sessions.session_record(result, sessions.EXECUTOR_EFFORT),
         "tool_events": [asdict(event) for event in trace.events],
         "trace": sessions.trace_record(trace),
-        "judge_calls": [],
+        **{kind: [] for kind in READERS},
     }
-    # Cleaned before it is stored, graded or shown to the judge, so all three see the same text
+    # Cleaned before it is stored, graded or shown to another model, so all of them see the same text
     # and a resumed batch grades exactly like one that never stopped.
     attempt, removed = remove_private_data(attempt, REMOVED)
     attempt["private_data_removed"] = removed
@@ -493,13 +568,12 @@ def _add_attempt(
 def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
     """Fill in the graded fields from the last attempt, the one that counts."""
     attempt = trial["attempts"][-1] if trial["attempts"] else None
-    execution, trace, judge = None, None, None
+    execution, trace, readings = None, None, {}
     if attempt:
         trace = _stored_trace(attempt["trace"])
         execution = _stored_result(attempt, trace.stream)
-        if attempt["judge_calls"]:
-            judge = _stored_result(attempt["judge_calls"][-1], ())
-    result = grade(case, execution, trace, judge)
+        readings = {kind: _stored_result(attempt[kind][-1], ()) for kind in READERS if attempt[kind]}
+    result = grade(case, execution, trace, readings.get("extract_calls"), readings.get("judge_calls"))
     attempt = attempt or {}
     removed = [
         f"attempts[{i}].{path}"
@@ -512,13 +586,15 @@ def _grade_trial(case: Case, trial: dict[str, Any]) -> None:
         duration_ms=attempt.get("duration_ms"),
         execution_status=attempt.get("status"),
         actual_model=attempt.get("actual_model"),
-        raw_output=attempt.get("raw_output"),
-        parsed_output=result.output,
+        answer=attempt.get("output"),
+        extraction=result.extraction,
         tool_events=attempt.get("tool_events", []),
         rule_results=result.rule_results,
         r05_causes=result.r05_causes,
         milestones=result.milestones,
         judge_results=result.judge_results,
+        outcome=result.outcome,
+        layers=result.layers,
         flags=flags,
         verdict=result.verdict,
         error=attempt.get("error"),

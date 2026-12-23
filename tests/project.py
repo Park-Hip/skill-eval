@@ -10,17 +10,27 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from contextlib import suppress
+from functools import cache
 from pathlib import Path
 
 import fake_claude
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDERS = ("src", "cases", "contracts", "prompts", "schemas", "skills", "viewer")
+GRADED_ANSWERS = {
+    entry["id"]: entry for entry in json.loads((ROOT / "tests" / "graded_answers.json").read_text("utf-8"))
+}
+FOLDERS = ("src", "cases", "contracts", "prompts", "schemas", "skills", "archive")
 FILES = (".gitignore", ".gitattributes")
 PILOT_PASSED = {
     "source_type": "PILOT",
-    "gate": {"executor_completed": True, "trace_reliable": True, "judge_completed": True},
+    "gate": {
+        "executor_completed": True,
+        "trace_reliable": True,
+        "extractor_completed": True,
+        "judge_completed": True,
+    },
     "batch_timeout_s": 120,
 }
 
@@ -49,21 +59,47 @@ def _family(root: int) -> list[int]:
     return family
 
 
+SMALL = ("C07", "C01")
+EVERY_CASE = ("C07", "C01", "C11", "C12", "C04", "C10")
+
+
+@cache
+def _gold(cases: tuple[str, ...], repeats: int) -> str:
+    with tempfile.TemporaryDirectory(prefix="gold-", ignore_cleanup_errors=True) as folder:
+        project = Project(Path(folder), cases, repeats)
+        done = project.run("gold", "--claude", *fake_claude.command(project.state))
+        assert done.returncode == 0, done.stdout + done.stderr
+        return (project.root / "artifacts" / "gold.json").read_text(encoding="utf-8")
+
+
 class Project:
-    def __init__(self, path: Path):
+    """`cases` and `repeats` make the plan of the copy smaller than the real one, to keep tests short."""
+
+    def __init__(self, path: Path, cases: tuple[str, ...] = SMALL, repeats: int = 1):
+        self.plan = cases, repeats
         self.root = path / "project"
         self.state = path / "fake"
         for folder in FOLDERS:
             shutil.copytree(ROOT / folder, self.root / folder, ignore=shutil.ignore_patterns("__pycache__"))
         for name in FILES:
             shutil.copy(ROOT / name, self.root / name)
+        self._shrink("CASE_IDS", EVERY_CASE, cases)
+        self._shrink("REPEATS", 3, repeats)
+        self.write("viewer/index.html", "<!doctype html><title>stub</title>")
         self.git("init", "--quiet")
+
+    def _shrink(self, name: str, real, wanted) -> None:
+        path = self.root / "src" / "skill_eval" / "inputs.py"
+        before, after = (f"{name} = {json.dumps(value)}" for value in (real, wanted))
+        before, after = (line.replace("[", "(").replace("]", ")") for line in (before, after))
+        text = path.read_text(encoding="utf-8")
+        assert text.count(before) == 1
+        path.write_text(text.replace(before, after), encoding="utf-8", newline="\n")
 
     def ready(self, **pilot) -> "Project":
         """A passed pilot and a passed gold run, committed as the operator would."""
         self.write("artifacts/pilot.json", json.dumps(PILOT_PASSED | pilot))
-        done = self.run("gold", "--claude", *fake_claude.command(self.state / "gold"))
-        assert done.returncode == 0, done.stdout + done.stderr
+        self.write("artifacts/gold.json", _gold(*self.plan))
         return self.commit()
 
     def commit(self) -> "Project":
@@ -86,9 +122,9 @@ class Project:
     def run(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(**self._process(arguments), capture_output=True, encoding="utf-8", timeout=120)
 
-    def start_batch(self, *judge: str, agent=None) -> subprocess.Popen:
+    def start_batch(self, *judge: str, **plan) -> subprocess.Popen:
         """A batch to be killed while it runs."""
-        command = fake_claude.command(self.state, *judge, agent=agent)
+        command = fake_claude.command(self.state, *judge, **plan)
         return subprocess.Popen(
             **self._process(("batch", "--claude", *command)),
             stdout=subprocess.DEVNULL,
@@ -133,8 +169,8 @@ class Project:
             "env": environment,
         }
 
-    def batch(self, *judge: str, agent=None) -> subprocess.CompletedProcess[str]:
-        return self.run("batch", "--claude", *fake_claude.command(self.state, *judge, agent=agent))
+    def batch(self, *judge: str, **plan) -> subprocess.CompletedProcess[str]:
+        return self.run("batch", "--claude", *fake_claude.command(self.state, *judge, **plan))
 
     def batches(self) -> list[Path]:
         return sorted((self.root / "artifacts" / "batches").glob("*/run.json"))

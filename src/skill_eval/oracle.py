@@ -73,3 +73,10 @@ def _exclusion_reasons(quote: dict[str, Any], budget: int) -> set[str]:
 def _unknown_fields(quote: dict[str, Any]) -> list[str]:
     unknown = [flag for flag in FLAG_REASONS if not isinstance(quote.get(flag), bool)]
     return unknown + [name for name in AMOUNTS if not is_amount(quote.get(name))]
+
+
+def quote_ids(snapshot: dict[str, Any]) -> list[Any]:
+    quotes = snapshot.get("quotes")
+    if not isinstance(quotes, list):
+        return []
+    return [quote.get("id") for quote in quotes if isinstance(quote, dict)]

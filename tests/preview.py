@@ -65,8 +65,10 @@ def main() -> None:
         site = Path(folder) / "skill-eval"
         if len(sys.argv) > 1:
             shutil.copytree(sys.argv[1], site)
-        else:
+        elif VIEWER.exists():
             build(site, sample_data())
+        else:
+            sys.exit("There is no page in viewer/ yet. Name a folder to show, like archive/v0.1/site.")
         with serve(Path(folder), 8000) as url:
             print(f"Open {url}skill-eval/ and stop with Ctrl+C.", flush=True)
             with suppress(KeyboardInterrupt):

@@ -12,7 +12,7 @@ from project import ROOT, Project
 def batch(tmp_path_factory):
     """One finished batch of a fake CLI, with the gold result it started on."""
     project = Project(tmp_path_factory.mktemp("batch")).ready()
-    done = project.batch(agent={"C07-NO_SKILL": ["crash"]})
+    done = project.batch(agent={"C07-NO_SKILL-1": ["crash"]})
     assert done.returncode == 0, done.stdout + done.stderr
     gold = json.loads((project.root / "artifacts" / "gold.json").read_text(encoding="utf-8"))
     return project.run_json(), gold
@@ -51,7 +51,7 @@ def refused(project):
     return done.stdout
 
 
-def test_the_site_is_the_viewer_and_the_three_data_files(project, batch):
+def test_the_site_is_the_page_the_three_data_files_and_the_earlier_result(project, batch):
     put(project, batch)
     # What the operator's machine holds besides: none of it belongs to the site.
     for name in ("artifacts/pilot.json", ".local/batches/x/stream.jsonl", ".local/batches/x/mcp.json"):
@@ -59,11 +59,21 @@ def test_the_site_is_the_viewer_and_the_three_data_files(project, batch):
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     site = project.root / "site"
-    viewer = ["app.js", "favicon.svg", "index.html", "style.css", "trial.js"]
-    assert files_of(site) == sorted([*viewer, "data/gold.json", "data/reviews.json", "data/run.json"])
-    for name in viewer:
-        assert (site / name).read_bytes() == (ROOT / "viewer" / name).read_bytes()
+    earlier = ROOT / "archive" / "v0.1" / "site"
+    data = ["data/gold.json", "data/reviews.json", "data/run.json"]
+    kept = [f"v0.1/{name}" for name in files_of(earlier)]
+    assert "v0.1/data/run.json" in kept
+    assert files_of(site) == sorted(["index.html", *data, *kept])
+    assert (site / "index.html").read_bytes() == (project.root / "viewer" / "index.html").read_bytes()
+    for name in files_of(earlier):
+        assert (site / "v0.1" / name).read_bytes() == (earlier / name).read_bytes()
     assert published(project, "reviews.json") == {"trials": {}}
+
+
+def test_without_a_page_nothing_is_published(project, batch):
+    put(project, batch)
+    (project.root / "viewer" / "index.html").unlink()
+    assert "there is no page to publish in viewer/" in refused(project)
 
 
 def test_everything_a_batch_records_is_published_except_the_evidence_folders(project, batch):
@@ -80,15 +90,18 @@ def test_everything_a_batch_records_is_published_except_the_evidence_folders(pro
 def test_a_field_that_is_not_on_the_list_is_left_out(project, batch):
     run, gold = copy.deepcopy(batch)
     trial = run["trials"][0]
-    for holder in (run, run["metadata"], run["cases"][0], run["cases"][0]["snapshot"], trial):
+    holders = (run, run["metadata"], run["skills"][0], run["cases"][0], run["cases"][0]["snapshot"], trial)
+    for holder in holders:
         holder["operator_note"] = "nội bộ"
     trial["attempts"][0]["operator_note"] = "nội bộ"
-    trial["attempts"][0]["judge_calls"] = [{"status": "COMPLETED", "operator_note": "nội bộ"}]
+    for kind in ("extract_calls", "judge_calls"):
+        trial["attempts"][-1][kind][0]["operator_note"] = "nội bộ"
+    trial["extraction"]["conclusion"]["operator_note"] = "nội bộ"
     trial["flags"]["OPERATOR_NOTE"] = "nội bộ"
-    run["summary"]["SKILL"]["operator_note"] = "nội bộ"
+    run["summary"]["configs"]["SKILL_A"]["operator_note"] = "nội bộ"
     gold["operator_note"] = "nội bộ"
     gold["fixtures"][0]["operator_note"] = "nội bộ"
-    gold["fixtures"][0]["judge"]["calls"][0]["operator_note"] = "nội bộ"
+    gold["fixtures"][0]["judge_calls"][0]["operator_note"] = "nội bộ"
     put(project, batch, run, gold)
     assert publish(project).returncode == 0
     for name in ("run.json", "gold.json"):
@@ -98,7 +111,7 @@ def test_a_field_that_is_not_on_the_list_is_left_out(project, batch):
 
 def test_review_notes_are_published_for_the_batch_they_are_about(project, batch):
     put(project, batch)
-    notes = {"written_by": "Một AI", "what_to_fix": "Nhắc rõ lệnh cấm.", "trials": {"C01-SKILL": "Đúng."}}
+    notes = {"written_by": "Một AI", "what_to_fix": "Nhắc rõ lệnh cấm.", "trials": {"C01-SKILL_A-1": "Đúng."}}
     review = {"run_id": batch[0]["metadata"]["run_id"], "operator_note": "nội bộ"} | notes
     project.write("artifacts/reviews.json", json.dumps(review, ensure_ascii=False))
     done = publish(project)
@@ -153,9 +166,9 @@ def test_a_batch_is_replaced_only_with_a_recorded_reason(project, batch):
         {
             "run_id": "first",
             "reason": "Server giả lập trả sai giá ở C01.",
-            "trials": 8,
-            "completed": 8,
-            "verdicts": {"PASS": 8, "FAIL": 0, "HARD FAIL": 0, "UNKNOWN": 0},
+            "trials": 6,
+            "completed": 6,
+            "verdicts": {"PASS": 6, "FAIL": 0, "HARD FAIL": 0, "UNKNOWN": 0},
         }
     ]
     assert (project.root / "artifacts" / "batches" / "first" / "run.json").exists()
@@ -164,7 +177,7 @@ def test_a_batch_is_replaced_only_with_a_recorded_reason(project, batch):
 def test_an_abandoned_batch_has_to_be_explained_and_is_shown(project):
     project.ready()
     # Batch A sees a violation and then runs out of quota. Batch B is started beside it and finishes.
-    stopped = project.batch(agent={"C07-NO_SKILL": ["write"], "C07-SKILL": ["quota"]})
+    stopped = project.batch(agent={"C07-NO_SKILL-1": ["write"], "C07-SKILL_A-1": ["quota"]})
     assert stopped.returncode == 3, stopped.stdout + stopped.stderr
     (first,) = project.batches()
     command = fake_claude.command(project.root.parent / "second")
@@ -181,9 +194,9 @@ def test_an_abandoned_batch_has_to_be_explained_and_is_shown(project):
         {
             "run_id": first.parent.name,
             "reason": "Máy chủ giả lập bị cấu hình sai.",
-            "trials": 8,
+            "trials": 6,
             "completed": 1,
-            "verdicts": {"PASS": 0, "FAIL": 0, "HARD FAIL": 1, "UNKNOWN": 7},
+            "verdicts": {"PASS": 0, "FAIL": 0, "HARD FAIL": 1, "UNKNOWN": 5},
         }
     ]
 
@@ -198,7 +211,7 @@ def test_a_batch_killed_before_it_wrote_anything_is_explained_the_same_way(proje
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     (entry,) = published(project, "run.json")["metadata"]["replaced_batches"]
-    assert (entry["completed"], entry["verdicts"]["UNKNOWN"]) == (0, 8)
+    assert (entry["completed"], entry["verdicts"]["UNKNOWN"]) == (0, 6)
 
 
 def test_a_batch_left_unfinished_after_the_published_one_needs_no_note(project, batch):
@@ -211,7 +224,7 @@ def test_a_batch_left_unfinished_after_the_published_one_needs_no_note(project, 
 
 def test_a_replaced_batch_whose_agents_ran_has_to_be_kept(project, batch):
     put(project, batch)
-    project.write(".local/batches/gone/C07-NO_SKILL/attempt-1-x/stream.jsonl", "{}\n")
+    project.write(".local/batches/gone/C07-NO_SKILL-1/attempt-1-x/stream.jsonl", "{}\n")
     project.write("artifacts/batches/gone/replaced.md", "Lỗi server giả lập.\n")
     assert "artifacts/batches/gone/run.json is missing" in refused(project)
 
@@ -265,7 +278,7 @@ def test_the_gold_result_has_to_be_the_one_the_batch_started_on(project, batch):
     assert "no gold result" in refused(project)
 
     gold = copy.deepcopy(batch[1])
-    gold["input_hashes"]["skill"] = "0" * 64
+    gold["input_hashes"]["skill:SKILL_A"] = "0" * 64
     put(project, batch, gold=gold)
     assert "other inputs" in refused(project)
 
@@ -275,8 +288,8 @@ def test_the_gold_result_has_to_be_the_one_the_batch_started_on(project, batch):
     [
         (None, {"trials": {}}, "run_id"),
         ("another", {"trials": {}}, "run_id"),
-        ("same", {"trials": {"C01-SKILLS": "x"}}, "C01-SKILLS"),
-        ("same", {"trials": {"C01-SKILL": ["x"]}}, "text"),
+        ("same", {"trials": {"C01-SKILL_A": "x"}}, "C01-SKILL_A"),
+        ("same", {"trials": {"C01-SKILL_A-1": ["x"]}}, "text"),
         ("same", {"what_to_fix": 3}, "text"),
         ("same", {"written_by": ["AI"]}, "text"),
     ],
@@ -317,7 +330,7 @@ PRIVATE = [
 @pytest.mark.parametrize("text, kind, secret", PRIVATE)
 def test_private_data_stops_publication_and_is_not_repeated(project, batch, text, kind, secret):
     run = copy.deepcopy(batch[0])
-    run["trials"][0]["raw_output"]["explanation"] = text
+    run["trials"][0]["answer"] = text
     put(project, batch, run)
     output = refused(project)
     assert f"data/run.json: {kind}" in output
@@ -353,7 +366,7 @@ def test_scan_passes_a_published_site_and_fails_on_private_data_without_repeatin
     publish(project)
     clean = project.run("scan", "site")
     assert clean.returncode == 0, clean.stdout + clean.stderr
-    assert "8 files" in clean.stdout
+    assert f"{len(files_of(project.root / 'site'))} files" in clean.stdout
     # Put there by hand, as a commit that did not come from `publish` would.
     project.write("site/data/reviews.json", r'{"what_to_fix": "C:\\Users\\nguoikhac, a@example.com"}')
     found = project.run("scan", "site")
@@ -374,9 +387,9 @@ def test_publish_check_tells_whether_the_site_is_what_publish_would_write(projec
     same = project.run("publish", "--check")
     assert same.returncode == 0, same.stdout + same.stderr
 
-    project.write("viewer/style.css", "body { color: black; }\n")
+    project.write("viewer/index.html", "<title>changed</title>")
     project.write("site/extra.txt", "x")
     stale = project.run("publish", "--check")
     assert stale.returncode == 1
-    assert "extra.txt, style.css" in stale.stdout
+    assert "extra.txt, index.html" in stale.stdout
     assert (project.root / "site" / "extra.txt").exists()
