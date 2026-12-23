@@ -8,7 +8,8 @@ Kết quả được đưa lên một trang web tĩnh chỉ để đọc.
 Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md).
 Đề bài và tiêu chí nghiệm thu nằm ở [issue #3](https://github.com/Park-Hip/skill-eval/issues/3).
 
-**Trạng thái:** chưa có kết quả đánh giá thật nào, và trang web chưa được bật.
+**Trạng thái:** đã có batch thật đầu tiên (`20261223T022715Z`), còn trang web chưa được bật.
+Cả 8 trial đều PASS, nên batch này chưa cho thấy case nào skill tạo ra khác biệt.
 Những file trong `samples/` là dữ liệu mẫu do một CLI giả sinh ra để dựng giao diện, không phải kết quả.
 Các file `artifacts/pilot*.json` là trial thử để kiểm tra kỹ thuật, cũng không phải kết quả.
 
@@ -274,8 +275,11 @@ Trang không gọi model và không chứa credential: nó chỉ đọc ba file 
 
 ## 6. Lỗi đã biết và phần chưa được kiểm chứng
 
-- `gold` chưa được chạy với judge thật, và `batch` chưa được chạy thật.
-- Workflow GitHub Actions và GitHub Pages chưa từng chạy trên GitHub.
+- Batch thật đầu tiên đạt 4/4 ở cả hai config.
+  Khi không có skill mà đã đạt hết thì bộ 4 case này không còn chỗ để thấy skill giúp thêm, nên kết quả không nói được skill có ích ở việc khó hơn hay không.
+- Ngày 2026-12-23 `gold` chạy với judge thật: phần code đúng ở cả G01-G06, judge đúng như kỳ vọng ở G01, G05 và G06, không có chỗ lệch.
+  Đây chỉ là 3 output mẫu có lỗi rõ ràng, nên chưa cho biết judge chấm đúng tới đâu ở những câu trả lời khó phân định.
+- Workflow GitHub Actions đã chạy lint, test và quét trên GitHub, nhưng bước deploy lên GitHub Pages chưa từng chạy.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.
   Nó không tìm khóa API, số điện thoại, tên người hay đường dẫn ở nơi khác, nên vẫn phải đọc dữ liệu bằng mắt trước khi công bố.
