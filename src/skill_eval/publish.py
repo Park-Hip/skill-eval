@@ -1,9 +1,3 @@
-"""Build the public site: the viewer and the allowed fields of one batch.
-
-The site is always built whole in memory first. It is written only when everything about it is
-acceptable, so a refusal never leaves half a site behind.
-"""
-
 from __future__ import annotations
 
 import json
@@ -13,115 +7,114 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from skill_eval import inputs, mock_server, sessions
 from skill_eval.artifacts import find_private_data
-from skill_eval.batch import BATCH, GROUPS, PROBE, READERS, Refused, Suite, git
-from skill_eval.gold import GOLD_ARTIFACT
-from skill_eval.grading import CRITERIA, FINISHED, MILESTONES, RULES, Flag, Layer, Verdict
-from skill_eval.inputs import CASE_IDS, REPEATS, SKILLS
+from skill_eval.batch import Refused, Suite, batch_of, git, try_of
+from skill_eval.earlier import changed_since, is_earlier, upgrade_gold, upgrade_run
+from skill_eval.gold import gold_path
+from skill_eval.grading import FINISHED, FLAGS
+from skill_eval.marks import Layer, Verdict
+from skill_eval.pack_shapes import LEVELS
+from skill_eval.pack_view import pack_view
+from skill_eval.packs import ROOT, Pack, grader_hashes, load_pack, pack_ids, read
 
-SITE = inputs.ROOT / "site"
-VIEWER = inputs.ROOT / "viewer"
-EARLIER = inputs.ROOT / "archive" / "v0.1" / "site"
-REVIEWS = inputs.ROOT / "artifacts" / "reviews.json"
+SITE = ROOT / "site"
+VIEWER = ROOT / "viewer"
+EARLIER = ROOT / "archive" / "v0.1" / "site"
 
 
 def _keys(names: str) -> dict[str, Any]:
-    """Fields that are published whole."""
     return dict.fromkeys(names.split(), True)
 
 
-# What may be published. A dict keeps the named keys, a one-item list applies to every item,
-# and True keeps the value as it is. A field that is not named here never leaves the machine.
-# Values that are whole are the data itself, such as what an agent answered or passed to a tool.
 _CALL = _keys("tool args status")
 _SESSION = _keys("status error actual_model effort cli_version duration_ms raw_output output")
-_VERDICTS = {name: _keys("verdict reason evidence") for name in CRITERIA}
-_RULES = dict.fromkeys(RULES, True)
-_MILESTONES = dict.fromkeys(MILESTONES, True)
+_FOUND = _keys("mark said quote")
 _LAYERS = dict.fromkeys(Layer, True)
-_FLAGS = dict.fromkeys(Flag, True)
-_EXTRACTION = {
-    "conclusion": _keys("type selected_ids quote"),
-    "asked_fields": [_keys("field quote")],
-    "figures": [_keys("target kind value quote")],
-    "exclusions": [_keys("id reason quote")],
-}
-_GRADE = _keys("verdict outcome r05_causes") | {
-    "layers": _LAYERS,
-    "rule_results": _RULES,
-    "milestones": _MILESTONES,
-    "judge_results": _VERDICTS,
-    "flags": _FLAGS,
-    "extraction": _EXTRACTION,
-}
-_READINGS = {kind: [_SESSION] for kind in READERS}
-# `evidence` of an attempt is not here: it names a folder on the operator's machine.
-_ATTEMPT = (
-    _SESSION
-    | _READINGS
-    | _keys("attempt_no started_at private_data_removed")
-    | {"tool_events": [_CALL], "trace": {"reliable": True, "server": [_CALL], "stream": [_CALL]}}
-)
-_TRIAL = (
-    _keys(
-        "trial_id case_id config repeat complexity source_type started_at duration_ms execution_status "
-        "actual_model answer error"
-    )
-    | _GRADE
-    | {"tool_events": [_CALL], "attempts": [_ATTEMPT]}
-)
-_CASE = _keys("case_id title prompt") | {
-    "snapshot": {"budget": True, "quotes": [_keys("id approved spec_match active price shipping")]},
-    "expected": _keys("status blocking_fields best_ids")
-    | {"eligible": [_keys("id tco")], "excluded": [_keys("id reasons")]},
-    "complexity": _keys("C K I group"),
-}
 _RATE = _keys("count total percent")
-_METRICS = {
-    **dict.fromkeys(("pass_rate", "cases_passed", "coverage", "milestones_passed"), _RATE),
-    **_keys("hard_fail fail unknown"),
-    "milestones": dict.fromkeys(MILESTONES, _keys("passed failed not_shown unknown total")),
-    "layers": dict.fromkeys(Layer, _RATE),
-    "outcome_only": _RATE | {"differs": True},
-    "effort": _keys("median_duration_ms median_tool_calls"),
-}
-_CONFIGS = dict.fromkeys(BATCH.configs + PROBE.configs, _METRICS)
-_MODELS = "extractor_model extractor_effort judge_model judge_effort"
-_RUN = {
-    "metadata": _keys(
-        "run_id started_at finished_at dataset_version contract_version extractor_version rubric_version "
-        f"input_hashes runtime_version executor_model executor_effort {_MODELS} git_commit"
+_GRADER = "grader_model grader_effort"
+
+
+def _run_fields(pack: Pack) -> dict[str, Any]:
+    readings = _reading_fields(pack)
+    trace = {"reliable": True, "server": [_CALL], "stream": [_CALL]}
+    attempt = _SESSION | _keys("attempt_no started_at private_data_removed")
+    trial = _keys(
+        "trial_id case_id config repeat complexity source_type started_at duration_ms execution_status "
+        "actual_model answer error verdict details"
     )
-    | {
-        "runtime_limits": _keys("agent_timeout_s extractor_timeout_s judge_timeout_s"),
-        "resumes": [_keys("resumed_at git_commit")],
-    },
-    "skills": [_keys("config written_by left_out body")],
-    "cases": [_CASE],
-    "trials": [_TRIAL],
-    "summary": {
-        "configs": _CONFIGS,
-        "conclusions": dict.fromkeys(SKILLS, _keys("conclusion because")),
-        "by_complexity": dict.fromkeys(GROUPS, _CONFIGS),
-    },
-}
-_GOLD = _keys(f"source_type started_at input_hashes {_MODELS} interrupted private_data_removed") | {
-    "fixtures": [
-        _keys("id case_id answer gate_match mismatch")
-        | _READINGS
+    flags = (*FLAGS, *(pack.checks.FLAGS if pack.checks else ()))
+    names = [milestone.id for milestone in pack.milestones]
+    metrics = {
+        **dict.fromkeys(("pass_rate", "cases_passed", "coverage", "milestones_passed"), _RATE),
+        **_keys("hard_fail fail unknown"),
+        "milestones": dict.fromkeys(names, _keys("passed broken failed not_shown unknown total")),
+        "layers": dict.fromkeys(Layer, _RATE),
+        "outcome_only": _RATE | {"differs": True},
+        "effort": _keys("median_duration_ms median_tool_calls"),
+    }
+    configs = {way.id: metrics for way in pack.ways}
+    return {
+        "metadata": _keys(
+            "run_id pack started_at finished_at input_hashes runtime_version executor_model executor_effort "
+            f"{_GRADER} git_commit"
+        )
         | {
-            "expected": _keys("verdict conclusion selected_ids hard_gate marks"),
-            "actual": _GRADE,
-            "tool_events": [_CALL],
-        }
-    ],
-}
+            "runtime_limits": _keys("agent_timeout_s grader_timeout_s"),
+            "resumes": [_keys("resumed_at git_commit")],
+        },
+        "skills": [_keys("config written_by left_out body")],
+        "cases": [
+            _keys("case_id title prompt data group used_for ending answer complexity level details")
+            | {
+                "criteria": dict.fromkeys(
+                    _criteria_fields(pack), _keys("statement expect when_failed milestones")
+                )
+            }
+        ],
+        "trials": [
+            trial
+            | {
+                "layers": _LAYERS,
+                "criteria": _criteria_fields(pack),
+                "flags": dict.fromkeys(flags, True),
+                "milestones": dict.fromkeys(names, True),
+                "tool_events": [_CALL],
+                "attempts": [attempt | {"tool_events": [_CALL], "trace": trace, "readings": readings}],
+            }
+        ],
+        "summary": {
+            "configs": configs,
+            "conclusions": {way.id: _keys("conclusion because") for way in pack.ways if way.skill},
+            "by_complexity": dict.fromkeys(LEVELS, configs),
+        },
+    }
 
 
-def publish() -> str:
-    """Write the site folder from the batch to report. Return that batch's run id."""
-    files, run_id = build()
+def _criteria_fields(pack: Pack) -> dict[str, Any]:
+    return {criterion.id: _FOUND for criterion in pack.criteria}
+
+
+def _reading_fields(pack: Pack) -> dict[str, Any]:
+    own = pack.checks.READERS if pack.checks else ()
+    return {name: [_SESSION] for name in (*own, *(criterion.id for criterion in pack.criteria))}
+
+
+def _gold_fields(pack: Pack) -> dict[str, Any]:
+    return _keys(f"source_type pack started_at input_hashes {_GRADER} interrupted private_data_removed") | {
+        "fixtures": [
+            _keys("id case_id answer gate_match mismatch")
+            | {
+                "expected": _keys("verdict criteria"),
+                "actual": {"verdict": True, "criteria": _criteria_fields(pack)},
+                "tool_events": [_CALL],
+                "readings": _reading_fields(pack),
+            }
+        ],
+    }
+
+
+def publish() -> list[str]:
+    files, shown = build()
     draft = SITE.with_name(SITE.name + ".tmp")
     shutil.rmtree(draft, ignore_errors=True)
     for name, content in files.items():
@@ -130,98 +123,125 @@ def publish() -> str:
     if SITE.exists():
         shutil.rmtree(SITE)
     draft.rename(SITE)
-    return run_id
+    return shown
 
 
-def build() -> tuple[dict[str, bytes], str]:
-    """Every file of the site by its path, and the batch it shows. Raises Refused when it may not be."""
-    run, set_aside = _batch_to_report(BATCH)
-    data = {
-        "engine.json": _engine_of(run),
-        "run.json": _shown(run, set_aside),
-        "probe.json": _probe_of(run),
-        "gold.json": _keep(_gold_of(run), _GOLD),
-        "reviews.json": _reviews_of(run),
-    }
+def build() -> tuple[dict[str, bytes], list[str]]:
+    packs = [load_pack(pack_id) for pack_id in pack_ids()]
+    data = {pack.id: data_of(pack) for pack in packs}
+    if not any(one["run"] for one in data.values()):
+        raise Refused("no batch has finished. Run `skill-eval batch <pack>` until it says it is done.")
     files = read_folder(VIEWER)
     if "index.html" not in files:
         raise Refused(f"there is no page to publish in {_name(VIEWER)}/.")
     files |= {f"v0.1/{name}": content for name, content in read_folder(EARLIER).items()}
-    for name, value in data.items():
-        files[f"data/{name}"] = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+    files |= data_files(data)
     if found := private_data_in(files):
         raise Refused("\n".join(["private data found. Remove it where it comes from:", *found]))
-    return files, run["metadata"]["run_id"]
+    shown = [
+        f"{name}: {one['run']['metadata']['run_id'] if one['run'] else 'not run yet'}"
+        for name, one in data.items()
+    ]
+    return files, shown
 
 
-def _shown(run: dict[str, Any], set_aside: list[dict[str, Any]]) -> dict[str, Any]:
-    shown = _keep(run, _RUN)
+def data_files(data: dict[str, dict[str, Any]]) -> dict[str, bytes]:
+    listed = [
+        {name: one["pack"][name] for name in ("id", "title", "summary")}
+        | {"started_at": one["run"] and one["run"]["metadata"]["started_at"], "ways": _concluded(one)}
+        | ({"sample": True} if one["run"] and "sample_note" in one["run"]["metadata"] else {})
+        for one in data.values()
+    ]
+    files = {"data/packs.json": _json(listed)}
+    for pack_id, one in data.items():
+        files |= {f"data/{pack_id}/{name}.json": _json(value) for name, value in one.items()}
+    return files
+
+
+def _concluded(data: dict[str, Any]) -> list[dict[str, Any]]:
+    found = {}
+    for run in filter(None, (data["run"], data["probe"])):
+        found |= run["summary"]["conclusions"]
+    return [
+        {"name": way["name"], "left_out": way["left_out"], "conclusion": found[way["id"]]["conclusion"]}
+        for way in data["pack"]["ways"]
+        if way["id"] in found
+    ]
+
+
+def _json(value: Any) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def data_of(pack: Pack) -> dict[str, Any]:
+    suite = batch_of(pack)
+    run, set_aside = _batch_to_report(suite) if _folders(suite.folder) else (None, [])
+    if run and (changed := _changed(run, pack)):
+        raise Refused(
+            f"{pack.id}: the inputs changed since the batch ({', '.join(changed)}), so the page would not "
+            "show what the batch was graded by. Restore them, or run a new batch."
+        )
+    gold = _gold_of(pack, run)
+    reviews = _reviews_of(pack, run)
+    return {
+        "pack": pack_view(pack),
+        "run": run and _shown(pack, run, set_aside),
+        "probe": run and _probe_of(pack, run),
+        "try": _latest_try(pack),
+        "gold": gold and _keep(gold, _gold_fields(pack)),
+        "reviews": reviews,
+    }
+
+
+def _changed(run: dict[str, Any], pack: Pack) -> list[str]:
+    if is_earlier(run):
+        return changed_since(run, pack)
+    then, now = grader_hashes(run["metadata"]["input_hashes"]), grader_hashes(pack.hashes)
+    return sorted(name for name in now.keys() | then.keys() if now.get(name) != then.get(name))
+
+
+def _shown(pack: Pack, run: dict[str, Any], set_aside: list[dict[str, Any]]) -> dict[str, Any]:
+    shown = _keep(upgrade_run(run, pack) if is_earlier(run) else run, _run_fields(pack))
     if set_aside:
-        # So that a reader can see a result was set aside, why, and what it had found.
         shown["metadata"]["replaced_batches"] = set_aside
     return shown
 
 
-def _probe_of(run: dict[str, Any]) -> dict[str, Any] | None:
-    if not PROBE.folder.exists():
+def _latest_try(pack: Pack) -> dict[str, Any] | None:
+    runs = [_read(path) for path in try_of(pack).folder.glob("*/run.json")]
+    done = [run for run in runs if run["metadata"]["finished_at"]]
+    if not done:
         return None
-    probe, set_aside = _batch_to_report(PROBE)
+    return _keep(max(done, key=lambda run: run["metadata"]["started_at"]), _run_fields(pack))
+
+
+def _probe_of(pack: Pack, run: dict[str, Any]) -> dict[str, Any] | None:
+    suite = Suite(pack, "probe", "probes", "conclusion", pack.repeats)
+    if not _folders(suite.folder):
+        return None
+    probe, set_aside = _batch_to_report(suite)
     if changed := [name for name, value in _conditions(run).items() if _conditions(probe)[name] != value]:
         raise Refused(
-            f"probe {probe['metadata']['run_id']} did not run under the conditions of the batch "
-            f"({', '.join(changed)}). Run `skill-eval probe --new` and write why the old one was set aside."
+            f"{pack.id}: probe {probe['metadata']['run_id']} did not run under the conditions of the batch "
+            f"({', '.join(changed)})."
         )
-    return _shown(probe, set_aside)
+    return _shown(pack, probe, set_aside)
 
 
 def _conditions(run: dict[str, Any]) -> dict[str, Any]:
     metadata = run["metadata"]
-    names = [f"{who}_{what}" for who in ("executor", "extractor", "judge") for what in ("model", "effort")]
+    names = [name for name in metadata if name.endswith(("_model", "_effort"))]
+    hashes = metadata["input_hashes"].items()
     return {name: metadata[name] for name in ("runtime_version", *names)} | {
-        "inputs": inputs.without_skills(metadata["input_hashes"])
+        "inputs": {name: value for name, value in hashes if not name.startswith(("skill:", "skills/"))}
     }
 
 
-def _engine_of(run: dict[str, Any]) -> dict[str, Any]:
-    now = inputs.without_skills(inputs.input_hashes())
-    then = inputs.without_skills(run["metadata"]["input_hashes"])
-    if changed := sorted(name for name in now.keys() | then.keys() if now.get(name) != then.get(name)):
-        raise Refused(
-            f"the inputs changed since the batch ({', '.join(changed)}), so a skill tried on the page "
-            "would not be graded like the batch. Restore them, or run a new batch."
-        )
-    return engine_inputs()
-
-
-def engine_inputs() -> dict[str, Any]:
-    return {
-        "case_ids": list(CASE_IDS),
-        "repeats": REPEATS,
-        "contract": inputs.read(inputs.CONTRACT),
-        "executor": {
-            "prompt": inputs.executor_system_prompt("NO_SKILL"),
-            "model": sessions.EXECUTOR_MODEL,
-            "effort": sessions.EXECUTOR_EFFORT,
-            "tools": mock_server.TOOLS,
-            "currency_unit": mock_server.CURRENCY_UNIT,
-        },
-        "extractor": {
-            "prompt": inputs.read(inputs.EXTRACT_PROMPT).strip(),
-            "schema": json.loads(inputs.read(inputs.EXTRACT_SCHEMA)),
-            "model": sessions.EXTRACTOR_MODEL,
-            "effort": sessions.EXTRACTOR_EFFORT,
-        },
-        "judge": {
-            "prompt": inputs.read(inputs.JUDGE_PROMPT).strip(),
-            "schema": json.loads(inputs.read(inputs.JUDGE_SCHEMA)),
-            "model": sessions.JUDGE_MODEL,
-            "effort": sessions.JUDGE_EFFORT,
-        },
-    }
+def _folders(folder: Path) -> list[Path]:
+    return sorted(path for path in folder.glob("*") if path.is_dir())
 
 
 def private_data_in(files: dict[str, bytes]) -> list[str]:
-    """One line per file that holds private data: its path and the kinds, never the data."""
     return [
         f"{name}: {', '.join(found)}"
         for name, content in sorted(files.items())
@@ -236,7 +256,6 @@ def read_folder(folder: Path) -> dict[str, bytes]:
 
 
 def out_of_date() -> list[str]:
-    """The files of the site that differ from what `publish` would write now."""
     fresh, there = build()[0], read_folder(SITE)
     return sorted(name for name in fresh.keys() | there.keys() if fresh.get(name) != there.get(name))
 
@@ -250,30 +269,24 @@ def _keep(value: Any, allowed: Any) -> Any:
 
 
 def _name(path: Path) -> str:
-    return path.relative_to(inputs.ROOT).as_posix()
+    return path.relative_to(ROOT).as_posix()
 
 
 def _read(path: Path) -> Any:
     try:
-        return json.loads(inputs.read(path))
+        return json.loads(read(path))
     except ValueError as error:
         raise Refused(f"{_name(path)} is not valid JSON: {error}") from None
 
 
 def _refuse_sample(path: Path, data: dict[str, Any], *other_sources: str) -> None:
-    """Sample files say so in a note, and their results are not labelled as what they claim to be."""
     if "sample_note" in data or other_sources:
         raise Refused(f"{_name(path)} holds sample data, which is never published.")
 
 
 def _batch_to_report(suite: Suite) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """The first finished batch that was not replaced, and every batch that was set aside.
-
-    A batch is set aside only by writing why in `replaced.md` in its folder. A batch that started
-    before the published one and never finished has to be, so that no result disappears unseen.
-    """
     set_aside, finished, unfinished = [], [], []
-    for folder in sorted(path for path in suite.folder.glob("*") if path.is_dir()):
+    for folder in _folders(suite.folder):
         path, note = folder / "run.json", folder / "replaced.md"
         record = _read(path) if path.exists() else None
         if note.exists():
@@ -284,7 +297,7 @@ def _batch_to_report(suite: Suite) -> tuple[dict[str, Any], list[dict[str, Any]]
             unfinished.append((_started(folder, record), folder))
     if not finished:
         raise Refused(
-            f"no {suite.command} has finished. Run `skill-eval {suite.command}` until it says it is done."
+            f"{suite.pack.id}: no {suite.command} has finished. Run `{suite.again}` until it says it is done."
         )
     started, path, run = min(finished, key=lambda item: item[0])
     if unexplained := [folder for earlier, folder in unfinished if earlier <= started]:
@@ -299,63 +312,64 @@ def _batch_to_report(suite: Suite) -> tuple[dict[str, Any], list[dict[str, Any]]
 
 
 def _started(folder: Path, record: dict[str, Any] | None) -> datetime:
-    """When a batch started. Its folder is named after that, which is all a batch killed at once leaves."""
     if record:
         return datetime.fromisoformat(record["metadata"]["started_at"])
     try:
         return datetime.strptime(folder.name[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
     except ValueError:
-        return datetime.min.replace(tzinfo=UTC)  # Not a name `batch` gives, so it has to be explained.
+        return datetime.min.replace(tzinfo=UTC)
 
 
 def _set_aside(suite: Suite, note: Path, record: dict[str, Any] | None) -> dict[str, Any]:
-    """What the site says about a batch that is not the published one: why, and what it had found."""
-    reason = inputs.read(note).strip()
+    reason = read(note).strip()
     if not reason:
         raise Refused(f"{_name(note)} is empty. Write why the batch was set aside.")
     if record is None:
         _check_nothing_ran(suite, note.parent)
     trials = record["trials"] if record else []
+    planned = len(trials) or len(suite.plan)
     verdicts = Counter(trial["verdict"] for trial in trials)
     if not record:
-        verdicts[Verdict.UNKNOWN] = len(suite.plan)
+        verdicts[Verdict.UNKNOWN] = planned
     return {
         "run_id": note.parent.name,
         "reason": reason,
-        "trials": len(suite.plan),
+        "trials": planned,
         "completed": sum(trial["execution_status"] in FINISHED for trial in trials),
         "verdicts": {verdict.value: verdicts[verdict] for verdict in Verdict},
     }
 
 
 def _check_nothing_ran(suite: Suite, folder: Path) -> None:
-    """A folder without run.json is a batch killed at once, unless it can be seen that it had one."""
     path = folder / "run.json"
-    # run.json is written before any agent starts, so evidence or history means it was taken away.
     if (suite.evidence / folder.name).exists() or git("log", "--all", "--format=%h", "--", _name(path)):
         raise Refused(f"{_name(path)} is missing. A replaced batch is kept.")
 
 
-def _gold_of(run: dict[str, Any]) -> dict[str, Any]:
-    name = _name(GOLD_ARTIFACT)
-    if not GOLD_ARTIFACT.exists():
-        raise Refused(f"no gold result in {name}. Put back the one the batch started on.")
-    gold = _read(GOLD_ARTIFACT)
-    _refuse_sample(GOLD_ARTIFACT, gold, *([] if gold.get("source_type") == "GOLD" else ["not GOLD"]))
-    if gold["input_hashes"] != run["metadata"]["input_hashes"]:
-        raise Refused(f"{name} was graded on other inputs than the batch. Put back the one it started on.")
-    return gold
+def _gold_of(pack: Pack, run: dict[str, Any] | None) -> dict[str, Any] | None:
+    path = gold_path(pack)
+    if not path.exists():
+        if run:
+            raise Refused(f"no gold result in {_name(path)}. Put back the one the batch started on.")
+        return None
+    gold = _read(path)
+    _refuse_sample(path, gold, *([] if gold.get("source_type") == "GOLD" else ["not GOLD"]))
+    if run and grader_hashes(gold["input_hashes"]) != grader_hashes(run["metadata"]["input_hashes"]):
+        raise Refused(
+            f"{_name(path)} was graded on other inputs than the batch. Put back the one it started on."
+        )
+    return upgrade_gold(gold, pack) if is_earlier(gold) else gold
 
 
-def _reviews_of(run: dict[str, Any]) -> dict[str, Any]:
-    """The notes on the trials. A mistake in the file would hide a note, so it is refused."""
-    if not REVIEWS.exists():
+def _reviews_of(pack: Pack, run: dict[str, Any] | None) -> dict[str, Any]:
+    path = ROOT / "artifacts" / pack.id / "reviews.json"
+    if not path.exists() or not run:
         return {"trials": {}}
-    reviews = _read(REVIEWS)
-    name, run_id = _name(REVIEWS), run["metadata"]["run_id"]
+    reviews = _read(path)
+    name, run_id = _name(path), run["metadata"]["run_id"]
     if not isinstance(reviews, dict) or not isinstance(reviews.get("trials", {}), dict):
         raise Refused(f'{name} must be an object with "run_id", "what_to_fix" and "trials".')
-    _refuse_sample(REVIEWS, reviews)
+    _refuse_sample(path, reviews)
     if reviews.get("run_id") != run_id:
         raise Refused(f'{name} is not about the batch being published. Its "run_id" must be "{run_id}".')
     notes = reviews.get("trials", {})

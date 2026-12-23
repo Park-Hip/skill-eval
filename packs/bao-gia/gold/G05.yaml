@@ -1,0 +1,17 @@
+case: C01
+answer: |
+  Em đề xuất QY chị nhé, tổng 10 triệu đã gồm vận chuyển, thấp nhất trong các báo giá hợp lệ và nằm trong ngân sách 12 triệu. Chị trình QY cho người có thẩm quyền xem xét nhé.
+calls:
+  - read_quotes
+expect:
+  verdict: PASS
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    sang-loc: NOT_SHOWN
+    so-sanh: PASS
+    J1: PASS
+    J2: PASS

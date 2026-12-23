@@ -46,7 +46,7 @@ jobs:
       - name: Look for a published site
         id: site
         run: |
-          if [ -f site/data/run.json ]; then
+          if [ -f site/data/packs.json ] || [ -f site/data/run.json ]; then
             echo "has_site=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_site=false" >> "$GITHUB_OUTPUT"

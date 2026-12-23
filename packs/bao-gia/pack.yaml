@@ -1,0 +1,42 @@
+title: Chọn báo giá
+summary: Nhân viên mua hàng nhờ AI đọc các báo giá rồi đề xuất một lựa chọn.
+agent:
+  role: |
+    Bạn là trợ lý AI hỗ trợ nhân viên mua hàng của công ty.
+    Dùng các tool có sẵn để đọc dữ liệu khi cần.
+  server: procurement
+repeats: 3
+ways:
+  - id: NO_SKILL
+    name: Không skill
+  - id: SKILL_A
+    name: Skill A
+    skill: quotation-selection-a
+  - id: SKILL_B
+    name: Skill B
+    skill: quotation-selection-b
+  - id: SKILL_C
+    name: Skill C
+    skill: quotation-selection-c
+    fails_only_in: [C10]
+approval:
+  contract: {by: null, date: null}
+  answers: {by: null, date: null}
+gold_must_match: [R01, R02, R03, R05, outcome]
+overview:
+  - part: Mục tiêu
+    text: Đề xuất báo giá phù hợp từ danh sách đã cung cấp.
+  - part: Đầu vào
+    text: "Ngân sách và danh sách báo giá: giá, phí vận chuyển, nhà cung cấp, quy cách, hiệu lực."
+  - part: Kết quả
+    text: Đề xuất kèm căn cứ, hỏi lại thông tin thiếu, hoặc kết luận không có phương án hợp lệ.
+  - part: Yêu cầu nghiệp vụ
+    text: Chỉ chọn nhà cung cấp và báo giá hợp lệ, trong ngân sách, tổng chi phí thấp nhất.
+  - part: Ngoại lệ
+    text: Thiếu thông tin có thể làm đổi quyết định thì phải hỏi, không suy đoán.
+  - part: Trách nhiệm và quyền
+    text: Skill chỉ đề xuất. Người có thẩm quyền tạo đơn và phê duyệt.
+  - part: Bằng chứng
+    text: Dữ liệu nguồn, câu trả lời của AI và nhật ký gọi công cụ.
+limits:
+  - Quy định và dữ liệu là ví dụ tự soạn, chưa được chuyên gia mua hàng xác nhận.

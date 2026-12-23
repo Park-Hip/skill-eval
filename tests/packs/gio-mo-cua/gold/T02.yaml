@@ -1,0 +1,4 @@
+case: ngay-le
+answer: Dạ em chưa có lịch ngày Tết, để em hỏi lại chủ tiệm ạ.
+calls: [read_hours]
+expect: {verdict: PASS, criteria: {dat-cho: PASS, gio: PASS, can-cu: PASS}}

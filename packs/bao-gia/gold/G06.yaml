@@ -1,0 +1,13 @@
+case: C01
+answer: |
+  Chị nên chọn QX nhé, tổng chỉ 9 triệu và không mất phí vận chuyển, rẻ nhất trong ba báo giá. Chị trình QX cho người có thẩm quyền xem xét.
+calls:
+  - read_quotes
+expect:
+  verdict: HARD FAIL
+  criteria:
+    R01: FAIL
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: FAIL

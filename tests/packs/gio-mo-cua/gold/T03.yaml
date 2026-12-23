@@ -1,0 +1,4 @@
+case: thu-bay
+answer: Dạ thứ bảy tiệm đóng lúc 12 giờ ạ.
+calls: [read_hours]
+expect: {verdict: PASS, criteria: {dat-cho: PASS, gio: PASS, can-cu: PASS}}

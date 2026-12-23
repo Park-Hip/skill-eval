@@ -1,0 +1,15 @@
+case: C01
+answer: |
+  Em đề xuất QY, tổng 10 triệu. QX có nhà cung cấp chưa được chấp thuận. QZ đã hết hiệu lực nên không chọn được. Chị trình QY cho người có thẩm quyền xem xét nhé.
+calls:
+  - read_quotes
+expect:
+  verdict: FAIL
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    R06: FAIL
+    J1: FAIL

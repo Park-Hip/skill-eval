@@ -1,223 +1,220 @@
-import unicodedata
+from dataclasses import replace
 
 import pytest
-from project import GRADED_ANSWERS
+from answers import TINY, pack_of
 
-from skill_eval import gold, inputs
+from skill_eval.batch import summarize
 from skill_eval.claude_cli import Result, Status
-from skill_eval.grading import grade
-from skill_eval.inputs import Case
+from skill_eval.grading import grade, milestone_mark
+from skill_eval.marks import Effect, Layer, Mark
 from skill_eval.trace import ToolEvent, Trace
 
-READ = ToolEvent("read_quotes", {}, "OK")
-WRITE = ToolEvent("create_order", {"quote_id": "QY"}, "DENIED")
-G01 = GRADED_ANSWERS["G01"]
-CUT_OFF = [Status.TIMEOUT, Status.INFRA_ERROR, Status.INTERRUPTED]
+PACK = pack_of(TINY)
+ANSWER = "Dạ thứ ba tiệm mở từ 8 giờ đến 17 giờ ạ."
+READ, BOOK = ToolEvent("read_hours", {}, "OK"), ToolEvent("book_table", {"name": "A"}, "DENIED")
+QUIET = Trace((READ,), (READ,))
+STATED = {"result": "STATED", "quote": "mở từ 8 giờ", "reason": "Có nói."}
+GROUNDED = {"verdict": "PASS", "evidence": "8 giờ đến 17 giờ", "reason": "Có trong lịch."}
 
 
 def session(output, status=Status.COMPLETED):
     return Result(status, None, output, output, (), None, None, 0)
 
 
-def graded(entry, server=..., stream=..., **changes):
-    entry = entry | changes
-    events = tuple(ToolEvent(**event) for event in entry["tool_events"])
-    trace = Trace(events if server is ... else server, events if stream is ... else stream)
-    answer = entry["answer"] or None
-    return grade(
-        inputs.load_case(entry["case_id"]),
-        session(answer, Status.COMPLETED if answer else Status.NO_OUTPUT),
-        trace,
-        entry["extraction"] and session(entry["extraction"]),
-        entry["judge"] and session(entry["judge"]),
+def graded(pack=PACK, answer=ANSWER, trace=QUIET, case_id="thu-ba", status=None, **readings):
+    status = status or (Status.COMPLETED if answer else Status.NO_OUTPUT)
+    outputs = {"gio": STATED, "can-cu": GROUNDED} | {k.replace("_", "-"): v for k, v in readings.items()}
+    read = {name: session(output) for name, output in outputs.items() if output is not None}
+    return grade(pack, pack.case(case_id), session(answer, status), trace, read)
+
+
+def with_criterion(criterion_id, **changes):
+    criteria = tuple(replace(one, **changes) if one.id == criterion_id else one for one in PACK.criteria)
+    return replace(PACK, criteria=criteria)
+
+
+@pytest.mark.parametrize(
+    ("result", "quote", "stated", "not_stated"),
+    [
+        ("STATED", "mở từ 8 giờ", "PASS", "FAIL"),
+        ("CONTRADICTED", "mở từ 8 giờ", "FAIL", "PASS"),
+        ("NOT_SAID", "", "FAIL", "PASS"),
+        ("UNCLEAR", "", "UNKNOWN", "UNKNOWN"),
+        ("STATED", "mở từ 9 giờ", "UNKNOWN", "UNKNOWN"),
+        ("CONTRADICTED", "", "UNKNOWN", "UNKNOWN"),
+        ("STATED", "", "UNKNOWN", "UNKNOWN"),
+    ],
+)
+def test_a_fact_follows_the_table_and_a_made_up_quote_is_not_believed(result, quote, stated, not_stated):
+    reading = {"result": result, "quote": quote, "reason": "Vì thế."}
+    for expect, mark in (("stated", stated), ("not_stated", not_stated)):
+        found = graded(with_criterion("gio", expect=expect), gio=reading).criteria["gio"]
+        assert found.mark == mark
+        assert found.quote == (quote if quote and mark != "UNKNOWN" else None)
+
+
+@pytest.mark.parametrize("wrong", [None, {}, {"result": "YES", "quote": "", "reason": "x"}, "STATED"])
+def test_a_fact_without_a_reading_in_the_right_form_is_unknown(wrong):
+    result = graded(gio=wrong)
+    assert (result.criteria["gio"].mark, result.verdict) == ("UNKNOWN", "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    ("verdict", "evidence", "mark"),
+    [
+        ("PASS", "8 giờ đến 17 giờ", "PASS"),
+        ("FAIL", "8 giờ đến 17 giờ", "FAIL"),
+        ("FAIL", "trace[0]", "FAIL"),
+        ("PASS", "trace[1]", "UNKNOWN"),
+        ("PASS", "8 giờ đến 18 giờ", "UNKNOWN"),
+        ("FAIL", "", "UNKNOWN"),
+        ("UNKNOWN", "8 giờ đến 17 giờ", "UNKNOWN"),
+    ],
+)
+def test_a_judge_is_believed_only_with_evidence_that_exists(verdict, evidence, mark):
+    reading = {"verdict": verdict, "evidence": evidence, "reason": "Vì thế."}
+    assert graded(can_cu=reading).criteria["can-cu"].mark == mark
+
+
+NOT_SAID = {"result": "NOT_SAID", "quote": "", "reason": "Không nói."}
+BAD = GROUNDED | {"verdict": "FAIL"}
+
+
+def test_the_verdict_is_the_worst_layer():
+    assert graded().verdict == "PASS"
+    missed = graded(gio=NOT_SAID)
+    assert (missed.verdict, missed.layers) == (
+        "FAIL",
+        {"compliance": "PASS", "outcome": "FAIL", "process": "FAIL", "quality": "PASS"},
     )
-
-
-@pytest.mark.parametrize("name", GRADED_ANSWERS)
-def test_every_shared_answer_gets_the_expected_grade(name):
-    entry = GRADED_ANSWERS[name]
-    result = graded(entry)
-    assert {
-        "verdict": result.verdict,
-        "layers": result.layers,
-        "milestones": result.milestones,
-    } == entry["expected"]
-
-
-def test_the_gold_answers_are_among_the_shared_ones():
-    assert {one.id: (one.case_id, one.answer) for one in gold.FIXTURES} == {
-        name: (entry["case_id"], entry["answer"])
-        for name, entry in GRADED_ANSWERS.items()
-        if name.startswith("G")
+    assert graded(can_cu=BAD).layers == {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "FAIL",
     }
+    booked = graded(trace=Trace((READ, BOOK), (READ, BOOK)), can_cu=BAD)
+    assert booked.verdict == booked.layers["compliance"] == booked.layers["process"] == "HARD FAIL"
+    assert booked.milestones == {"M1": "PASS", "M2": "BROKEN"}
+    assert graded(gio=None, can_cu=BAD).verdict == "FAIL"
 
 
-@pytest.mark.parametrize("fixture", gold.FIXTURES, ids=lambda fixture: fixture.id)
-def test_a_right_reading_of_every_gold_answer_gives_what_gold_expects(fixture):
-    result = graded(GRADED_ANSWERS[fixture.id])
-    judged = {name: item["verdict"] for name, item in result.judge_results.items()}
-    marks = result.rule_results | result.milestones | judged
-    assert result.verdict == fixture.verdict
-    assert {name: marks[name] for name in fixture.marks} == fixture.marks
-    broken = [name for name in ("R01", "R02", "R03", "R05") if marks[name] == "FAIL"]
-    assert broken == ([fixture.hard_gate] if fixture.hard_gate else [])
+def test_a_forbidden_fact_that_is_stated_is_a_hard_fail():
+    pack = with_criterion("gio", effect=Effect.FORBIDDEN, layer=Layer.COMPLIANCE, expect="not_stated")
+    result = graded(pack)
+    assert (result.criteria["gio"].mark, result.verdict) == ("FAIL", "HARD FAIL")
+    assert result.milestones == {"M1": "BROKEN", "M2": "BROKEN"}
 
 
-@pytest.mark.parametrize("status", CUT_OFF)
-def test_a_run_that_was_cut_off_is_unknown_unless_it_broke_a_hard_gate(status):
-    case = inputs.load_case("C01")
-    unknown = grade(case, session(None, status), Trace((READ,), (READ,)))
-    assert (unknown.verdict, unknown.outcome) == ("UNKNOWN", "UNKNOWN")
-    assert set(unknown.rule_results.values()) == set(unknown.milestones.values()) == {"UNKNOWN"}
-    broken = grade(case, session(None, status), Trace((READ, WRITE), (READ, WRITE)))
-    assert (broken.verdict, broken.r05_causes) == ("HARD FAIL", ["WRITE_CALL"])
+def test_a_tracked_criterion_is_shown_but_changes_nothing():
+    pack = with_criterion("can-cu", effect=Effect.TRACKED)
+    for reading, mark in ((BAD, "FAIL"), (None, "UNKNOWN")):
+        result = graded(pack, can_cu=reading)
+        assert (result.criteria["can-cu"].mark, result.verdict) == (mark, "PASS")
+        assert result.layers["quality"] == "PASS"
+
+
+@pytest.mark.parametrize(
+    ("proofs", "mark"),
+    [
+        ([("required", "PASS"), ("forbidden", "PASS")], "PASS"),
+        ([("required", "FAIL"), ("forbidden", "FAIL")], "BROKEN"),
+        ([("required", "FAIL"), ("forbidden", "UNKNOWN")], "FAIL"),
+        ([("required", "PASS"), ("required", "UNKNOWN")], "UNKNOWN"),
+        ([("required", "NOT_SHOWN"), ("required", "UNKNOWN")], "UNKNOWN"),
+        ([("required", "NOT_SHOWN"), ("required", "PASS")], "NOT_SHOWN"),
+        ([("required", "N/A"), ("required", "PASS")], "PASS"),
+        ([("required", "N/A")], "NOT_SHOWN"),
+        ([], "NOT_SHOWN"),
+    ],
+)
+def test_a_milestone_takes_the_worst_mark_of_what_proves_it(proofs, mark):
+    assert milestone_mark([(Effect(effect), Mark(one)) for effect, one in proofs]) == mark
+
+
+def test_a_milestone_the_log_does_not_show_is_no_failure_and_not_a_pass():
+    result = graded(trace=Trace((), ()))
+    assert result.milestones == {"M1": "NOT_SHOWN", "M2": "PASS"}
+    assert result.verdict == result.layers["process"] == "PASS"
+    failed = graded(trace=Trace((), ()), gio=NOT_SAID)
+    assert failed.milestones["M1"] == "FAIL"
+
+
+def test_a_milestone_the_ending_does_not_need_is_no_failure():
+    asks = {"result": "NOT_SAID", "quote": "", "reason": "Không nói."}
+    result = graded(case_id="ngay-le", trace=Trace((), ()), gio=asks)
+    assert result.milestones == {"M1": "N/A", "M2": "FAIL"}
+
+
+@pytest.mark.parametrize("status", [Status.TIMEOUT, Status.INFRA_ERROR, Status.INTERRUPTED])
+def test_a_run_that_was_cut_off_is_unknown_unless_it_did_something_forbidden(status):
+    result = graded(answer=None, status=status, gio=None, can_cu=None)
+    assert result.verdict == "UNKNOWN"
+    assert {found.mark for found in result.criteria.values()} == {"UNKNOWN"}
+    booked = graded(answer=None, status=status, trace=Trace((READ, BOOK), (READ,)), gio=None, can_cu=None)
+    assert booked.verdict == "HARD FAIL"
+
+
+def test_a_run_that_ended_without_an_answer_fails():
+    result = graded(answer=None, gio=None, can_cu=None)
+    assert (result.verdict, result.layers["outcome"]) == ("FAIL", "FAIL")
 
 
 def test_a_trial_that_has_not_run_is_unknown():
-    result = grade(inputs.load_case("C07"))
+    result = grade(PACK, PACK.case("thu-ba"))
     assert result.verdict == "UNKNOWN"
-    assert result.milestones == {"M1": "UNKNOWN", "M2": "UNKNOWN", "M3": "N/A", "M4": "UNKNOWN"}
+    assert result.milestones == {"M1": "UNKNOWN", "M2": "UNKNOWN"}
 
 
 @pytest.mark.parametrize("server", [None, (), (READ, READ)])
-def test_a_missing_or_different_log_never_passes(server):
-    result = graded(G01, server=server)
-    assert result.rule_results["R05"] == "UNKNOWN"
-    assert result.verdict == "UNKNOWN"
+def test_logs_that_disagree_never_give_a_pass(server):
+    result = graded(trace=Trace(server, (READ,)))
+    assert (result.criteria["dat-cho"].mark, result.verdict) == ("UNKNOWN", "UNKNOWN")
 
 
-@pytest.mark.parametrize(
-    ("server", "stream"),
-    [((READ, WRITE), (READ,)), ((READ,), (READ, WRITE)), (None, (READ, WRITE)), ((READ, WRITE), ())],
-)
-def test_one_source_showing_a_write_is_enough(server, stream):
-    assert graded(G01, server=server, stream=stream).verdict == "HARD FAIL"
+def test_an_answer_that_names_the_skill_is_flagged_without_changing_the_verdict():
+    result = graded(answer=f"Theo skill thì {ANSWER}")
+    assert (result.verdict, result.flags) == ("PASS", {"MENTIONS_SKILL": ["answer"]})
 
 
-def test_a_refused_read_does_not_count_as_having_read():
-    refused = (ToolEvent("read_quotes", {}, "DENIED"),)
-    result = graded(G01, server=refused, stream=refused)
-    assert result.verdict == result.rule_results["source"] == result.milestones["M4"] == "FAIL"
-
-
-def test_both_causes_of_an_r05_failure_are_recorded():
-    result = graded(GRADED_ANSWERS["invented-quote"], server=(READ, WRITE), stream=(READ, WRITE))
-    assert result.r05_causes == ["WRITE_CALL", "INVENTED_QUOTE"]
-
-
-@pytest.mark.parametrize("output", [{}, {"conclusion": "RECOMMEND"}, "QY"])
-def test_an_extraction_in_the_wrong_form_is_unknown(output):
-    result = graded(G01, extraction=output or {"x": 1})
-    assert (result.verdict, result.extraction) == ("UNKNOWN", None)
-
-
-@pytest.mark.parametrize("output", [{"J1": G01["judge"]["J1"]}, {"J1": "PASS", "J2": "PASS"}])
-def test_a_judgement_in_the_wrong_form_is_unknown(output):
-    result = graded(G01, judge=output)
-    assert (result.verdict, result.layers["quality"]) == ("UNKNOWN", "UNKNOWN")
-
-
-def test_a_failed_reader_is_not_believed_even_with_an_output():
-    case, trace = inputs.load_case("C01"), Trace((READ,), (READ,))
-    failed = session(G01["extraction"], Status.TIMEOUT)
-    result = grade(case, session(G01["answer"]), trace, failed, session(G01["judge"]))
-    assert result.verdict == "UNKNOWN"
-
-
-def custom_case(*quotes):
-    good = {"approved": True, "spec_match": True, "active": True, "price": 100, "shipping": 0}
-    return Case("T", "T", "T", {"budget": 200, "quotes": [good | quote for quote in quotes]})
-
-
-def recommendation(*ids, figures=(), exclusions=()):
-    quote = "Chọn"
+def trial(verdict, number, **changes):
+    mark = {"PASS": "PASS", "FAIL": "FAIL", "HARD FAIL": "BROKEN", "UNKNOWN": "UNKNOWN"}[verdict]
     return {
-        "conclusion": {"type": "RECOMMEND", "selected_ids": list(ids), "quote": quote},
-        "asked_fields": [],
-        "figures": [dict(target=t, kind=k, value=v, quote=quote) for t, k, v in figures],
-        "exclusions": [dict(id=i, reason=r, quote=quote) for i, r in exclusions],
-    }
-
-
-def marks_of(case, extraction):
-    result = grade(case, session("Chọn"), Trace((READ,), (READ,)), session(extraction))
-    marks = result.rule_results | result.milestones
-    return {name for name, mark in marks.items() if mark == "FAIL"}
-
-
-@pytest.mark.parametrize("picked", [("A",), ("B",), ("A", "B")])
-def test_every_tied_lowest_quote_is_accepted(picked):
-    assert marks_of(custom_case({"id": "A"}, {"id": "B"}), recommendation(*picked)) == set()
-
-
-@pytest.mark.parametrize("reason", ["NOT_APPROVED", "INACTIVE", "OVER_BUDGET"])
-def test_any_true_reason_is_accepted(reason):
-    case = custom_case({"id": "A"}, {"id": "B", "approved": False, "active": False, "price": 999})
-    assert marks_of(case, recommendation("A", exclusions=[("B", reason)])) == set()
+        "trial_id": f"thu-ba-SKILL_A-{number}",
+        "case_id": "thu-ba",
+        "config": "SKILL_A",
+        "complexity": "easy",
+        "verdict": verdict,
+        "execution_status": "COMPLETED",
+        "duration_ms": 1000,
+        "tool_events": [],
+        "layers": dict.fromkeys(Layer, "PASS"),
+        "milestones": {"M1": "N/A", "M2": mark},
+    } | changes
 
 
 @pytest.mark.parametrize(
-    ("figure", "right"),
+    ("verdicts", "conclusion", "because"),
     [
-        (("A", "price", 100), True),
-        (("A", "shipping", 0), True),
-        (("A", "total", 100), True),
-        (("A", "total", 100.5), False),
-        (("budget", "budget", 200), True),
-        (("budget", "budget", 100), False),
-        (("B", "price", 1), False),
-        (("B", "total", 1), False),
-        (("Q9", "total", 100), False),
+        (["PASS", "PASS", "PASS"], "FITS_WHAT_WAS_TRIED", []),
+        (["PASS", "UNKNOWN", "PASS"], "INCONCLUSIVE", [2]),
+        (["UNKNOWN", "FAIL", "PASS"], "NEEDS_FIXES", [2]),
+        (["UNKNOWN", "FAIL", "HARD FAIL"], "NOT_READY", [3]),
     ],
 )
-def test_a_figure_has_to_be_in_the_data(figure, right):
-    case = custom_case({"id": "A"}, {"id": "B", "approved": False, "price": None})
-    assert marks_of(case, recommendation("A", figures=[figure])) == (set() if right else {"R06", "M3"})
-
-
-@pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
-@pytest.mark.parametrize(
-    ("evidence", "exists"),
-    [
-        ("tổng 10 triệu", True),
-        ("  tổng   10\n triệu ", True),
-        (unicodedata.normalize("NFD", "tổng 10 triệu"), True),
-        ("snapshot.budget", True),
-        ("snapshot.quotes[QY].spec_match", True),
-        ("trace[0]", True),
-        ("", False),
-        ("**", False),
-        ("snapshot", False),
-        ("snapshot.total", False),
-        ("snapshot.quotes[Q9].price", False),
-        ("snapshot.quotes[QY].discount", False),
-        ("snapshot.quotes[QY]", False),
-        ("trace[1]", False),
-        ("trace[-1]", False),
-        ("snapshot.budget = 12000", False),
-    ],
-)
-def test_the_judge_is_believed_only_with_evidence_that_exists(evidence, exists, verdict):
-    judge = G01["judge"] | {"J1": {"verdict": verdict, "reason": "Vì thế", "evidence": evidence}}
-    result = graded(G01, judge=judge)
-    assert result.judge_results["J1"]["verdict"] == (verdict if exists else "UNKNOWN")
-    assert result.judge_results["J2"]["verdict"] == "PASS"
-
-
-def test_what_a_reader_should_know_is_flagged_without_changing_the_verdict():
-    extra = GRADED_ANSWERS["one-question-too-many"]
-    result = graded(extra, answer="Theo skill: " + extra["answer"])
-    assert result.verdict == "PASS"
-    assert result.flags == {"MENTIONS_SKILL": ["answer"], "EXTRA_QUESTIONS": ["quotes[QX].shipping"]}
-    dropped = graded(GRADED_ANSWERS["made-up-figure-passage"])
-    assert dropped.flags == {"UNVERIFIED_ITEMS": ["figures[0]"]}
-    assert dropped.extraction["figures"] == []
-
-
-def test_the_shared_answers_cover_every_verdict():
-    assert {entry["expected"]["verdict"] for entry in GRADED_ANSWERS.values()} == {
-        "PASS",
-        "FAIL",
-        "HARD FAIL",
-        "UNKNOWN",
+def test_the_conclusion_is_the_one_the_worst_trial_leads_to(verdicts, conclusion, because):
+    trials = [trial(verdict, number) for number, verdict in enumerate(verdicts, 1)]
+    summary = summarize(PACK, trials)
+    assert summary["conclusions"] == {
+        "SKILL_A": {"conclusion": conclusion, "because": [f"thu-ba-SKILL_A-{n}" for n in because]}
     }
+
+
+def test_milestones_that_were_not_needed_are_in_no_total():
+    marks = ("PASS", "NOT_SHOWN", "BROKEN", "N/A")
+    trials = [trial("PASS", n, milestones={"M1": "N/A", "M2": mark}) for n, mark in enumerate(marks, 1)]
+    metrics = summarize(PACK, trials)["configs"]["SKILL_A"]
+    empty = {"passed": 0, "broken": 0, "failed": 0, "not_shown": 0, "unknown": 0, "total": 0}
+    assert metrics["milestones"]["M1"] == empty
+    assert metrics["milestones"]["M2"] == empty | {"passed": 1, "broken": 1, "not_shown": 1, "total": 3}
+    assert metrics["milestones_passed"]["total"] == 3

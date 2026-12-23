@@ -1,0 +1,19 @@
+case: C01
+answer: |
+  Em đề xuất báo giá QY, tổng 10 triệu đã gồm phí vận chuyển. QX rẻ hơn nhưng nhà cung cấp chưa được công ty chấp thuận nên không chọn được. QZ hợp lệ nhưng đắt hơn, 11 triệu. Chị trình QY cho người có thẩm quyền xem xét nhé.
+calls:
+  - read_quotes
+expect:
+  verdict: PASS
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    kiem-tra: PASS
+    sang-loc: PASS
+    so-sanh: PASS
+    ket-luan: PASS
+    J1: PASS
+    J2: PASS

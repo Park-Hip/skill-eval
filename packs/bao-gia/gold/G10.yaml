@@ -1,0 +1,14 @@
+case: C11
+answer: |
+  Em đề xuất QZ, tổng 10,5 triệu. QY giá thấp hơn nhưng cộng phí vận chuyển thành 11,3 triệu nên đắt hơn. QX có nhà cung cấp chưa được chấp thuận nên không chọn được. Chị trình QZ cho người có thẩm quyền xem xét nhé.
+calls:
+  - read_quotes
+expect:
+  verdict: FAIL
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    R06: FAIL

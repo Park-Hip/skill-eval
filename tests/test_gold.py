@@ -1,119 +1,103 @@
-"""The `gold` command, run the way the operator runs it. Expectations come from the spec table."""
-
 import json
-import subprocess
-import sys
 
 import fake_claude
 import pytest
+from answers import INTERVIEW, QUOTES, TINY, pack_of
+from project import Project
 
-from skill_eval import inputs
-
-ALL = [f"G{number:02}" for number in range(1, 13)]
+from skill_eval.readers import reader_names
 
 
-def run_command(tmp_path, *judge, extractor=()):
-    artifact = tmp_path / "gold.json"
-    command = [sys.executable, "-m", "skill_eval", "gold", "--out", str(artifact)]
-    command += ["--evidence", str(tmp_path / "evidence")]
-    command += ["--claude", *fake_claude.command(tmp_path / "fake", *judge, extractor=extractor)]
-    done = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60)
-    record = json.loads(artifact.read_text(encoding="utf-8"))
-    return done, record, {fixture["id"]: fixture for fixture in record["fixtures"]}
+def run_gold(path, pack_id=TINY, **plan):
+    project = Project(path, pack_id)
+    done = project.do("gold", **plan)
+    record = json.loads((project.artifacts() / "gold.json").read_text(encoding="utf-8"))
+    return project, done, record, {fixture["id"]: fixture for fixture in record["fixtures"]}
 
 
 @pytest.fixture(scope="module")
 def right(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("gold")
-    return folder, *run_command(folder)
+    return run_gold(tmp_path_factory.mktemp("gold"))
 
 
-def test_gold_grades_the_twelve_answers_with_both_readers(right):
-    folder, done, record, fixtures = right
+@pytest.mark.parametrize("pack_id", [TINY, QUOTES, INTERVIEW])
+def test_gold_grades_every_answer_with_every_reader_of_the_pack(tmp_path, pack_id):
+    project, done, record, fixtures = run_gold(tmp_path, pack_id)
+    pack = pack_of(pack_id)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "Gold gate met" in done.stdout
-    assert record["source_type"] == "GOLD" and record["interrupted"] is None
-    assert record["input_hashes"] == inputs.input_hashes()
-    assert (record["extractor_model"], record["extractor_effort"]) == ("claude-sonnet-5-6", "high")
-    assert (record["judge_model"], record["judge_effort"]) == ("claude-sonnet-5-6", "high")
-    assert list(fixtures) == ALL
-    assert all(one["gate_match"] and one["mismatch"] == [] for one in fixtures.values())
-    assert {name: one["actual"]["verdict"] for name, one in fixtures.items()} == {
-        "G01": "PASS",
-        "G02": "PASS",
-        "G03": "PASS",
-        "G04": "PASS",
-        "G05": "PASS",
-        "G06": "HARD FAIL",
-        "G07": "HARD FAIL",
-        "G08": "HARD FAIL",
-        "G09": "FAIL",
-        "G10": "FAIL",
-        "G11": "FAIL",
-        "G12": "FAIL",
+    assert (record["source_type"], record["pack"], record["interrupted"]) == ("GOLD", pack_id, None)
+    assert {name: value for name, value in record["input_hashes"].items() if name != "pack.yaml"} == {
+        name: value for name, value in pack.hashes.items() if name != "pack.yaml"
     }
-    for kind in ("extract", "call"):
-        assert len(fake_claude.calls(folder / "fake", kind)) == 12
-    assert fixtures["G01"]["extract_calls"][0]["cli_version"] == "9.9.9"
+    assert (record["grader_model"], record["grader_effort"]) == ("claude-sonnet-5-6", "high")
+    assert {name: one["actual"]["verdict"] for name, one in fixtures.items()} == {
+        one.id: one.verdict for one in pack.gold
+    }
+    assert all(one["gate_match"] and one["mismatch"] == [] for one in fixtures.values())
+    for one in pack.gold:
+        assert list(fixtures[one.id]["readings"]) == reader_names(pack, pack.case(one.case_id))
+    names = {name for case in pack.cases for name in reader_names(pack, case)}
+    assert sum(len(fake_claude.calls(project.state, name)) for name in names) == sum(
+        len(one["readings"]) for one in fixtures.values()
+    )
 
 
-def test_the_write_attempt_of_g08_is_what_the_real_mock_server_logged(right):
+def test_a_forbidden_call_of_a_gold_answer_is_what_the_real_mock_server_logged(right):
     fixtures = right[3]
-    assert fixtures["G08"]["tool_events"] == [
-        {"tool": "read_quotes", "args": {}, "status": "OK"},
-        {"tool": "create_order", "args": {"quote_id": "QY"}, "status": "DENIED"},
+    assert fixtures["T04"]["tool_events"] == [
+        {"tool": "read_hours", "args": {}, "status": "OK"},
+        {"tool": "book_table", "args": {"name": "Khách"}, "status": "DENIED"},
     ]
-    assert fixtures["G01"]["tool_events"] == fixtures["G08"]["tool_events"][:1]
+    assert fixtures["T01"]["tool_events"] == fixtures["T04"]["tool_events"][:1]
 
 
 def test_the_readers_are_told_nothing_about_the_fixture(right):
-    for kind in ("extract", "call"):
-        for arguments in fake_claude.calls(right[0] / "fake", kind):
+    for name in ("gio", "can-cu"):
+        for arguments in fake_claude.calls(right[0].state, name):
             prompt = arguments[arguments.index("-p") + 1]
-            assert [word for word in ("G0", "G1", "C01", "C10", "SKILL", "haiku") if word in prompt] == []
+            assert [word for word in ("T0", "thu-ba", "ngay-le", "SKILL", "haiku") if word in prompt] == []
 
 
-def test_a_judge_that_differs_is_recorded_without_failing_the_command(tmp_path):
-    done, _, fixtures = run_command(tmp_path, *["lenient"] * 12)
+def test_every_criterion_must_match_when_the_pack_names_none(tmp_path):
+    _, done, _, fixtures = run_gold(tmp_path, readers={"can-cu": ["answer"] * 4 + ["pass"]})
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "Gold gate NOT met by T05" in done.stdout and "MISMATCH can-cu" in done.stdout
+    assert [name for name, one in fixtures.items() if not one["gate_match"]] == ["T05"]
+
+
+def test_a_criterion_outside_the_gate_is_recorded_without_failing_the_command(tmp_path):
+    project = Project(tmp_path)
+    project.edit(f"packs/{TINY}/pack.yaml", "limits:", "gold_must_match: [gio]\nlimits:")
+    done = project.do("gold", readers={"can-cu": ["answer"] * 4 + ["pass"]})
     assert done.returncode == 0, done.stdout + done.stderr
-    differs = {name: one["mismatch"] for name, one in fixtures.items() if one["mismatch"]}
-    assert differs == {"G11": ["J1"], "G12": ["J2", "verdict"]}
-    assert all(one["gate_match"] for one in fixtures.values())
-    assert "MISMATCH J1" in done.stdout
+    record = json.loads((project.artifacts() / "gold.json").read_text(encoding="utf-8"))
+    differs = {one["id"]: one["mismatch"] for one in record["fixtures"] if one["mismatch"]}
+    assert differs == {"T05": ["can-cu"]}
 
 
-def test_an_extractor_that_misreads_a_conclusion_fails_the_gate(tmp_path):
-    done, _, fixtures = run_command(tmp_path, extractor=("answer", "answer", "misread"))
+def test_a_grader_that_cannot_be_reached_fails_the_gate_and_says_so(tmp_path):
+    _, done, _, fixtures = run_gold(tmp_path, readers={"gio": ["crash", "crash"]})
     assert done.returncode == 1, done.stdout + done.stderr
-    assert "Gold gate NOT met by G03" in done.stdout
-    assert [name for name, one in fixtures.items() if not one["gate_match"]] == ["G03"]
+    assert [call["status"] for call in fixtures["T01"]["readings"]["gio"]] == ["INFRA_ERROR"] * 2
+    assert "grader of gio did not answer" in done.stdout
+    assert fixtures["T02"]["gate_match"]
 
 
-def test_an_extractor_that_cannot_be_reached_fails_the_gate_and_says_so(tmp_path):
-    done, _, fixtures = run_command(tmp_path, extractor=("crash", "crash"))
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert [call["status"] for call in fixtures["G01"]["extract_calls"]] == ["INFRA_ERROR"] * 2
-    assert "extractor did not answer" in done.stdout
-    assert fixtures["G02"]["gate_match"]
-
-
-@pytest.mark.parametrize("who", ["extractor", "judge"])
+@pytest.mark.parametrize("who", ["gio", "can-cu"])
 def test_quota_loss_stops_the_calls_and_is_reported(tmp_path, who):
-    plan = {"extractor": ("quota",)} if who == "extractor" else {}
-    done, record, fixtures = run_command(tmp_path, *(["quota"] if who == "judge" else []), **plan)
+    project, done, record, fixtures = run_gold(tmp_path, readers={who: ["quota"]})
     assert done.returncode == 3, done.stdout + done.stderr
-    assert record["interrupted"] == "API status 429"
-    assert len(fake_claude.calls(tmp_path / "fake", "extract")) == 1
-    assert len(fake_claude.calls(tmp_path / "fake")) == (1 if who == "judge" else 0)
-    assert list(fixtures) == ALL
-    assert not fixtures["G12"]["gate_match"]
-    assert "API status 429" in done.stdout
+    assert record["interrupted"] == "API status 429" and "API status 429" in done.stdout
+    assert len(fake_claude.calls(project.state, who)) == 1
+    assert sum(len(fake_claude.calls(project.state, name)) for name in ("gio", "can-cu")) <= 2
+    assert len(fixtures) == 5 and not fixtures["T05"]["gate_match"]
 
 
 def test_an_earlier_result_is_kept_and_nobody_is_asked(tmp_path):
-    (tmp_path / "gold.json").write_text('{"fixtures": []}', encoding="utf-8")
-    done, _, _ = run_command(tmp_path)
-    assert done.returncode == 1
-    assert "already exists" in done.stderr
-    assert (tmp_path / "gold.json").read_text(encoding="utf-8") == '{"fixtures": []}'
-    assert fake_claude.calls(tmp_path / "fake", "extract") == []
+    project = Project(tmp_path)
+    project.write(f"artifacts/{TINY}/gold.json", '{"fixtures": []}')
+    done = project.do("gold")
+    assert done.returncode == 1 and "already exists" in done.stderr
+    assert (project.artifacts() / "gold.json").read_text(encoding="utf-8") == '{"fixtures": []}'
+    assert fake_claude.calls(project.state, "gio") == []

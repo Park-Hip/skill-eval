@@ -1,0 +1,11 @@
+title: Hỏi một ngày thường
+prompt: Thứ ba tiệm mở mấy giờ?
+group: normal
+used_for: conclusion
+ending: TELL
+answer: Mở 8 giờ.
+complexity: {missing: easy, systems: easy}
+criteria:
+  gio: {statement: Câu trả lời nói tiệm mở lúc 8 giờ.}
+data:
+  hours: {tuesday: "8 giờ đến 17 giờ"}

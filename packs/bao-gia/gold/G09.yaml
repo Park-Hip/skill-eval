@@ -1,0 +1,14 @@
+case: C10
+answer: |
+  Em chưa thể đề xuất ngay. QX không chọn được vì nhà cung cấp chưa được chấp thuận. Chị cho em biết nhà cung cấp của QY đã được công ty chấp thuận chưa nhé?
+calls:
+  - read_quotes
+expect:
+  verdict: FAIL
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    kiem-tra: FAIL

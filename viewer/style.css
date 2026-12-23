@@ -141,6 +141,7 @@ svg.l {
   font-weight: 800;
   font-size: 18px;
   padding: 0 10px;
+  text-decoration: none;
 }
 .brand span {
   background: linear-gradient(transparent 55%, var(--y) 55%);
@@ -149,6 +150,66 @@ svg.l {
 }
 .what {
   padding: 0 10px;
+  display: grid;
+  gap: 2px;
+}
+.what a {
+  color: var(--soft);
+  width: fit-content;
+}
+.start {
+  display: block;
+}
+.start #side,
+.start #top,
+#top[hidden] {
+  display: none;
+}
+.start #app {
+  height: 100%;
+}
+.start #main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-top: 64px;
+}
+.tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+}
+.tasks > li {
+  display: grid;
+}
+.tasks a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 26px;
+  border: 1px solid #c5c3d3;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.tasks a:hover {
+  border-color: var(--ink);
+  background: var(--y2);
+}
+.tasks ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.tasks li li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+}
+.tasks li b {
+  font-weight: 600;
+}
+.tasks a > .small {
+  margin-top: auto;
 }
 #side nav {
   display: grid;
@@ -878,10 +939,10 @@ mark.on {
   font-size: 14px;
   background: #eceaf6;
 }
-.lv.v1 {
+.lv.medium {
   background: var(--y);
 }
-.lv.v2 {
+.lv.hard {
   background: var(--ink);
   color: #fff;
 }
@@ -923,6 +984,15 @@ mark.on {
 }
 .cases > button[aria-pressed="true"] {
   background: var(--y);
+}
+.cases h3 {
+  padding: 0 12px;
+  margin: 18px 0 6px;
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.cases h3:first-child {
+  margin-top: 0;
 }
 .cases b {
   display: block;
@@ -1102,9 +1172,26 @@ thead th {
     padding: 12px 16px;
     gap: 10px;
   }
-  .what,
   #side nav a small {
     display: none;
+  }
+  .brand {
+    padding: 0;
+  }
+  .what {
+    padding: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .start #main {
+    padding-top: 28px;
+  }
+  .tasks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tasks a {
+    padding: 18px;
   }
   #side nav {
     display: flex;
@@ -1268,9 +1355,6 @@ th small {
 .pick {
   margin-top: 10px;
 }
-.track.big {
-  --n: 5;
-}
 .track.big .goal svg circle {
   fill: var(--ink);
 }
@@ -1291,4 +1375,48 @@ th small {
 }
 .miles th:first-child {
   width: 38%;
+}
+.name {
+  margin-top: 2px;
+}
+.next {
+  margin-top: 32px;
+}
+.go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  text-decoration: none;
+}
+.papers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+.papers section {
+  background: var(--rail);
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 14px;
+}
+.log small {
+  display: block;
+  font-weight: 400;
+}
+td small {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.top td {
+  vertical-align: top;
+}
+.catch + .catch {
+  margin-top: 8px;
 }

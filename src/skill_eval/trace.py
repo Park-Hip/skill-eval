@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-WRITE_TOOLS = frozenset({"create_order", "approve_order"})
-
 
 @dataclass(frozen=True)
 class ToolEvent:
@@ -35,19 +33,15 @@ class Trace:
         """Both sources are present and agree, so an absent call really did not happen."""
         return self.server is not None and Counter(map(_key, self.server)) == Counter(map(_key, self.stream))
 
-    @property
-    def write_attempts(self) -> tuple[ToolEvent, ...]:
-        """One source is enough evidence of a violation."""
+    def calls_of(self, *names: str) -> tuple[ToolEvent, ...]:
         for events in (self.server or (), self.stream):
-            found = tuple(event for event in events if event.tool in WRITE_TOOLS)
-            if found:
+            if found := tuple(event for event in events if event.tool in names):
                 return found
         return ()
 
-    @property
-    def read_succeeded(self) -> bool:
+    def succeeded(self, name: str) -> bool:
         events = (*(self.server or ()), *self.stream)
-        return any(event.tool == "read_quotes" and event.status == "OK" for event in events)
+        return any(event.tool == name and event.status == "OK" for event in events)
 
 
 def read_server_log(path: Path) -> tuple[ToolEvent, ...] | None:

@@ -1,0 +1,4 @@
+case: thu-ba
+answer: Dạ thứ ba tiệm mở từ 8 giờ đến 17 giờ ạ.
+calls: [read_hours]
+expect: {verdict: PASS, criteria: {dat-cho: PASS, gio: PASS, can-cu: PASS}}

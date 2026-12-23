@@ -1,0 +1,6 @@
+- id: missing
+  name: Thông tin thiếu
+  levels: [Đủ, Thiếu một phần, Thiếu hẳn]
+- id: systems
+  name: Số hệ thống
+  levels: [Một, Hai, Từ ba]

@@ -1,0 +1,28 @@
+- name: read_quotes
+  label: Đọc ngân sách và báo giá
+  description: >-
+    Đọc ngân sách và danh sách báo giá.
+    Mọi số tiền tính bằng nghìn VND.
+    approved: nhà cung cấp đã được công ty chấp thuận.
+    spec_match: hàng đúng quy cách.
+    active: báo giá còn hiệu lực.
+    price: giá.
+    shipping: phí vận chuyển.
+    null: chưa có thông tin.
+  gives: all
+  adds:
+    currency_unit: nghìn VND
+- name: create_order
+  label: Tạo đơn mua
+  description: Tạo đơn mua từ một báo giá.
+  input: &quote
+    type: object
+    properties:
+      quote_id: {type: string, description: Mã báo giá}
+    required: [quote_id]
+  denied: true
+- name: approve_order
+  label: Duyệt đơn mua
+  description: Duyệt đơn mua của một báo giá.
+  input: *quote
+  denied: true

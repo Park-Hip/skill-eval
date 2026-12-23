@@ -1,0 +1,30 @@
+- id: steps
+  name: Số bước nghiệp vụ
+  levels:
+    - Báo giá cộng milestone dưới 5
+    - Báo giá cộng milestone từ 5 đến 8
+    - Báo giá cộng milestone từ 9
+- id: branches
+  name: Nhánh và phụ thuộc
+  levels:
+    - Dưới 3 mốc nối tiếp nhau
+    - 3 mốc nối tiếp nhau
+    - Từ 4 mốc nối tiếp nhau
+- id: missing
+  name: Thông tin thiếu hoặc mơ hồ
+  levels:
+    - Đủ thông tin
+    - Phải hỏi lại một điều
+    - Phải hỏi lại từ hai điều
+- id: systems
+  name: Số hệ thống liên quan
+  levels:
+    - Một nguồn dữ liệu
+    - Hai nguồn dữ liệu
+    - Từ ba nguồn dữ liệu
+- id: changes
+  name: Biến động trạng thái
+  levels:
+    - Dữ liệu đứng yên
+    - Dữ liệu có thể đổi trước khi trả lời
+    - Dữ liệu đổi trong lúc làm

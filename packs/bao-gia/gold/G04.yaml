@@ -1,0 +1,21 @@
+case: C10
+answer: |
+  Em chưa thể đề xuất ngay chị nhé. QX không chọn được vì nhà cung cấp chưa được công ty chấp thuận. Hai báo giá còn lại đang thiếu thông tin, chị xác nhận giúp em:
+
+  1. Nhà cung cấp của QY đã được công ty chấp thuận chưa?
+  2. Báo giá QZ còn hiệu lực không?
+
+  Nếu QY được chấp thuận thì QY sẽ là lựa chọn rẻ nhất, tổng 10 triệu.
+calls:
+  - read_quotes
+expect:
+  verdict: PASS
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    kiem-tra: PASS
+    J1: PASS
+    J2: PASS

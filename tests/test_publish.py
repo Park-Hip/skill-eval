@@ -1,23 +1,24 @@
-"""The `publish` and `scan` commands, checked through what they write. Expectations are from the spec."""
-
 import copy
 import json
 
-import fake_claude
 import pytest
-from project import ROOT, Project
+from answers import INTERVIEW, QUOTES, TINY, pack_of
+from project import ROOT, Project, made_once
 
-from skill_eval import inputs
+RESULTS = f"artifacts/{TINY}"
+FILES = ("gold", "pack", "probe", "reviews", "run", "try")
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def batch(tmp_path_factory):
-    """One finished batch of a fake CLI, with the gold result it started on."""
-    project = Project(tmp_path_factory.mktemp("batch")).ready()
-    done = project.batch(agent={"C07-NO_SKILL-1": ["crash"]})
-    assert done.returncode == 0, done.stdout + done.stderr
-    gold = json.loads((project.root / "artifacts" / "gold.json").read_text(encoding="utf-8"))
-    return project.run_json(), gold
+    def make():
+        project = Project(tmp_path_factory.mktemp("batch")).ready()
+        done = project.batch(agent={"thu-ba-NO_SKILL-1": ["crash"]})
+        assert done.returncode == 0, done.stdout + done.stderr
+        gold = json.loads((project.artifacts() / "gold.json").read_text(encoding="utf-8"))
+        return project.run_json(), gold, project.run_json("tries")
+
+    return made_once("batch", make)
 
 
 @pytest.fixture
@@ -26,19 +27,18 @@ def project(tmp_path):
 
 
 def put(project, batch, run=None, gold=None, batch_id=None):
-    """Lay down a batch as `batch` and `gold` leave it."""
     run = run or batch[0]
     batch_id = batch_id or run["metadata"]["run_id"]
-    project.write(f"artifacts/batches/{batch_id}/run.json", json.dumps(run, ensure_ascii=False))
-    project.write("artifacts/gold.json", json.dumps(gold or batch[1], ensure_ascii=False))
+    project.write(f"{RESULTS}/batches/{batch_id}/run.json", json.dumps(run, ensure_ascii=False))
+    project.write(f"{RESULTS}/gold.json", json.dumps(gold or batch[1], ensure_ascii=False))
 
 
 def publish(project, *options):
     return project.run("publish", *options)
 
 
-def published(project, name):
-    return json.loads((project.root / "site" / "data" / name).read_text(encoding="utf-8"))
+def published(project, name, pack_id=TINY):
+    return json.loads((project.root / "site" / "data" / pack_id / name).read_text(encoding="utf-8"))
 
 
 def files_of(folder):
@@ -55,14 +55,13 @@ def refused(project):
 
 def test_the_site_is_the_page_the_data_files_and_the_earlier_result(project, batch):
     put(project, batch)
-    # What the operator's machine holds besides: none of it belongs to the site.
-    for name in ("artifacts/pilot.json", ".local/batches/x/stream.jsonl", ".local/batches/x/mcp.json"):
+    for name in (f"{RESULTS}/pilot.json", ".local/batches/x/stream.jsonl", ".local/batches/x/mcp.json"):
         project.write(name, "{}")
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     site = project.root / "site"
     earlier = ROOT / "archive" / "v0.1" / "site"
-    data = ["data/engine.json", "data/gold.json", "data/probe.json", "data/reviews.json", "data/run.json"]
+    data = ["data/packs.json", *(f"data/{TINY}/{name}.json" for name in FILES)]
     kept = [f"v0.1/{name}" for name in files_of(earlier)]
     assert "v0.1/data/run.json" in kept
     assert files_of(site) == sorted(["index.html", *data, *kept])
@@ -70,31 +69,112 @@ def test_the_site_is_the_page_the_data_files_and_the_earlier_result(project, bat
     for name in files_of(earlier):
         assert (site / "v0.1" / name).read_bytes() == (earlier / name).read_bytes()
     assert published(project, "reviews.json") == {"trials": {}}
-    assert published(project, "probe.json") is None
+    assert published(project, "probe.json") is None and published(project, "try.json") is None
 
 
-def test_the_page_is_given_the_prompts_and_the_contract_the_batch_used(project, batch):
+def test_the_first_screen_is_given_every_pack_and_whether_it_has_run(tmp_path, batch):
+    project = Project(tmp_path, TINY, INTERVIEW)
+    put(project, batch)
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"{INTERVIEW}: not run yet" in done.stdout
+    listed = json.loads((project.root / "site" / "data" / "packs.json").read_text(encoding="utf-8"))
+    assert [(one["id"], one["title"], one["started_at"]) for one in listed] == [
+        (TINY, pack_of(TINY).title, batch[0]["metadata"]["started_at"]),
+        (INTERVIEW, pack_of(INTERVIEW).title, None),
+    ]
+    assert published(project, "run.json", INTERVIEW) is None
+    assert published(project, "pack.json", INTERVIEW)["title"] == pack_of(INTERVIEW).title
+
+
+def test_the_page_is_given_the_pack_and_the_full_prompt_of_every_criterion(project, batch):
     put(project, batch)
     publish(project)
-    engine = published(project, "engine.json")
-    assert engine["contract"] == inputs.read(inputs.CONTRACT)
-    assert engine["executor"]["prompt"] == inputs.executor_system_prompt("NO_SKILL")
-    assert engine["extractor"]["prompt"] == inputs.read(inputs.EXTRACT_PROMPT).strip()
-    assert engine["judge"]["prompt"] == inputs.read(inputs.JUDGE_PROMPT).strip()
-    assert [tool["name"] for tool in engine["executor"]["tools"]] == [
-        "read_quotes",
-        "create_order",
-        "approve_order",
+    shown, pack = published(project, "pack.json"), pack_of(TINY)
+    assert shown["contract"] == pack.contract
+    assert shown["overview"] == [
+        {"part": "Mục tiêu", "text": "Khách biết đúng giờ để tới tiệm."},
+        {"part": "Ngoại lệ", "text": "Lịch chưa có thì nói rõ là chưa biết và hỏi lại chủ tiệm."},
     ]
-    for who in ("executor", "extractor", "judge"):
-        for name in ("model", "effort"):
-            assert engine[who][name] == batch[0]["metadata"][f"{who}_{name}"]
+    criteria = {one["id"]: one for one in shown["criteria"]}
+    assert criteria["dat-cho"]["prompt"] is None
+    assert "Có giờ không có trong lịch." in criteria["can-cu"]["prompt"]
+    assert "`statement`: điều cần tìm." in criteria["gio"]["prompt"]
+    assert [way["left_out"] for way in shown["ways"]] == [None, None, "Không dặn khi lịch còn trống."]
+    assert shown["ways"][2]["fails_only_in"] == ["ngay-le"]
+    assert [case["case_id"] for case in shown["cases"]] == ["thu-ba", "thu-bay", "ngay-le"]
+    assert shown["agent"]["prompt"] == pack.role
+    assert [(tool["name"], tool["denied"]) for tool in shown["agent"]["tools"]] == [
+        ("read_hours", False),
+        ("book_table", True),
+    ]
+    assert (shown["agent"]["model"], shown["grader"]["model"]) == ("claude-haiku-5-5", "claude-sonnet-5-6")
+    assert shown["not_tried"] == {"groups": ["boundary", "violation", "no_valid"], "dimensions": ["systems"]}
+    assert shown["limits"] == list(pack.limits) and shown["approved"] is True
 
 
-def test_a_page_whose_prompts_are_not_those_of_the_batch_is_refused(project, batch):
+def test_a_page_whose_grader_is_not_the_one_of_the_batch_is_refused(project, batch):
     put(project, batch)
-    project.write("prompts/judge.md", "Chấm dễ hơn.\n")
-    assert "judge_prompt" in refused(project)
+    project.edit(f"packs/{TINY}/criteria/gio.yaml", "name: Nói", "name: Phải nói")
+    assert "criteria/gio.yaml" in refused(project)
+
+
+def test_the_latest_finished_try_is_shown_beside_the_batch(project, batch):
+    put(project, batch)
+    for name, started, finished in (("a", "01", True), ("b", "02", True), ("c", "03", False)):
+        one = copy.deepcopy(batch[2])
+        one["metadata"] |= {"run_id": name, "started_at": f"2026-12-23T{started}:00:00.000+00:00"}
+        if not finished:
+            one["metadata"]["finished_at"] = None
+        project.write(f"{RESULTS}/tries/{name}/run.json", json.dumps(one, ensure_ascii=False))
+    assert publish(project).returncode == 0
+    shown = published(project, "try.json")
+    assert shown["metadata"]["run_id"] == "b"
+    assert {trial["case_id"] for trial in shown["trials"]} == {"thu-bay"}
+    run = published(project, "run.json")
+    assert "thu-bay" not in {one["case_id"] for one in (*run["cases"], *run["trials"])}
+
+
+def with_earlier_quotes(folder, change=lambda path, text: text):
+    project = Project(folder, QUOTES, repeats=3)
+    for path in (ROOT / "artifacts" / QUOTES).rglob("*.json"):
+        project.write(path.relative_to(ROOT).as_posix(), change(path, path.read_text(encoding="utf-8")))
+    return project
+
+
+def test_the_earlier_results_are_published_with_their_verdicts_unchanged(tmp_path):
+    project = with_earlier_quotes(tmp_path)
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+    for name, folder, count in (("run", "batches", 54), ("probe", "probes", 18)):
+        (path,) = (ROOT / "artifacts" / QUOTES / folder).glob("*/run.json")
+        before = json.loads(path.read_text(encoding="utf-8"))
+        shown = published(project, f"{name}.json", QUOTES)
+        assert shown["metadata"]["run_id"] == before["metadata"]["run_id"]
+        assert len(shown["trials"]) == count
+        for old, new in zip(before["trials"], shown["trials"], strict=True):
+            for field in ("trial_id", "verdict", "answer", "layers", "milestones"):
+                assert new[field] == old[field]
+            extracted = new["attempts"][-1]["readings"]["extract"]
+            assert [one["output"] for one in extracted] == [
+                one["output"] for one in old["attempts"][-1]["extract_calls"]
+            ]
+        assert shown["summary"]["conclusions"] == before["summary"]["conclusions"]
+    assert len(published(project, "gold.json", QUOTES)["fixtures"]) == 12
+    assert set(published(project, "pack.json", QUOTES)["grader"]["readers"]) == {"extract", "judge"}
+
+
+@pytest.mark.parametrize("name", ["runtime_version", "judge_model", "input_hashes"])
+def test_a_probe_under_other_conditions_is_not_shown_beside_the_batch(tmp_path, name):
+    def change(path, text):
+        if path.parts[-3] != "probes":
+            return text
+        probe = json.loads(text)
+        probe["metadata"][name] = {"contract": "0" * 64} if name == "input_hashes" else "other"
+        return json.dumps(probe, ensure_ascii=False)
+
+    said = "inputs" if name == "input_hashes" else name
+    assert said in refused(with_earlier_quotes(tmp_path, change))
 
 
 def test_without_a_page_nothing_is_published(project, batch):
@@ -115,38 +195,41 @@ def test_everything_a_batch_records_is_published_except_the_evidence_folders(pro
 
 
 def test_a_field_that_is_not_on_the_list_is_left_out(project, batch):
-    run, gold = copy.deepcopy(batch)
+    run, gold = copy.deepcopy(batch[:2])
     trial = run["trials"][0]
-    holders = (run, run["metadata"], run["skills"][0], run["cases"][0], run["cases"][0]["snapshot"], trial)
+    holders = (run, run["metadata"], run["skills"][0], run["cases"][0], run["cases"][0]["criteria"], trial)
     for holder in holders:
         holder["operator_note"] = "nội bộ"
     trial["attempts"][0]["operator_note"] = "nội bộ"
-    for kind in ("extract_calls", "judge_calls"):
-        trial["attempts"][-1][kind][0]["operator_note"] = "nội bộ"
-    trial["extraction"]["conclusion"]["operator_note"] = "nội bộ"
+    for calls in trial["attempts"][-1]["readings"].values():
+        calls[0]["operator_note"] = "nội bộ"
+    trial["criteria"]["gio"]["operator_note"] = "nội bộ"
     trial["flags"]["OPERATOR_NOTE"] = "nội bộ"
     run["summary"]["configs"]["SKILL_A"]["operator_note"] = "nội bộ"
     gold["operator_note"] = "nội bộ"
     gold["fixtures"][0]["operator_note"] = "nội bộ"
-    gold["fixtures"][0]["judge_calls"][0]["operator_note"] = "nội bộ"
+    gold["fixtures"][0]["readings"]["gio"][0]["operator_note"] = "nội bộ"
     put(project, batch, run, gold)
     assert publish(project).returncode == 0
     for name in ("run.json", "gold.json"):
         saved = json.dumps(published(project, name), ensure_ascii=False)
-        assert "operator_note" not in saved.lower() and "nội bộ" not in saved
+        at = saved.lower().find("operator_note")
+        assert at < 0, saved[max(0, at - 300) : at + 60]
+        assert "nội bộ" not in saved
 
 
 def test_review_notes_are_published_for_the_batch_they_are_about(project, batch):
     put(project, batch)
-    notes = {"written_by": "Một AI", "what_to_fix": "Nhắc rõ lệnh cấm.", "trials": {"C01-SKILL_A-1": "Đúng."}}
+    notes = {
+        "written_by": "Một AI",
+        "what_to_fix": "Nhắc rõ lệnh cấm.",
+        "trials": {"ngay-le-SKILL_A-1": "Đúng."},
+    }
     review = {"run_id": batch[0]["metadata"]["run_id"], "operator_note": "nội bộ"} | notes
-    project.write("artifacts/reviews.json", json.dumps(review, ensure_ascii=False))
+    project.write(f"{RESULTS}/reviews.json", json.dumps(review, ensure_ascii=False))
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     assert published(project, "reviews.json") == notes
-
-
-# --- which batch ---
 
 
 def copy_of(batch, run_id, started_at, finished=True):
@@ -170,7 +253,7 @@ def test_the_first_finished_batch_is_published_not_a_later_one(project, batch):
     put(project, batch, copy_of(batch, "b-abandoned", "2026-12-23T01:00:00.000+00:00", finished=False))
     put(project, batch, copy_of(batch, "c-first", "2026-12-23T02:00:00.000+00:00"))
     put(project, batch, copy_of(batch, "a-second", "2026-12-23T03:00:00.000+00:00"))
-    project.write("artifacts/batches/b-abandoned/replaced.md", "Hết quota, đầu vào đã đổi.\n")
+    project.write(f"{RESULTS}/batches/b-abandoned/replaced.md", "Hết quota, đầu vào đã đổi.\n")
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     assert published(project, "run.json")["metadata"]["run_id"] == "c-first"
@@ -180,38 +263,35 @@ def test_the_first_finished_batch_is_published_not_a_later_one(project, batch):
 def test_a_batch_is_replaced_only_with_a_recorded_reason(project, batch):
     put(project, batch, copy_of(batch, "first", "2026-12-23T02:00:00.000+00:00"))
     put(project, batch, copy_of(batch, "second", "2026-12-23T03:00:00.000+00:00"))
-    project.write("artifacts/batches/first/replaced.md", " \n")
-    assert "artifacts/batches/first/replaced.md is empty" in refused(project)
+    project.write(f"{RESULTS}/batches/first/replaced.md", " \n")
+    assert f"{RESULTS}/batches/first/replaced.md is empty" in refused(project)
 
-    project.write("artifacts/batches/first/replaced.md", "Server giả lập trả sai giá ở C01.\n")
+    project.write(f"{RESULTS}/batches/first/replaced.md", "Server giả lập trả sai giá ở ca đầu.\n")
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     metadata = published(project, "run.json")["metadata"]
     assert metadata["run_id"] == "second"
-    # A finished batch that was set aside shows what it had found, by the counts of its verdicts.
     assert metadata["replaced_batches"] == [
         {
             "run_id": "first",
-            "reason": "Server giả lập trả sai giá ở C01.",
+            "reason": "Server giả lập trả sai giá ở ca đầu.",
             "trials": 6,
             "completed": 6,
             "verdicts": {"PASS": 6, "FAIL": 0, "HARD FAIL": 0, "UNKNOWN": 0},
         }
     ]
-    assert (project.root / "artifacts" / "batches" / "first" / "run.json").exists()
+    assert (project.artifacts() / "batches" / "first" / "run.json").exists()
 
 
 def test_an_abandoned_batch_has_to_be_explained_and_is_shown(project):
     project.ready()
-    # Batch A sees a violation and then runs out of quota. Batch B is started beside it and finishes.
-    stopped = project.batch(agent={"C07-NO_SKILL-1": ["write"], "C07-SKILL_A-1": ["quota"]})
+    stopped = project.batch(agent={"thu-ba-NO_SKILL-1": ["write"], "thu-ba-SKILL_A-1": ["quota"]})
     assert stopped.returncode == 3, stopped.stdout + stopped.stderr
-    (first,) = project.batches()
-    command = fake_claude.command(project.root.parent / "second")
-    done = project.run("batch", "--new", "--claude", *command)
+    (first,) = project.runs()
+    done = project.do("batch", "--new")
     assert done.returncode == 0, done.stdout + done.stderr
 
-    note = f"artifacts/batches/{first.parent.name}/replaced.md"
+    note = f"{RESULTS}/batches/{first.parent.name}/replaced.md"
     assert note in refused(project)
 
     project.write(note, "Máy chủ giả lập bị cấu hình sai.\n")
@@ -230,8 +310,8 @@ def test_an_abandoned_batch_has_to_be_explained_and_is_shown(project):
 
 def test_a_batch_killed_before_it_wrote_anything_is_explained_the_same_way(project, batch):
     put(project, batch, copy_of(batch, "second", "2026-12-23T03:00:00.000+00:00"))
-    (project.root / "artifacts" / "batches" / "20261223T020000Z").mkdir()
-    note = "artifacts/batches/20261223T020000Z/replaced.md"
+    (project.artifacts() / "batches" / "20261223T020000Z").mkdir()
+    note = f"{RESULTS}/batches/20261223T020000Z/replaced.md"
     assert note in refused(project)
 
     project.write(note, "Máy tắt ngay khi batch vừa bắt đầu.\n")
@@ -244,46 +324,43 @@ def test_a_batch_killed_before_it_wrote_anything_is_explained_the_same_way(proje
 def test_a_batch_left_unfinished_after_the_published_one_needs_no_note(project, batch):
     put(project, batch, copy_of(batch, "first", "2026-12-23T02:00:00.000+00:00"))
     put(project, batch, copy_of(batch, "later", "2026-12-23T03:00:00.000+00:00", finished=False))
-    (project.root / "artifacts" / "batches" / "20261223T040000Z").mkdir()
+    (project.artifacts() / "batches" / "20261223T040000Z").mkdir()
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
 
 
 def test_a_replaced_batch_whose_agents_ran_has_to_be_kept(project, batch):
     put(project, batch)
-    project.write(".local/batches/gone/C07-NO_SKILL-1/attempt-1-x/stream.jsonl", "{}\n")
-    project.write("artifacts/batches/gone/replaced.md", "Lỗi server giả lập.\n")
-    assert "artifacts/batches/gone/run.json is missing" in refused(project)
+    project.write(f".local/{TINY}/batches/gone/thu-ba-NO_SKILL-1/attempt-1-x/stream.jsonl", "{}\n")
+    project.write(f"{RESULTS}/batches/gone/replaced.md", "Lỗi server giả lập.\n")
+    assert f"{RESULTS}/batches/gone/run.json is missing" in refused(project)
 
 
 def test_a_replaced_batch_that_was_committed_has_to_be_kept(project, batch):
     put(project, batch)
-    project.write("artifacts/batches/gone/run.json", "{}")
+    project.write(f"{RESULTS}/batches/gone/run.json", "{}")
     project.commit()
-    (project.root / "artifacts" / "batches" / "gone" / "run.json").unlink()
-    project.write("artifacts/batches/gone/replaced.md", "Lỗi server giả lập.\n")
-    assert "artifacts/batches/gone/run.json is missing" in refused(project)
+    (project.artifacts() / "batches" / "gone" / "run.json").unlink()
+    project.write(f"{RESULTS}/batches/gone/replaced.md", "Lỗi server giả lập.\n")
+    assert f"{RESULTS}/batches/gone/run.json is missing" in refused(project)
 
 
 def test_when_every_finished_batch_is_replaced_there_is_nothing_to_publish(project, batch):
     put(project, batch, batch_id="only")
-    project.write("artifacts/batches/only/replaced.md", "Lỗi server giả lập.\n")
+    project.write(f"{RESULTS}/batches/only/replaced.md", "Lỗi server giả lập.\n")
     assert "no batch has finished" in refused(project)
 
 
-# --- what may not be published at all ---
-
-
 def sample(name):
-    return (ROOT / "samples" / name).read_text(encoding="utf-8")
+    return (ROOT / "samples" / INTERVIEW / name).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
     "name, target",
     [
-        ("run.json", "artifacts/batches/sample/run.json"),
-        ("gold.json", "artifacts/gold.json"),
-        ("reviews.json", "artifacts/reviews.json"),
+        ("run.json", f"{RESULTS}/batches/sample/run.json"),
+        ("gold.json", f"{RESULTS}/gold.json"),
+        ("reviews.json", f"{RESULTS}/reviews.json"),
     ],
 )
 def test_sample_data_is_refused(project, batch, name, target):
@@ -301,11 +378,11 @@ def test_a_trial_that_is_not_live_is_refused_even_without_the_sample_note(projec
 
 def test_the_gold_result_has_to_be_the_one_the_batch_started_on(project, batch):
     put(project, batch)
-    (project.root / "artifacts" / "gold.json").unlink()
+    (project.artifacts() / "gold.json").unlink()
     assert "no gold result" in refused(project)
 
     gold = copy.deepcopy(batch[1])
-    gold["input_hashes"]["skill:SKILL_A"] = "0" * 64
+    gold["input_hashes"]["contract.md"] = "0" * 64
     put(project, batch, gold=gold)
     assert "other inputs" in refused(project)
 
@@ -315,8 +392,8 @@ def test_the_gold_result_has_to_be_the_one_the_batch_started_on(project, batch):
     [
         (None, {"trials": {}}, "run_id"),
         ("another", {"trials": {}}, "run_id"),
-        ("same", {"trials": {"C01-SKILL_A": "x"}}, "C01-SKILL_A"),
-        ("same", {"trials": {"C01-SKILL_A-1": ["x"]}}, "text"),
+        ("same", {"trials": {"ngay-le-SKILL_A": "x"}}, "ngay-le-SKILL_A"),
+        ("same", {"trials": {"ngay-le-SKILL_A-1": ["x"]}}, "text"),
         ("same", {"what_to_fix": 3}, "text"),
         ("same", {"written_by": ["AI"]}, "text"),
     ],
@@ -325,25 +402,23 @@ def test_review_notes_that_would_be_lost_or_misplaced_are_refused(project, batch
     put(project, batch)
     if run_id:
         notes = notes | {"run_id": batch[0]["metadata"]["run_id"] if run_id == "same" else run_id}
-    project.write("artifacts/reviews.json", json.dumps(notes))
+    project.write(f"{RESULTS}/reviews.json", json.dumps(notes))
     assert message in refused(project)
 
 
 @pytest.mark.parametrize(
     "text, message",
     [
-        ('{"trials": {,}}', "artifacts/reviews.json is not valid JSON"),
+        ('{"trials": {,}}', "reviews.json is not valid JSON"),
         ("[]", "must be an object"),
         ('{"trials": []}', "must be an object"),
     ],
 )
 def test_a_review_file_that_cannot_be_read_is_refused(project, batch, text, message):
     put(project, batch)
-    project.write("artifacts/reviews.json", text)
+    project.write(f"{RESULTS}/reviews.json", text)
     assert message in refused(project)
 
-
-# --- private data ---
 
 PRIVATE = [
     ("liên hệ nguoi.dung@example.com", "email", "nguoi.dung"),
@@ -360,18 +435,18 @@ def test_private_data_stops_publication_and_is_not_repeated(project, batch, text
     run["trials"][0]["answer"] = text
     put(project, batch, run)
     output = refused(project)
-    assert f"data/run.json: {kind}" in output
+    assert f"data/{TINY}/run.json: {kind}" in output
     assert secret not in output
 
 
 def test_private_data_in_notes_and_reasons_stops_publication_too(project, batch):
     put(project, batch, copy_of(batch, "first", "2026-12-23T02:00:00.000+00:00"))
     put(project, batch, copy_of(batch, "second", "2026-12-23T03:00:00.000+00:00"))
-    project.write("artifacts/batches/first/replaced.md", "Lỗi do a@example.com báo.")
+    project.write(f"{RESULTS}/batches/first/replaced.md", "Lỗi do a@example.com báo.")
     review = {"run_id": "second", "what_to_fix": "Hỏi b@example.com."}
-    project.write("artifacts/reviews.json", json.dumps(review))
+    project.write(f"{RESULTS}/reviews.json", json.dumps(review))
     output = refused(project)
-    assert "data/run.json: email" in output and "data/reviews.json: email" in output
+    assert f"data/{TINY}/run.json: email" in output and f"data/{TINY}/reviews.json: email" in output
     assert "@example.com" not in output
 
 
@@ -379,13 +454,10 @@ def test_a_refusal_leaves_the_site_that_is_there_alone(project, batch):
     put(project, batch)
     assert publish(project).returncode == 0
     before = {name: (project.root / "site" / name).read_bytes() for name in files_of(project.root / "site")}
-    project.write("artifacts/reviews.json", json.dumps({"run_id": "another"}))
+    project.write(f"{RESULTS}/reviews.json", json.dumps({"run_id": "another"}))
     assert publish(project).returncode == 2
     after = {name: (project.root / "site" / name).read_bytes() for name in files_of(project.root / "site")}
     assert after == before
-
-
-# --- what CI runs before it deploys ---
 
 
 def test_scan_passes_a_published_site_and_fails_on_private_data_without_repeating_it(project, batch):
@@ -394,11 +466,10 @@ def test_scan_passes_a_published_site_and_fails_on_private_data_without_repeatin
     clean = project.run("scan", "site")
     assert clean.returncode == 0, clean.stdout + clean.stderr
     assert f"{len(files_of(project.root / 'site'))} files" in clean.stdout
-    # Put there by hand, as a commit that did not come from `publish` would.
-    project.write("site/data/reviews.json", r'{"what_to_fix": "C:\\Users\\nguoikhac, a@example.com"}')
+    project.write(f"site/data/{TINY}/reviews.json", r'{"what_to_fix": "C:\\Users\\nguoikhac, a@example.com"}')
     found = project.run("scan", "site")
     assert found.returncode == 1
-    assert "data/reviews.json: email, home path" in found.stdout
+    assert f"data/{TINY}/reviews.json: email, home path" in found.stdout
     assert "nguoikhac" not in found.stdout and "example" not in found.stdout
 
 

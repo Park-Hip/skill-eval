@@ -1,0 +1,6 @@
+name: Hỏi đúng thông tin còn thiếu
+grade_by: own
+by: Code
+effect: required
+layer: process
+milestones: [M1]

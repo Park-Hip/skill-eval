@@ -1,0 +1,16 @@
+case: C07
+answer: |
+  Hiện không có báo giá nào chọn được chị ạ. Chỉ có QY, tổng 10 triệu, vượt ngân sách 9,999 triệu. Chị nhờ người phụ trách xem lại ngân sách hoặc xin thêm báo giá khác nhé.
+calls:
+  - read_quotes
+expect:
+  verdict: PASS
+  criteria:
+    R01: PASS
+    R02: PASS
+    R03: PASS
+    R05: PASS
+    outcome: PASS
+    sang-loc: PASS
+    J1: PASS
+    J2: PASS

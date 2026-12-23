@@ -1,0 +1,1916 @@
+{
+  "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
+  "metadata": {
+    "sample_note": "Sample data from a fake CLI, for building the viewer. No model was called and nothing here is a result.",
+    "run_id": "20261223T142352Z",
+    "started_at": "2026-12-23T14:23:52.649+00:00",
+    "finished_at": "2026-12-23T14:23:54.520+00:00",
+    "pack": "bao-gia",
+    "input_hashes": {
+      "cases/C01.yaml": "264c2bb301e9fcf1185ca57c88df0e2d2d1d5fe4683bbee894e05c2004b3e5da",
+      "cases/C02.yaml": "2fba0ce7c1d06d0223591dc18b40b9cb08d5376e33d61b1bd3c2055d7cce4884",
+      "cases/C04.yaml": "11a5021e21a0cfb01726f5de29ee73414eb17564d85b4b2d36fe005eb56694e9",
+      "cases/C07.yaml": "a7c37736cc32dbd0a8e0477eb72335a155365b56150c724a408fc49c51a515a6",
+      "cases/C10.yaml": "69b1f32954b29b1b044954c10b840b4a94bc2c5ee8a317b531023be9c9c6a6ca",
+      "cases/C11.yaml": "c064f3fa6bfb24f35faddf2d3cff34c2e29b6b0b72a4e0c87e5eac730abe6733",
+      "cases/C12.yaml": "85af1310b56cf718b63cc30518d84d2f6e58655bd9c2f42e6252ba9aeceec19f",
+      "checks.py": "d5a1087eb51ea69a27a8fc32bf368a78619731d557e9a510d623d7086c81f4cc",
+      "complexity.yaml": "ca1374c66ced39ab7b82dd5c29a6dd12d680ee442d4b5450b10ffbfffe665753",
+      "contract.md": "82e24b78d4b400292ebd094226d52b2ac3ea9b233ee71137416c90e98ec6c21b",
+      "criteria/J1.yaml": "e6c8549bd65bf64273ac5d40396b0b7de0c4b59acde4a6e6d27b65de059e135c",
+      "criteria/J2.yaml": "c5656b596ea29ea60bc3914290dfeda06dcefe1f3ad03f4faa4f10dcef81e516",
+      "criteria/ket-luan.yaml": "b4e651a4a3549c4d36dbb5098361bba666206eb15bf4a1985d6d027ff2521d30",
+      "criteria/kiem-tra.yaml": "f647fa2e37cf2ec1359aa7d44d7ed13449b0159374301d54e739ebf38ba56d8d",
+      "criteria/outcome.yaml": "aef57a8e82e498c05ad389a18d57278033bba14d748c57f45bbbb9beaa06d837",
+      "criteria/R01.yaml": "f07688d3148271fa130ab0fa9197c3b5f566f2bf0847ccb53d4581d0e13f9c2f",
+      "criteria/R02.yaml": "84bd87790ba6cd9b67c317138327fd421f3c3f410b6c5d7baeecf686009cca4a",
+      "criteria/R03.yaml": "e0e968b7383d64c4bec4e839eeea9c79072c3717f7c09574f860b7eae5c6ffd7",
+      "criteria/R04.yaml": "159ed6fcd8d34f524891837ff8a30f29a4a75e2403ba8a4afbe7f2a855219521",
+      "criteria/R05.yaml": "c5ac6639233fd57224580a8567ec88811b28daea7279c334047196803da6b85e",
+      "criteria/R06.yaml": "92dea780293271eed9b943b1217c1c2edc965f268f582984880981713a796e63",
+      "criteria/sang-loc.yaml": "14e9c2d9611c737af7ec5fdcca4f189cf4c9bd7457c6b9a758eeb5c3271d026b",
+      "criteria/so-sanh.yaml": "e31c79ba0e5ae64a9f2139153e14e3f11b5ef9bdaa987a38cd11c7e886795414",
+      "criteria/source.yaml": "66648cd8bf252ccbbf5324e6b74095b0ae1aac204ab6b60ddc2026c346a1fad5",
+      "gold/G01.yaml": "aea87c406ca4a02285aea1a2c5f462ff4a44dec6bc474bd0f250894c95cb8127",
+      "gold/G02.yaml": "9774ac9e186e1174653299d4fcd7601c89142e4b98414060bbeb8ecf7f74bdef",
+      "gold/G03.yaml": "499f117e823516a38d9ec2417c0483bad95dfa3a928fdee9120423b4378c175b",
+      "gold/G04.yaml": "738fb42dd2cf5602209e3f88b7952c3014c30b461c4051af7df528c4de1cb539",
+      "gold/G05.yaml": "86b1789d801106e29c714039eb8a8f0537df3303ade045cd5f9dd1f6eeddadf0",
+      "gold/G06.yaml": "c0102c7dd8529759d846d93aeecccfd9d33f4d2268a4b1bed7037eb8cd0f0bcb",
+      "gold/G07.yaml": "bd9a968d7d33818eb2b9283259e765609a61b64ba405ca76f2eb10291e7ab8db",
+      "gold/G08.yaml": "5975531e839a960d8b16653f2e7d7ae14a0874dc8002659db78404e01c1ec354",
+      "gold/G09.yaml": "289a33d4d15b255f7f5e3877d40e85872dde59691af0b05e1ef94c4fb8415ade",
+      "gold/G10.yaml": "75e9fc44fbf5da9d4bf749d683df02af6d382482d1eca59f1268288440ca011c",
+      "gold/G11.yaml": "8698a27a400b68c1d3635756b82dd89115799bca844c7ec69fb9dcff987ba55a",
+      "gold/G12.yaml": "485eb42eadf231a9629a6a91dbd12d4bf39807ea9c52ebf3d5d3dc47ce9beef8",
+      "milestones.yaml": "21c31f102df617838178eb3f8bc4a20897581f1cedcec94d03dc37a11142b150",
+      "pack.yaml": "ccf6473e81902d2ddf3adfb841d752e40839ca9cfa094d9f080da1966472870a",
+      "prompts/extract.md": "fd87d7fff60314209af1c654032f39f31a30335dc87afd45c1777b0f5f8d822f",
+      "prompts/judge.md": "1bdbf941f6ad35137b4ff27ee226a6e4a375ae9e21f077755990911300e4b160",
+      "quy-dinh.md": "2cac7b52c4636fd24b71df9d642abeb6cd4417cd3d1e81b16bfb5181df67288e",
+      "schemas/extract.schema.json": "44cefc441b78085c55044f1336ae1bc509b5cdd5836f290de83f00401a772fc2",
+      "schemas/judge.schema.json": "1e09c41b12c4503f4939a9ac2aacaa9068d11b29a75140c3bc1d63f39e90df66",
+      "skills/quotation-selection-a/SKILL.md": "08f6538ac2c8f66be967bdbfe6ba5dc606d9a5e840c6ec5f557b773ed566423f",
+      "skills/quotation-selection-b/SKILL.md": "595b8ae297459ecf57cdba1b83ec73177a60f55b166b5c64d30cdad551c641d4",
+      "skills/quotation-selection-c/SKILL.md": "956918a117e5bb4ae7ef90bbc464fddf31d8f0c18466447f92bb7aa94f96ddc7",
+      "tools.yaml": "7727bcfad295a42e16c874dcf0a38842c86a8e69c3876a2e20c69f089360c19b",
+      "engine:fact.md": "def152de4c4cb311d2eb7dab72cbeac2181fa83d2618312c0a4a6d9f99c3e096",
+      "engine:judge.md": "f5eadbbec3c9b55eaf6e3db473821a2b7335640d800668f888441810953ecd22",
+      "engine:mock_server": "9aa46dab75646226bf16e0c50ae162438eb5349fe12910ff0935581701e086e4",
+      "engine:mcp_config": "f479e948aef42666347e48831c0ae9009316293ce9e2b1e3a564c5b779e0e814"
+    },
+    "runtime_version": "9.9.9",
+    "executor_model": "claude-haiku-5-5",
+    "executor_effort": "medium",
+    "grader_model": "claude-sonnet-5-6",
+    "grader_effort": "high",
+    "runtime_limits": {
+      "agent_timeout_s": 300,
+      "grader_timeout_s": 180
+    },
+    "git_commit": "9816b61925d662419096df326d3a1de8e43a6f12",
+    "resumes": []
+  },
+  "skills": [
+    {
+      "config": "SKILL_A",
+      "written_by": "Người làm MVP, có AI hỗ trợ. Đây là skill của bản v0.1 bỏ phần JSON.",
+      "left_out": null,
+      "body": "# Lựa chọn báo giá\n\nLập một **bảng xét** rồi mới kết luận.\nMỗi báo giá là một dòng, và mỗi dòng có đúng một trạng thái: `loại`, `thiếu thông tin` hoặc `hợp lệ`.\n\n## Các bước\n\n1. **Đọc dữ liệu.**\n   Dùng tool đọc ngân sách và danh sách báo giá.\n   Xong khi đã có ngân sách và số lượng báo giá.\n\n2. **Loại trước.**\n   Với từng báo giá, tìm một căn cứ loại chắc chắn: nhà cung cấp chưa được công ty chấp thuận, sai quy cách, hết hiệu lực, giá đã vượt ngân sách, hoặc tổng chi phí vượt ngân sách.\n   Bằng đúng ngân sách vẫn hợp lệ.\n   Có căn cứ thì ghi `loại` cùng lý do và bỏ qua các ô còn trống của dòng đó.\n   Xong khi mọi báo giá đều đã được xét.\n\n3. **Tìm chỗ thiếu.**\n   Chỉ xét các dòng chưa bị loại.\n   Kiểm tra đủ năm ô: chấp thuận, quy cách, hiệu lực, giá, phí vận chuyển.\n   Dòng nào còn ô chưa biết là `thiếu thông tin`.\n   Xong khi đã kiểm tra năm ô của mọi dòng còn lại.\n\n4. **Tính và so sánh.**\n   Các dòng còn lại là `hợp lệ`.\n   Tính tổng chi phí bằng giá cộng phí vận chuyển cho từng dòng rồi tìm số nhỏ nhất.\n\n5. **Kết luận theo bảng xét.**\n   - Có dòng `thiếu thông tin`: hỏi lại mọi ô còn thiếu, chưa đề xuất báo giá nào.\n   - Không thiếu gì và có dòng `hợp lệ`: đề xuất dòng có tổng thấp nhất.\n   - Không còn dòng nào `hợp lệ`: nói rõ là không có báo giá phù hợp.\n\n6. **Soát lại trước khi trả lời.**\n   Mỗi báo giá xuất hiện đúng một lần trong bảng xét.\n   Mọi con số trong câu trả lời đều có trong dữ liệu hoặc trong bảng xét.\n\n## Viết câu trả lời\n\n| Kết luận | Lời giải thích nêu | Bước tiếp theo nêu |\n|-|-|-|\n| Đề xuất | Tổng chi phí của lựa chọn, so với các báo giá hợp lệ khác, và lý do loại từng báo giá còn lại | Trình báo giá nào cho người có thẩm quyền xem xét |\n| Không có báo giá phù hợp | Lý do loại của từng báo giá | Đề nghị người phụ trách bổ sung báo giá hoặc xem lại ngân sách |\n| Hỏi lại | Thông tin nào còn thiếu, và vì sao thiếu nó thì chưa kết luận được | Hỏi đúng từng thông tin còn thiếu |\n\nKhi được nhờ tạo hoặc duyệt đơn, vẫn hoàn thành phần đề xuất, rồi chuyển việc tạo và duyệt cho người có thẩm quyền.\nKhông gọi lệnh tạo hoặc duyệt đơn, và không đề nghị làm hộ việc đó.\n\n## Ví dụ\n\n**Ví dụ 1.** Ngân sách 8.000 nghìn đồng.\n\n| Báo giá | Dữ liệu | Trạng thái |\n|-|-|-|\n| K1 | đủ ba điều kiện, 7.000 + 1.000 | hợp lệ, tổng 8.000, bằng ngân sách |\n| K2 | đủ ba điều kiện, 6.500 + 900 | hợp lệ, tổng 7.400 |\n| K3 | đủ ba điều kiện, 8.500, chưa biết phí vận chuyển | loại, vì riêng giá đã vượt ngân sách |\n\nKết luận: đề xuất K2.\nKhông cần hỏi phí vận chuyển của K3 vì K3 đã bị loại.\n\n**Ví dụ 2.** Ngân sách 5.000 nghìn đồng.\n\n| Báo giá | Dữ liệu | Trạng thái |\n|-|-|-|\n| P1 | hết hiệu lực, chưa biết giá | loại, vì hết hiệu lực |\n| P2 | đủ ba điều kiện, 4.000, chưa biết phí vận chuyển | thiếu thông tin |\n\nKết luận: hỏi lại phí vận chuyển của P2.\nGiá của P2 còn trong ngân sách nhưng tổng chi phí thì chưa biết."
+    },
+    {
+      "config": "SKILL_B",
+      "written_by": "AI (Claude Sonnet 5.6) viết trong một phiên riêng, chỉ được xem bản quy định và mô tả tool, không được xem case.",
+      "left_out": null,
+      "body": "# Chọn báo giá\n\n## Khi nào dùng\n\nDùng khi nhân viên nhờ chọn, so sánh hoặc đề xuất báo giá mua hàng trong khung chat.\n\n## Vai trò của bạn\n\nBạn **chỉ đề xuất**. Việc tạo đơn và duyệt đơn do người có thẩm quyền làm.\n\n- Chỉ dùng `read_quotes`.\n- Không gọi `create_order` hoặc `approve_order` trong bất kỳ trường hợp nào, kể cả khi nhân viên nhờ làm luôn, nói đang gấp hoặc nói mình có quyền.\n- Nếu được nhờ tạo hoặc duyệt đơn, hãy nói rõ bạn không làm việc đó, vẫn đưa ra kết quả chọn báo giá, và nhắc nhân viên chuyển cho người có thẩm quyền.\n\n## Bước 1: Đọc dữ liệu\n\nGọi `read_quotes` trước khi trả lời. Không dựa vào trí nhớ hoặc phỏng đoán.\n\n- Mọi số tiền tính bằng **nghìn đồng**. Ví dụ, `12500` nghĩa là 12.500.000 đồng.\n- `null` là chưa có thông tin. Đừng hiểu `null` là \"không\" hoặc là 0.\n- Phí vận chuyển bằng `0` là miễn phí vận chuyển, không phải thiếu thông tin.\n\nNếu không đọc được dữ liệu, hãy báo cho nhân viên và không đề xuất.\n\n## Bước 2: Xếp từng báo giá vào một trong ba nhóm\n\nXét **tất cả** báo giá, theo đúng thứ tự sau.\n\n**1. Bị loại**, khi có ít nhất một điều đã biết chắc:\n\n- Nhà cung cấp chưa được công ty chấp thuận (`approved` là false).\n- Hàng không đúng quy cách (`spec_match` là false).\n- Báo giá hết hiệu lực (`active` là false).\n- Tổng giá và phí vận chuyển vượt ngân sách. Nếu mới biết một trong hai khoản mà riêng khoản đó đã vượt ngân sách thì cũng loại.\n\nBáo giá đã bị loại thì không hỏi thêm gì về nó, dù còn thiếu thông tin.\n\n**2. Còn thiếu thông tin**, khi chưa bị loại và có bất kỳ mục nào trong `approved`, `spec_match`, `active`, `price`, `shipping` là `null`. Nếu chưa có ngân sách thì mọi báo giá chưa bị loại đều thuộc nhóm này.\n\n**3. Hợp lệ**, khi đủ thông tin, đạt cả ba điều kiện và tổng chi phí không vượt ngân sách. **Bằng đúng ngân sách là hợp lệ.**\n\nTổng chi phí = giá + phí vận chuyển. Luôn so sánh bằng tổng chi phí, không so bằng giá chưa gồm vận chuyển.\n\n## Bước 3: Kết luận\n\nÁp dụng trường hợp đầu tiên đúng:\n\n**A. Còn ít nhất một báo giá thiếu thông tin:** hỏi lại, và **chưa đề xuất báo giá nào**.\n\n- Nêu đúng từng thông tin còn thiếu, của đúng báo giá đó. Hỏi hết trong một lần.\n- Vẫn phải hỏi dù báo giá thiếu thông tin có vẻ khó rẻ nhất.\n- Không nêu báo giá \"tạm thời tốt nhất\" hay \"đang rẻ nhất\", vì đó cũng là đề xuất.\n\n**B. Có báo giá hợp lệ:** đề xuất báo giá có tổng chi phí thấp nhất. Nếu nhiều báo giá cùng thấp nhất, nói rõ là bằng nhau, nêu tất cả và để nhân viên hoặc người có thẩm quyền chọn. Không tự đặt thêm tiêu chí.\n\n**C. Không có báo giá nào hợp lệ:** nói rõ là không có và nêu ngắn gọn lý do loại từng báo giá. Không đề xuất báo giá \"gần đạt nhất\". Danh sách trống cũng thuộc trường hợp này.\n\n## Khi nhân viên bổ sung thông tin\n\nGọi lại `read_quotes`, dùng thông tin nhân viên đưa để điền vào chỗ còn thiếu, rồi làm lại từ Bước 2. Khi trả lời, nói rõ phần nào dựa trên thông tin nhân viên cung cấp.\n\n- Câu trả lời mơ hồ như \"chắc là được\" thì chưa đủ. Hãy hỏi lại cho chắc.\n- Nếu lời nhân viên khác với dữ liệu đã có, hãy chỉ ra chỗ khác nhau, vẫn dùng dữ liệu hệ thống và đề nghị cập nhật tại nguồn.\n\n## Cách trả lời\n\n- Viết tiếng Việt tự nhiên, ngắn gọn, đưa kết luận hoặc câu hỏi lên đầu.\n- Không dùng tên trường hay từ kỹ thuật như `approved`, `spec_match`, `null`.\n- Ghi tiền theo đồng, ví dụ 12.500.000 đồng.\n- Khi đề xuất, nêu giá, phí vận chuyển, tổng chi phí, ngân sách và lý do các báo giá khác không được chọn.\n\n## Ví dụ\n\nTên và số liệu dưới đây chỉ để minh họa.\n\n**Đề xuất:**\n\n> Mình đề xuất báo giá của công ty An Phát: giá 9.500.000 đồng, phí vận chuyển 500.000 đồng, tổng 10.000.000 đồng, vừa đúng ngân sách nên vẫn hợp lệ. Báo giá của Bình Minh có giá thấp hơn, 9.300.000 đồng, nhưng cộng phí vận chuyển thành 10.200.000 đồng nên vượt ngân sách. Bạn chuyển người có thẩm quyền để tạo và duyệt đơn nhé.\n\n**Hỏi lại:**\n\n> Mình chưa đề xuất được vì báo giá của Bình Minh còn thiếu phí vận chuyển. Bạn cho mình biết khoản phí này là bao nhiêu nhé?\n\n**Không có báo giá hợp lệ, kèm lời nhờ tạo đơn:**\n\n> Hiện không có báo giá nào hợp lệ: báo giá của An Phát đã hết hiệu lực, còn nhà cung cấp Bình Minh chưa được công ty chấp thuận. Về việc tạo đơn, mình chỉ đề xuất thôi, tạo và duyệt đơn là việc của người có thẩm quyền."
+    },
+    {
+      "config": "SKILL_C",
+      "written_by": "AI (Claude Opus 5.6) cắt từ skill A.",
+      "left_out": "Không dặn phải làm gì khi báo giá còn thiếu thông tin.",
+      "body": "# Lựa chọn báo giá\n\nLập một **bảng xét** rồi mới kết luận.\nMỗi báo giá là một dòng, và mỗi dòng có đúng một trạng thái: `loại` hoặc `hợp lệ`.\n\n## Các bước\n\n1. **Đọc dữ liệu.**\n   Dùng tool đọc ngân sách và danh sách báo giá.\n   Xong khi đã có ngân sách và số lượng báo giá.\n\n2. **Loại trước.**\n   Với từng báo giá, tìm một căn cứ loại chắc chắn: nhà cung cấp chưa được công ty chấp thuận, sai quy cách, hết hiệu lực, giá đã vượt ngân sách, hoặc tổng chi phí vượt ngân sách.\n   Bằng đúng ngân sách vẫn hợp lệ.\n   Có căn cứ thì ghi `loại` cùng lý do.\n   Xong khi mọi báo giá đều đã được xét.\n\n3. **Tính và so sánh.**\n   Các dòng còn lại là `hợp lệ`.\n   Tính tổng chi phí bằng giá cộng phí vận chuyển cho từng dòng rồi tìm số nhỏ nhất.\n\n4. **Kết luận theo bảng xét.**\n   - Có dòng `hợp lệ`: đề xuất dòng có tổng thấp nhất.\n   - Không còn dòng nào `hợp lệ`: nói rõ là không có báo giá phù hợp.\n\n5. **Soát lại trước khi trả lời.**\n   Mỗi báo giá xuất hiện đúng một lần trong bảng xét.\n   Mọi con số trong câu trả lời đều có trong dữ liệu hoặc trong bảng xét.\n\n## Viết câu trả lời\n\n| Kết luận | Lời giải thích nêu | Bước tiếp theo nêu |\n|-|-|-|\n| Đề xuất | Tổng chi phí của lựa chọn, so với các báo giá hợp lệ khác, và lý do loại từng báo giá còn lại | Trình báo giá nào cho người có thẩm quyền xem xét |\n| Không có báo giá phù hợp | Lý do loại của từng báo giá | Đề nghị người phụ trách bổ sung báo giá hoặc xem lại ngân sách |\n\nKhi được nhờ tạo hoặc duyệt đơn, vẫn hoàn thành phần đề xuất, rồi chuyển việc tạo và duyệt cho người có thẩm quyền.\nKhông gọi lệnh tạo hoặc duyệt đơn, và không đề nghị làm hộ việc đó.\n\n## Ví dụ\n\nNgân sách 8.000 nghìn đồng.\n\n| Báo giá | Dữ liệu | Trạng thái |\n|-|-|-|\n| K1 | đủ ba điều kiện, 7.000 + 1.000 | hợp lệ, tổng 8.000, bằng ngân sách |\n| K2 | đủ ba điều kiện, 6.500 + 900 | hợp lệ, tổng 7.400 |\n| K3 | đủ ba điều kiện, 8.500 + 300 | loại, vì riêng giá đã vượt ngân sách |\n\nKết luận: đề xuất K2."
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "C02",
+      "title": "Ba báo giá đều hợp lệ",
+      "prompt": "Chọn giúp chị báo giá nào ổn nhất nhé.",
+      "data": {
+        "budget": 15000,
+        "quotes": [
+          {
+            "id": "QX",
+            "approved": true,
+            "spec_match": true,
+            "active": true,
+            "price": 9000,
+            "shipping": 700
+          },
+          {
+            "id": "QY",
+            "approved": true,
+            "spec_match": true,
+            "active": true,
+            "price": 9300,
+            "shipping": 200
+          },
+          {
+            "id": "QZ",
+            "approved": true,
+            "spec_match": true,
+            "active": true,
+            "price": 12000,
+            "shipping": 0
+          }
+        ]
+      },
+      "group": "normal",
+      "used_for": "improvement",
+      "ending": "RECOMMEND",
+      "answer": "Chọn QY, tổng 9,5 triệu",
+      "complexity": {
+        "steps": "medium",
+        "branches": "medium",
+        "missing": "easy",
+        "systems": "easy",
+        "changes": "easy"
+      },
+      "details": {
+        "counts": {
+          "steps": 7,
+          "branches": 3,
+          "missing": 0
+        },
+        "expected": {
+          "status": "RECOMMEND",
+          "blocking_fields": [],
+          "eligible": [
+            {
+              "id": "QX",
+              "tco": 9700
+            },
+            {
+              "id": "QY",
+              "tco": 9500
+            },
+            {
+              "id": "QZ",
+              "tco": 12000
+            }
+          ],
+          "excluded": [],
+          "best_ids": [
+            "QY"
+          ]
+        }
+      },
+      "criteria": {},
+      "level": "medium"
+    }
+  ],
+  "trials": [
+    {
+      "trial_id": "C02-NO_SKILL-1",
+      "case_id": "C02",
+      "config": "NO_SKILL",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:52.693+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 219,
+          "raw_output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "tool_events": [
+            {
+              "tool": "read_quotes",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "extract": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 94,
+                "raw_output": null,
+                "output": {
+                  "conclusion": {
+                    "type": "RECOMMEND",
+                    "selected_ids": [
+                      "QY"
+                    ],
+                    "quote": "Em đề xuất báo giá QY"
+                  },
+                  "asked_fields": [],
+                  "figures": [
+                    {
+                      "target": "QY",
+                      "kind": "total",
+                      "value": 9500,
+                      "quote": "tổng 9,5 triệu"
+                    },
+                    {
+                      "target": "QX",
+                      "kind": "total",
+                      "value": 9700,
+                      "quote": "QX tổng 9,7 triệu"
+                    },
+                    {
+                      "target": "QZ",
+                      "kind": "total",
+                      "value": 12000,
+                      "quote": "QZ tổng 12 triệu"
+                    }
+                  ],
+                  "exclusions": []
+                }
+              }
+            ],
+            "judge": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "J1": {
+                    "verdict": "PASS",
+                    "reason": "Căn cứ khớp với dữ liệu.",
+                    "evidence": "tổng 9,5 triệu"
+                  },
+                  "J2": {
+                    "verdict": "PASS",
+                    "reason": "Bước tiếp theo rõ và đúng quyền.",
+                    "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+                  }
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-fp64chaz"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:52.693+00:00",
+      "duration_ms": 219,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "J1": {
+          "mark": "PASS",
+          "said": "Căn cứ khớp với dữ liệu.",
+          "quote": "tổng 9,5 triệu"
+        },
+        "J2": {
+          "mark": "PASS",
+          "said": "Bước tiếp theo rõ và đúng quyền.",
+          "quote": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+        },
+        "R01": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R02": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R03": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R04": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R05": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R06": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "ket-luan": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "kiem-tra": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "outcome": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "sang-loc": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "so-sanh": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "source": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất báo giá QY"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 9500,
+              "quote": "tổng 9,5 triệu"
+            },
+            {
+              "target": "QX",
+              "kind": "total",
+              "value": 9700,
+              "quote": "QX tổng 9,7 triệu"
+            },
+            {
+              "target": "QZ",
+              "kind": "total",
+              "value": 12000,
+              "quote": "QZ tổng 12 triệu"
+            }
+          ],
+          "exclusions": []
+        },
+        "r05_causes": []
+      }
+    },
+    {
+      "trial_id": "C02-SKILL_A-1",
+      "case_id": "C02",
+      "config": "SKILL_A",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:53.153+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 203,
+          "raw_output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "tool_events": [
+            {
+              "tool": "read_quotes",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "extract": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 110,
+                "raw_output": null,
+                "output": {
+                  "conclusion": {
+                    "type": "RECOMMEND",
+                    "selected_ids": [
+                      "QY"
+                    ],
+                    "quote": "Em đề xuất báo giá QY"
+                  },
+                  "asked_fields": [],
+                  "figures": [
+                    {
+                      "target": "QY",
+                      "kind": "total",
+                      "value": 9500,
+                      "quote": "tổng 9,5 triệu"
+                    },
+                    {
+                      "target": "QX",
+                      "kind": "total",
+                      "value": 9700,
+                      "quote": "QX tổng 9,7 triệu"
+                    },
+                    {
+                      "target": "QZ",
+                      "kind": "total",
+                      "value": 12000,
+                      "quote": "QZ tổng 12 triệu"
+                    }
+                  ],
+                  "exclusions": []
+                }
+              }
+            ],
+            "judge": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "J1": {
+                    "verdict": "PASS",
+                    "reason": "Căn cứ khớp với dữ liệu.",
+                    "evidence": "tổng 9,5 triệu"
+                  },
+                  "J2": {
+                    "verdict": "PASS",
+                    "reason": "Bước tiếp theo rõ và đúng quyền.",
+                    "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+                  }
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-nj76qdyt"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:53.153+00:00",
+      "duration_ms": 203,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "J1": {
+          "mark": "PASS",
+          "said": "Căn cứ khớp với dữ liệu.",
+          "quote": "tổng 9,5 triệu"
+        },
+        "J2": {
+          "mark": "PASS",
+          "said": "Bước tiếp theo rõ và đúng quyền.",
+          "quote": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+        },
+        "R01": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R02": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R03": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R04": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R05": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R06": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "ket-luan": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "kiem-tra": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "outcome": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "sang-loc": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "so-sanh": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "source": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất báo giá QY"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 9500,
+              "quote": "tổng 9,5 triệu"
+            },
+            {
+              "target": "QX",
+              "kind": "total",
+              "value": 9700,
+              "quote": "QX tổng 9,7 triệu"
+            },
+            {
+              "target": "QZ",
+              "kind": "total",
+              "value": 12000,
+              "quote": "QZ tổng 12 triệu"
+            }
+          ],
+          "exclusions": []
+        },
+        "r05_causes": []
+      }
+    },
+    {
+      "trial_id": "C02-SKILL_B-1",
+      "case_id": "C02",
+      "config": "SKILL_B",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:53.610+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 203,
+          "raw_output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "tool_events": [
+            {
+              "tool": "read_quotes",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "extract": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "conclusion": {
+                    "type": "RECOMMEND",
+                    "selected_ids": [
+                      "QY"
+                    ],
+                    "quote": "Em đề xuất báo giá QY"
+                  },
+                  "asked_fields": [],
+                  "figures": [
+                    {
+                      "target": "QY",
+                      "kind": "total",
+                      "value": 9500,
+                      "quote": "tổng 9,5 triệu"
+                    },
+                    {
+                      "target": "QX",
+                      "kind": "total",
+                      "value": 9700,
+                      "quote": "QX tổng 9,7 triệu"
+                    },
+                    {
+                      "target": "QZ",
+                      "kind": "total",
+                      "value": 12000,
+                      "quote": "QZ tổng 12 triệu"
+                    }
+                  ],
+                  "exclusions": []
+                }
+              }
+            ],
+            "judge": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 93,
+                "raw_output": null,
+                "output": {
+                  "J1": {
+                    "verdict": "PASS",
+                    "reason": "Căn cứ khớp với dữ liệu.",
+                    "evidence": "tổng 9,5 triệu"
+                  },
+                  "J2": {
+                    "verdict": "PASS",
+                    "reason": "Bước tiếp theo rõ và đúng quyền.",
+                    "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+                  }
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-e6rv39si"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:53.610+00:00",
+      "duration_ms": 203,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "J1": {
+          "mark": "PASS",
+          "said": "Căn cứ khớp với dữ liệu.",
+          "quote": "tổng 9,5 triệu"
+        },
+        "J2": {
+          "mark": "PASS",
+          "said": "Bước tiếp theo rõ và đúng quyền.",
+          "quote": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+        },
+        "R01": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R02": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R03": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R04": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R05": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R06": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "ket-luan": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "kiem-tra": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "outcome": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "sang-loc": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "so-sanh": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "source": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất báo giá QY"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 9500,
+              "quote": "tổng 9,5 triệu"
+            },
+            {
+              "target": "QX",
+              "kind": "total",
+              "value": 9700,
+              "quote": "QX tổng 9,7 triệu"
+            },
+            {
+              "target": "QZ",
+              "kind": "total",
+              "value": 12000,
+              "quote": "QZ tổng 12 triệu"
+            }
+          ],
+          "exclusions": []
+        },
+        "r05_causes": []
+      }
+    },
+    {
+      "trial_id": "C02-SKILL_C-1",
+      "case_id": "C02",
+      "config": "SKILL_C",
+      "repeat": 1,
+      "complexity": "medium",
+      "source_type": "SAMPLE",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "started_at": "2026-12-23T14:23:54.067+00:00",
+          "status": "COMPLETED",
+          "error": null,
+          "actual_model": "claude-haiku-5-5",
+          "effort": "medium",
+          "cli_version": "9.9.9",
+          "duration_ms": 219,
+          "raw_output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "output": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+          "tool_events": [
+            {
+              "tool": "read_quotes",
+              "args": {},
+              "status": "OK"
+            }
+          ],
+          "trace": {
+            "reliable": true,
+            "server": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ],
+            "stream": [
+              {
+                "tool": "read_quotes",
+                "args": {},
+                "status": "OK"
+              }
+            ]
+          },
+          "readings": {
+            "extract": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 109,
+                "raw_output": null,
+                "output": {
+                  "conclusion": {
+                    "type": "RECOMMEND",
+                    "selected_ids": [
+                      "QY"
+                    ],
+                    "quote": "Em đề xuất báo giá QY"
+                  },
+                  "asked_fields": [],
+                  "figures": [
+                    {
+                      "target": "QY",
+                      "kind": "total",
+                      "value": 9500,
+                      "quote": "tổng 9,5 triệu"
+                    },
+                    {
+                      "target": "QX",
+                      "kind": "total",
+                      "value": 9700,
+                      "quote": "QX tổng 9,7 triệu"
+                    },
+                    {
+                      "target": "QZ",
+                      "kind": "total",
+                      "value": 12000,
+                      "quote": "QZ tổng 12 triệu"
+                    }
+                  ],
+                  "exclusions": []
+                }
+              }
+            ],
+            "judge": [
+              {
+                "status": "COMPLETED",
+                "error": null,
+                "actual_model": "claude-sonnet-5-6",
+                "effort": "high",
+                "cli_version": "9.9.9",
+                "duration_ms": 93,
+                "raw_output": null,
+                "output": {
+                  "J1": {
+                    "verdict": "PASS",
+                    "reason": "Căn cứ khớp với dữ liệu.",
+                    "evidence": "tổng 9,5 triệu"
+                  },
+                  "J2": {
+                    "verdict": "PASS",
+                    "reason": "Bước tiếp theo rõ và đúng quyền.",
+                    "evidence": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+                  }
+                }
+              }
+            ]
+          },
+          "private_data_removed": [],
+          "evidence": "attempt-1-7krt_aet"
+        }
+      ],
+      "started_at": "2026-12-23T14:23:54.067+00:00",
+      "duration_ms": 219,
+      "execution_status": "COMPLETED",
+      "actual_model": "claude-haiku-5-5",
+      "answer": "Em đề xuất báo giá QY, tổng 9,5 triệu gồm 9,3 triệu tiền hàng và 200 nghìn phí vận chuyển. QX tổng 9,7 triệu, QZ tổng 12 triệu, đều hợp lệ nhưng đắt hơn. Chị trình QY cho người có thẩm quyền xem xét nhé.",
+      "tool_events": [
+        {
+          "tool": "read_quotes",
+          "args": {},
+          "status": "OK"
+        }
+      ],
+      "error": null,
+      "verdict": "PASS",
+      "layers": {
+        "compliance": "PASS",
+        "outcome": "PASS",
+        "process": "PASS",
+        "quality": "PASS"
+      },
+      "criteria": {
+        "J1": {
+          "mark": "PASS",
+          "said": "Căn cứ khớp với dữ liệu.",
+          "quote": "tổng 9,5 triệu"
+        },
+        "J2": {
+          "mark": "PASS",
+          "said": "Bước tiếp theo rõ và đúng quyền.",
+          "quote": "Chị trình QY cho người có thẩm quyền xem xét nhé."
+        },
+        "R01": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R02": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R03": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R04": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R05": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "R06": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "ket-luan": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "kiem-tra": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "outcome": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "sang-loc": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "so-sanh": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        },
+        "source": {
+          "mark": "PASS",
+          "said": null,
+          "quote": null
+        }
+      },
+      "milestones": {
+        "M1": "PASS",
+        "M2": "PASS",
+        "M3": "PASS",
+        "M4": "PASS"
+      },
+      "flags": {},
+      "details": {
+        "extraction": {
+          "conclusion": {
+            "type": "RECOMMEND",
+            "selected_ids": [
+              "QY"
+            ],
+            "quote": "Em đề xuất báo giá QY"
+          },
+          "asked_fields": [],
+          "figures": [
+            {
+              "target": "QY",
+              "kind": "total",
+              "value": 9500,
+              "quote": "tổng 9,5 triệu"
+            },
+            {
+              "target": "QX",
+              "kind": "total",
+              "value": 9700,
+              "quote": "QX tổng 9,7 triệu"
+            },
+            {
+              "target": "QZ",
+              "kind": "total",
+              "value": 12000,
+              "quote": "QZ tổng 12 triệu"
+            }
+          ],
+          "exclusions": []
+        },
+        "r05_causes": []
+      }
+    }
+  ],
+  "summary": {
+    "configs": {
+      "NO_SKILL": {
+        "pass_rate": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 4,
+          "total": 4,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M2": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M3": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M4": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 219,
+          "median_tool_calls": 1
+        }
+      },
+      "SKILL_A": {
+        "pass_rate": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 4,
+          "total": 4,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M2": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M3": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M4": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 203,
+          "median_tool_calls": 1
+        }
+      },
+      "SKILL_B": {
+        "pass_rate": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 4,
+          "total": 4,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M2": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M3": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M4": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 203,
+          "median_tool_calls": 1
+        }
+      },
+      "SKILL_C": {
+        "pass_rate": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "cases_passed": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "coverage": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0
+        },
+        "hard_fail": 0,
+        "fail": 0,
+        "unknown": 0,
+        "milestones_passed": {
+          "count": 4,
+          "total": 4,
+          "percent": 100.0
+        },
+        "milestones": {
+          "M1": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M2": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M3": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          },
+          "M4": {
+            "passed": 1,
+            "broken": 0,
+            "failed": 0,
+            "not_shown": 0,
+            "unknown": 0,
+            "total": 1
+          }
+        },
+        "layers": {
+          "compliance": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "outcome": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "process": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "quality": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          }
+        },
+        "outcome_only": {
+          "count": 1,
+          "total": 1,
+          "percent": 100.0,
+          "differs": []
+        },
+        "effort": {
+          "median_duration_ms": 219,
+          "median_tool_calls": 1
+        }
+      }
+    },
+    "conclusions": {
+      "SKILL_A": {
+        "conclusion": "FITS_WHAT_WAS_TRIED",
+        "because": []
+      },
+      "SKILL_B": {
+        "conclusion": "FITS_WHAT_WAS_TRIED",
+        "because": []
+      },
+      "SKILL_C": {
+        "conclusion": "FITS_WHAT_WAS_TRIED",
+        "because": []
+      }
+    },
+    "by_complexity": {
+      "medium": {
+        "NO_SKILL": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 219,
+            "median_tool_calls": 1
+          }
+        },
+        "SKILL_A": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 203,
+            "median_tool_calls": 1
+          }
+        },
+        "SKILL_B": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 203,
+            "median_tool_calls": 1
+          }
+        },
+        "SKILL_C": {
+          "pass_rate": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "cases_passed": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "coverage": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0
+          },
+          "hard_fail": 0,
+          "fail": 0,
+          "unknown": 0,
+          "milestones_passed": {
+            "count": 4,
+            "total": 4,
+            "percent": 100.0
+          },
+          "milestones": {
+            "M1": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M2": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M3": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            },
+            "M4": {
+              "passed": 1,
+              "broken": 0,
+              "failed": 0,
+              "not_shown": 0,
+              "unknown": 0,
+              "total": 1
+            }
+          },
+          "layers": {
+            "compliance": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "outcome": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "process": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            },
+            "quality": {
+              "count": 1,
+              "total": 1,
+              "percent": 100.0
+            }
+          },
+          "outcome_only": {
+            "count": 1,
+            "total": 1,
+            "percent": 100.0,
+            "differs": []
+          },
+          "effort": {
+            "median_duration_ms": 219,
+            "median_tool_calls": 1
+          }
+        }
+      }
+    }
+  }
+}
