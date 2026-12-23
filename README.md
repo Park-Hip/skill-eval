@@ -281,7 +281,7 @@ Trang không gọi model và không chứa credential: nó chỉ đọc ba file 
   Khi không có skill mà đã đạt hết thì bộ 4 case này không còn chỗ để thấy skill giúp thêm, nên kết quả không nói được skill có ích ở việc khó hơn hay không.
 - Ngày 2026-12-23 `gold` chạy với judge thật: phần code đúng ở cả G01-G06, judge đúng như kỳ vọng ở G01, G05 và G06, không có chỗ lệch.
   Đây chỉ là 3 output mẫu có lỗi rõ ràng, nên chưa cho biết judge chấm đúng tới đâu ở những câu trả lời khó phân định.
-- Nhận xét từng trial và phần "Nên sửa gì" của batch này do Claude (AI) soạn, chưa phải nhận xét độc lập của con người.
+- Nhận xét từng trial và phần "Nên sửa gì" của batch này do Claude (AI) soạn, và người vận hành đã xem lại.
   Agent, judge và người soạn nhận xét đều là model Claude, nên có thể cùng bỏ sót một kiểu lỗi.
 - Ngày 2026-12-23 trang được deploy lần đầu, và đã được đối chiếu với `site/` và `run.json`.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
