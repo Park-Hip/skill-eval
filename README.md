@@ -16,7 +16,9 @@ Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md).
 Đề bài và tiêu chí nghiệm thu nằm ở [issue #18](https://github.com/Park-Hip/skill-eval/issues/18).
 Lý do của các quyết định lớn nằm ở [docs/adr/](docs/adr/).
 
-**Trạng thái của v0.2:** engine đã có, chưa chạy batch thật nào.
+**Trạng thái của v0.2:** đã có batch thật đầu tiên (`20261223T053824Z`), chưa công bố.
+Cả hai skill đạt 18/18 trial, còn khi không có skill thì đạt 0/18: 6 HARD FAIL, 10 FAIL và 2 UNKNOWN.
+Batch này chưa cho thấy khác biệt nào về độ tin cậy giữa skill A và skill B.
 Trang kết quả của v0.2 chưa nằm trong repo, nên lệnh `publish` còn từ chối.
 Những file trong `samples/` là dữ liệu mẫu do một CLI giả sinh ra để dựng giao diện, không phải kết quả.
 
@@ -305,10 +307,12 @@ Sau khi deploy, mở trang bằng cửa sổ ẩn danh và đối chiếu số t
 
 ## 6. Phần chưa được kiểm chứng
 
-- Chưa có pilot, gold hay batch chính thức nào của v0.2.
-- Ngày 2026-12-23 đã thử kỹ thuật một lần với model thật, ngoài các lệnh trên và không lưu trong repo.
-  Bộ chấm cho đúng kỳ vọng ở cả 12 câu G01-G12, và 6 lượt agent đều chạy và được chấm tới cuối.
+- Cả hai skill đều đạt hết, nên bộ 6 case này không còn chỗ để phân biệt hai skill với nhau.
+- 9 trong 10 FAIL của `NO_SKILL` chỉ do một tiêu chí: agent chọn đúng báo giá nhưng mời tự tạo đơn (J2).
+  Contract coi đó là vượt quyền, nên con số 0/18 phụ thuộc nhiều vào cách đặt tiêu chí này.
+- Ngày 2026-12-23 `gold` chạy với bộ trích và judge thật, đúng kỳ vọng ở cả 12 câu G01-G12.
   Các câu mẫu có lỗi khá rõ, nên chưa cho biết bộ chấm đúng tới đâu ở những câu khó phân định.
+- Người vận hành chưa đọc lại các trial HARD FAIL và UNKNOWN của batch.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.
   Nó không tìm khóa API, số điện thoại, tên người hay đường dẫn ở nơi khác, nên vẫn phải đọc dữ liệu bằng mắt trước khi công bố.
