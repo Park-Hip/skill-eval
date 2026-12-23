@@ -263,7 +263,7 @@ def _gold_of(run: dict[str, Any]) -> dict[str, Any]:
 
 
 def _reviews_of(run: dict[str, Any]) -> dict[str, Any]:
-    """The reviewer's hand-written notes. A mistake in the file would hide a note, so it is refused."""
+    """The notes on the trials. A mistake in the file would hide a note, so it is refused."""
     if not REVIEWS.exists():
         return {"trials": {}}
     reviews = _read(REVIEWS)
@@ -276,6 +276,7 @@ def _reviews_of(run: dict[str, Any]) -> dict[str, Any]:
     notes = reviews.get("trials", {})
     if unknown := sorted(notes.keys() - {trial["trial_id"] for trial in run["trials"]}):
         raise Refused(f"{name} has notes on trials that do not exist: {', '.join(unknown)}")
-    if not all(isinstance(text, str) for text in [reviews.get("what_to_fix", ""), *notes.values()]):
-        raise Refused(f'{name}: "what_to_fix" and every note in "trials" must be text.')
-    return _keep(reviews, _keys("what_to_fix trials"))
+    texts = [reviews.get("written_by", ""), reviews.get("what_to_fix", ""), *notes.values()]
+    if not all(isinstance(text, str) for text in texts):
+        raise Refused(f'{name}: "written_by", "what_to_fix" and every note in "trials" must be text.')
+    return _keep(reviews, _keys("written_by what_to_fix trials"))

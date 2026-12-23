@@ -302,8 +302,8 @@ function reviewSection(reviews, trial) {
   else body = absent("Chưa có nhận xét cho trial này.");
   return section(
     "review",
-    "Nhận xét của người đánh giá",
-    el("p", { class: "by" }, "Người đánh giá viết tay, không làm đổi verdict."),
+    "Nhận xét",
+    byline(reviews),
     body,
   );
 }
