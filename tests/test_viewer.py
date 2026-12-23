@@ -357,7 +357,9 @@ def test_no_screen_scrolls_sideways_on_a_phone(page: Page, site, address):
 def test_an_absent_part_of_a_screen_leaves_no_text_behind(page: Page, site, address):
     page.goto(site() + address)
     expect(page.get_by_role("heading", level=1)).to_be_visible()
-    parts = page.evaluate("[...document.getElementById('content').childNodes].map((n) => [n.nodeName, n.data])")
+    parts = page.evaluate(
+        "[...document.getElementById('content').childNodes].map((n) => [n.nodeName, n.data])"
+    )
     assert [text for name, text in parts if name == "#text"] == []
 
 
