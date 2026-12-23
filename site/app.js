@@ -144,9 +144,6 @@ const CHANGES = {
     const { page } = route();
     if (location.hash.slice(1) !== page) history.replaceState(null, "", `#${page}`);
   },
-  focus: (value) => {
-    S.focus = S.focus === value ? null : value;
-  },
   branch: (value) => {
     S.branch = value;
   },
@@ -185,8 +182,16 @@ const ACTIONS = {
     );
   },
   probe: () => {
+    $("phep-thu").open = true;
     $("phep-thu").scrollIntoView({ block: "start" });
-    document.querySelector("#phep-thu h2").focus({ preventScroll: true });
+    document.querySelector("#phep-thu summary").focus({ preventScroll: true });
+  },
+  focus: (value) => {
+    const open = route();
+    S.focus = S.focus === value ? null : value;
+    for (const one of document.querySelectorAll('[data-do="focus"]')) one.setAttribute("aria-pressed", one.dataset.v === S.focus);
+    $("ans").innerHTML = answerOf(runsOf(dataset(), open.way, open.c)[open.n]);
+    highlightEvidence(open);
   },
   go: start,
   stop: () => job.control.abort(),
@@ -206,7 +211,7 @@ function onClick(event) {
   if (!target || target.disabled) return;
   const { do: action, v } = target.dataset;
   if (ACTIONS[action]) {
-    ACTIONS[action]();
+    ACTIONS[action](v);
     return;
   }
   CHANGES[action](v);
@@ -234,6 +239,10 @@ function onInput({ target }) {
 }
 
 function onChange({ target }) {
+  if (target.id === "which") {
+    location.hash = target.value;
+    return;
+  }
   const { pick } = target.dataset;
   if (pick) S.picked = target.checked ? [...S.picked, pick] : S.picked.filter((id) => id !== pick);
   else if (target.id === "base") S.base = target.checked;
@@ -247,9 +256,12 @@ function onHash() {
   S.focus = null;
   const top = $("app").scrollTop;
   const { page } = route();
+  const held = document.activeElement?.id === "which" ? "#which" : ".ways [aria-current]";
   draw();
-  if (page === last) $("app").scrollTop = top;
-  else {
+  if (page === last) {
+    $("app").scrollTop = top;
+    document.querySelector(held)?.focus({ preventScroll: true });
+  } else {
     $("app").scrollTop = 0;
     scrollTo(0, 0);
     document.querySelector("h1")?.focus({ preventScroll: true });
