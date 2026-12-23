@@ -58,6 +58,11 @@ _Avoid_: Run, đợt chạy
 Một lần chạy thật trước batch để kiểm tra kỹ thuật, không thuộc batch và không vào metric nào.
 _Avoid_: Test, trial
 
+**Phép thử độ nhạy (Probe)**:
+Một bộ trial chạy riêng trên một skill cố ý viết thiếu (SKILL_C), để xem bộ chấm có nhận ra chỗ thiếu không.
+Kết quả của nó không vào con số nào của batch.
+_Avoid_: Batch, pilot, gold
+
 **Lỗi hạ tầng**:
 Sự cố nằm ngoài agent khiến attempt không dùng được, ví dụ mock server không kết nối hoặc lỗi API.
 Timeout không phải lỗi hạ tầng.

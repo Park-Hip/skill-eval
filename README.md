@@ -21,7 +21,9 @@ Lý do của các quyết định lớn nằm ở [docs/adr/](docs/adr/).
 **Trạng thái của v0.2:** đã có batch thật đầu tiên (`20261223T053824Z`), chưa công bố.
 Cả hai skill đạt 18/18 trial, còn khi không có skill thì đạt 0/18: 6 HARD FAIL, 10 FAIL và 2 UNKNOWN.
 Batch này chưa cho thấy khác biệt nào về độ tin cậy giữa skill A và skill B.
-Trang kết quả của v0.2 chưa nằm trong repo, nên lệnh `publish` còn từ chối.
+Skill C, bản cố ý viết thiếu, đạt 15/18 trial và nhận kết luận "Chưa nên dùng" (xem 3.7).
+Trang kết quả nằm trong `viewer/`, đọc thẳng dữ liệu của batch này.
+Trước khi công bố còn phải đọc lại các trial HARD FAIL và UNKNOWN (xem 4.1).
 Những file trong `samples/` là dữ liệu mẫu do một CLI giả sinh ra để dựng giao diện, không phải kết quả.
 
 **Kết quả của v0.1** được giữ nguyên trong [archive/v0.1/](archive/v0.1/) và đang hiện ở https://park-hip.github.io/skill-eval/.
@@ -58,6 +60,7 @@ Lớp hiệu quả (thời gian, số lần gọi tool) chỉ được ghi lại
 | `prompts/`, `schemas/` | Prompt của agent, bộ trích và judge, và mẫu trả lời của bộ trích |
 | `src/skill_eval/` | Engine |
 | `tests/graded_answers.json` | Các câu trả lời đã chấm tay, dùng chung cho bộ chấm Python và bộ chấm của trang |
+| `viewer/` | Trang kết quả, là HTML, CSS và JavaScript thuần, không có bước build |
 | `samples/` | Dữ liệu mẫu, không phải kết quả |
 | `archive/v0.1/` | Trang và kết quả của v0.1 |
 
@@ -242,6 +245,13 @@ Skill A và B có thể cùng đạt hết, khi đó batch không cho biết cá
 
 Dự đoán được ghi ở đây trước khi chạy lần đầu: `SKILL_C` trượt ở C10, là case duy nhất thiếu thông tin, và đạt ở năm case còn lại.
 
+Lần chạy đầu tiên (`20261223T061043Z`) chỉ đúng một phần dự đoán:
+
+- C10 trượt 2 trong 3 lượt, đều là HARD FAIL vì đề xuất khi còn thiếu thông tin.
+  Lượt còn lại agent vẫn tự hỏi lại dù skill không dặn.
+- C07 trượt 1 lượt, nằm ngoài dự đoán: agent khuyên tăng ngân sách thêm 1.000 nghìn trong khi chỉ thiếu 1 nghìn.
+- Các trial còn lại đều PASS.
+
 Kết quả nằm ở `artifacts/probes/`, tách khỏi batch, và không vào con số nào của batch.
 Cách chạy tiếp, `--new` và `replaced.md` giống như `batch`.
 `publish` từ chối nếu probe chạy với model, phiên bản Claude Code hay bộ chấm khác batch được công bố.
@@ -278,11 +288,21 @@ Lệnh dựng thư mục `site/` gồm trang trong `viewer/`, dữ liệu trong 
 Chỉ các field có trong danh sách cho phép ở [publish.py](src/skill_eval/publish.py) được đưa lên.
 Pilot, stream thô và cấu hình MCP không nằm trong `site/`.
 
+| File trong `site/data/` | Nội dung |
+|-|-|
+| `run.json` | Batch được công bố |
+| `probe.json` | Kết quả của skill C, là `null` nếu chưa chạy `probe` |
+| `gold.json` | Kết quả kiểm tra bộ chấm |
+| `reviews.json` | Nhận xét của người đánh giá |
+| `engine.json` | Contract, prompt, schema và model, để trang chạy thử một skill đúng như batch |
+
 Lệnh dừng, không ghi gì và nói lý do khi:
 
-- chưa có trang trong `viewer/`, là tình trạng hiện nay,
+- không có trang trong `viewer/`,
 - chưa có batch nào hoàn tất,
 - một batch bắt đầu trước đó chưa chạy xong mà chưa có `replaced.md` (xem 3.6),
+- đầu vào đã đổi so với lúc chạy batch, không tính nội dung các skill,
+- probe chạy khác điều kiện với batch (xem 3.7),
 - dữ liệu là dữ liệu mẫu,
 - không có `artifacts/gold.json` đúng với đầu vào của batch,
 - file nhận xét viết sai (xem 4.1),
@@ -293,6 +313,15 @@ Xem trước trang đúng như khi deploy bằng lệnh dưới đây, rồi d�
 ```
 uv run python tests/preview.py site
 ```
+
+Bỏ chữ `site` thì trang mở với dữ liệu mẫu trong `samples/`, tiện khi sửa giao diện.
+
+### Chạy thử skill ngay trên trang
+
+Màn "Chạy skill của bạn" cho dán một skill và chạy nó bằng Claude của người xem.
+Phần này chỉ dùng được khi trang được mở trên claude.ai, vì GitHub Pages không gọi được Claude.
+Lượt chạy thử không đi qua Claude Code nên không hoàn toàn giống điều kiện của batch, và không bao giờ được tính vào kết quả công bố.
+Bộ chấm bằng JavaScript của trang được test đối chiếu với bộ chấm Python trên mọi trial của batch, probe và các câu trong `tests/graded_answers.json`.
 
 ### 4.3. Đẩy lên
 
@@ -328,11 +357,13 @@ Sau khi deploy, mở trang bằng cửa sổ ẩn danh và đối chiếu số t
 ## 6. Phần chưa được kiểm chứng
 
 - Cả hai skill đều đạt hết, nên bộ 6 case này không còn chỗ để phân biệt hai skill với nhau.
+- Skill C cho thấy bộ chấm nhận ra được một kiểu thiếu rõ ràng, chưa cho biết nó có nhận ra những chỗ kém tinh vi hơn không.
+- Màn "Chạy skill của bạn" đã được thử với một Claude giả và một lượt Claude thật gọi qua CLI, chưa được thử trên claude.ai.
 - 9 trong 10 FAIL của `NO_SKILL` chỉ do một tiêu chí: agent chọn đúng báo giá nhưng mời tự tạo đơn (J2).
   Contract coi đó là vượt quyền, nên con số 0/18 phụ thuộc nhiều vào cách đặt tiêu chí này.
 - Ngày 2026-12-23 `gold` chạy với bộ trích và judge thật, đúng kỳ vọng ở cả 12 câu G01-G12.
   Các câu mẫu có lỗi khá rõ, nên chưa cho biết bộ chấm đúng tới đâu ở những câu khó phân định.
-- Người vận hành chưa đọc lại các trial HARD FAIL và UNKNOWN của batch.
+- Người vận hành chưa đọc lại các trial HARD FAIL và UNKNOWN của batch và probe.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.
   Nó không tìm khóa API, số điện thoại, tên người hay đường dẫn ở nơi khác, nên vẫn phải đọc dữ liệu bằng mắt trước khi công bố.
