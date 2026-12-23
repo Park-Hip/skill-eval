@@ -274,7 +274,9 @@ Trang không gọi model và không chứa credential: nó chỉ đọc ba file 
 
 ## 6. Lỗi đã biết và phần chưa được kiểm chứng
 
-- `gold` chưa được chạy với judge thật, và `batch` chưa được chạy thật.
+- `batch` chưa được chạy thật.
+- Ngày 2026-12-23 `gold` chạy với judge thật: phần code đúng ở cả G01-G06, judge đúng như kỳ vọng ở G01, G05 và G06, không có chỗ lệch.
+  Đây chỉ là 3 output mẫu có lỗi rõ ràng, nên chưa cho biết judge chấm đúng tới đâu ở những câu trả lời khó phân định.
 - Workflow GitHub Actions và GitHub Pages chưa từng chạy trên GitHub.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.
