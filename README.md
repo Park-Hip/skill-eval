@@ -283,7 +283,7 @@ Trang không gọi model và không chứa credential: nó chỉ đọc ba file 
   Đây chỉ là 3 output mẫu có lỗi rõ ràng, nên chưa cho biết judge chấm đúng tới đâu ở những câu trả lời khó phân định.
 - Nhận xét từng trial và phần "Nên sửa gì" của batch này do Claude (AI) soạn, chưa phải nhận xét độc lập của con người.
   Agent, judge và người soạn nhận xét đều là model Claude, nên có thể cùng bỏ sót một kiểu lỗi.
-- Workflow GitHub Actions đã chạy lint, test và quét trên GitHub, nhưng bước deploy lên GitHub Pages chưa từng chạy.
+- Ngày 2026-12-23 trang được deploy lần đầu, và đã được đối chiếu với `site/` và `run.json`.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.
   Nó không tìm khóa API, số điện thoại, tên người hay đường dẫn ở nơi khác, nên vẫn phải đọc dữ liệu bằng mắt trước khi công bố.
