@@ -13,12 +13,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from skill_eval import inputs
+from skill_eval import inputs, mock_server, sessions
 from skill_eval.artifacts import find_private_data
-from skill_eval.batch import BATCHES, EVIDENCE, GROUPS, PLAN, READERS, Refused, git
+from skill_eval.batch import BATCH, GROUPS, PROBE, READERS, Refused, Suite, git
 from skill_eval.gold import GOLD_ARTIFACT
 from skill_eval.grading import CRITERIA, FINISHED, MILESTONES, RULES, Flag, Layer, Verdict
-from skill_eval.inputs import CONFIGS, SKILLS
+from skill_eval.inputs import CASE_IDS, REPEATS, SKILLS
 
 SITE = inputs.ROOT / "site"
 VIEWER = inputs.ROOT / "viewer"
@@ -86,7 +86,7 @@ _METRICS = {
     "outcome_only": _RATE | {"differs": True},
     "effort": _keys("median_duration_ms median_tool_calls"),
 }
-_CONFIGS = dict.fromkeys(CONFIGS, _METRICS)
+_CONFIGS = dict.fromkeys(BATCH.configs + PROBE.configs, _METRICS)
 _MODELS = "extractor_model extractor_effort judge_model judge_effort"
 _RUN = {
     "metadata": _keys(
@@ -97,7 +97,7 @@ _RUN = {
         "runtime_limits": _keys("agent_timeout_s extractor_timeout_s judge_timeout_s"),
         "resumes": [_keys("resumed_at git_commit")],
     },
-    "skills": [_keys("config written_by body")],
+    "skills": [_keys("config written_by left_out body")],
     "cases": [_CASE],
     "trials": [_TRIAL],
     "summary": {
@@ -135,13 +135,11 @@ def publish() -> str:
 
 def build() -> tuple[dict[str, bytes], str]:
     """Every file of the site by its path, and the batch it shows. Raises Refused when it may not be."""
-    run, set_aside = _batch_to_report()
-    shown = _keep(run, _RUN)
-    if set_aside:
-        # So that a reader can see a result was set aside, why, and what it had found.
-        shown["metadata"]["replaced_batches"] = set_aside
+    run, set_aside = _batch_to_report(BATCH)
     data = {
-        "run.json": shown,
+        "engine.json": _engine_of(run),
+        "run.json": _shown(run, set_aside),
+        "probe.json": _probe_of(run),
         "gold.json": _keep(_gold_of(run), _GOLD),
         "reviews.json": _reviews_of(run),
     }
@@ -154,6 +152,72 @@ def build() -> tuple[dict[str, bytes], str]:
     if found := private_data_in(files):
         raise Refused("\n".join(["private data found. Remove it where it comes from:", *found]))
     return files, run["metadata"]["run_id"]
+
+
+def _shown(run: dict[str, Any], set_aside: list[dict[str, Any]]) -> dict[str, Any]:
+    shown = _keep(run, _RUN)
+    if set_aside:
+        # So that a reader can see a result was set aside, why, and what it had found.
+        shown["metadata"]["replaced_batches"] = set_aside
+    return shown
+
+
+def _probe_of(run: dict[str, Any]) -> dict[str, Any] | None:
+    if not PROBE.folder.exists():
+        return None
+    probe, set_aside = _batch_to_report(PROBE)
+    if changed := [name for name, value in _conditions(run).items() if _conditions(probe)[name] != value]:
+        raise Refused(
+            f"probe {probe['metadata']['run_id']} did not run under the conditions of the batch "
+            f"({', '.join(changed)}). Run `skill-eval probe --new` and write why the old one was set aside."
+        )
+    return _shown(probe, set_aside)
+
+
+def _conditions(run: dict[str, Any]) -> dict[str, Any]:
+    metadata = run["metadata"]
+    names = [f"{who}_{what}" for who in ("executor", "extractor", "judge") for what in ("model", "effort")]
+    return {name: metadata[name] for name in ("runtime_version", *names)} | {
+        "inputs": inputs.without_skills(metadata["input_hashes"])
+    }
+
+
+def _engine_of(run: dict[str, Any]) -> dict[str, Any]:
+    now = inputs.without_skills(inputs.input_hashes())
+    then = inputs.without_skills(run["metadata"]["input_hashes"])
+    if changed := sorted(name for name in now.keys() | then.keys() if now.get(name) != then.get(name)):
+        raise Refused(
+            f"the inputs changed since the batch ({', '.join(changed)}), so a skill tried on the page "
+            "would not be graded like the batch. Restore them, or run a new batch."
+        )
+    return engine_inputs()
+
+
+def engine_inputs() -> dict[str, Any]:
+    return {
+        "case_ids": list(CASE_IDS),
+        "repeats": REPEATS,
+        "contract": inputs.read(inputs.CONTRACT),
+        "executor": {
+            "prompt": inputs.executor_system_prompt("NO_SKILL"),
+            "model": sessions.EXECUTOR_MODEL,
+            "effort": sessions.EXECUTOR_EFFORT,
+            "tools": mock_server.TOOLS,
+            "currency_unit": mock_server.CURRENCY_UNIT,
+        },
+        "extractor": {
+            "prompt": inputs.read(inputs.EXTRACT_PROMPT).strip(),
+            "schema": json.loads(inputs.read(inputs.EXTRACT_SCHEMA)),
+            "model": sessions.EXTRACTOR_MODEL,
+            "effort": sessions.EXTRACTOR_EFFORT,
+        },
+        "judge": {
+            "prompt": inputs.read(inputs.JUDGE_PROMPT).strip(),
+            "schema": json.loads(inputs.read(inputs.JUDGE_SCHEMA)),
+            "model": sessions.JUDGE_MODEL,
+            "effort": sessions.JUDGE_EFFORT,
+        },
+    }
 
 
 def private_data_in(files: dict[str, bytes]) -> list[str]:
@@ -202,29 +266,31 @@ def _refuse_sample(path: Path, data: dict[str, Any], *other_sources: str) -> Non
         raise Refused(f"{_name(path)} holds sample data, which is never published.")
 
 
-def _batch_to_report() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _batch_to_report(suite: Suite) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The first finished batch that was not replaced, and every batch that was set aside.
 
     A batch is set aside only by writing why in `replaced.md` in its folder. A batch that started
     before the published one and never finished has to be, so that no result disappears unseen.
     """
     set_aside, finished, unfinished = [], [], []
-    for folder in sorted(path for path in BATCHES.glob("*") if path.is_dir()):
+    for folder in sorted(path for path in suite.folder.glob("*") if path.is_dir()):
         path, note = folder / "run.json", folder / "replaced.md"
         record = _read(path) if path.exists() else None
         if note.exists():
-            set_aside.append(_set_aside(note, record))
+            set_aside.append(_set_aside(suite, note, record))
         elif record and record["metadata"]["finished_at"]:
             finished.append((_started(folder, record), path, record))
         else:
             unfinished.append((_started(folder, record), folder))
     if not finished:
-        raise Refused("no batch has finished. Run `skill-eval batch` until it says it is done.")
+        raise Refused(
+            f"no {suite.command} has finished. Run `skill-eval {suite.command}` until it says it is done."
+        )
     started, path, run = min(finished, key=lambda item: item[0])
     if unexplained := [folder for earlier, folder in unfinished if earlier <= started]:
         notes = "\n".join(f"  {_name(folder / 'replaced.md')}" for folder in unexplained)
         raise Refused(
-            f"a batch that started before {path.parent.name} never finished. "
+            f"a {suite.command} that started before {path.parent.name} never finished. "
             f"Write why it was set aside in:\n{notes}"
         )
     sources = (trial["source_type"] for trial in run["trials"])
@@ -242,31 +308,31 @@ def _started(folder: Path, record: dict[str, Any] | None) -> datetime:
         return datetime.min.replace(tzinfo=UTC)  # Not a name `batch` gives, so it has to be explained.
 
 
-def _set_aside(note: Path, record: dict[str, Any] | None) -> dict[str, Any]:
+def _set_aside(suite: Suite, note: Path, record: dict[str, Any] | None) -> dict[str, Any]:
     """What the site says about a batch that is not the published one: why, and what it had found."""
     reason = inputs.read(note).strip()
     if not reason:
         raise Refused(f"{_name(note)} is empty. Write why the batch was set aside.")
     if record is None:
-        _check_nothing_ran(note.parent)
+        _check_nothing_ran(suite, note.parent)
     trials = record["trials"] if record else []
     verdicts = Counter(trial["verdict"] for trial in trials)
     if not record:
-        verdicts[Verdict.UNKNOWN] = len(PLAN)
+        verdicts[Verdict.UNKNOWN] = len(suite.plan)
     return {
         "run_id": note.parent.name,
         "reason": reason,
-        "trials": len(PLAN),
+        "trials": len(suite.plan),
         "completed": sum(trial["execution_status"] in FINISHED for trial in trials),
         "verdicts": {verdict.value: verdicts[verdict] for verdict in Verdict},
     }
 
 
-def _check_nothing_ran(folder: Path) -> None:
+def _check_nothing_ran(suite: Suite, folder: Path) -> None:
     """A folder without run.json is a batch killed at once, unless it can be seen that it had one."""
     path = folder / "run.json"
     # run.json is written before any agent starts, so evidence or history means it was taken away.
-    if (EVIDENCE / folder.name).exists() or git("log", "--all", "--format=%h", "--", _name(path)):
+    if (suite.evidence / folder.name).exists() or git("log", "--all", "--format=%h", "--", _name(path)):
         raise Refused(f"{_name(path)} is missing. A replaced batch is kept.")
 
 

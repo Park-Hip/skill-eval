@@ -7,7 +7,9 @@ import pytest
 from project import EVERY_CASE, GRADED_ANSWERS, PILOT_PASSED, ROOT, Project
 
 from skill_eval import inputs
-from skill_eval.batch import PLAN
+from skill_eval.batch import BATCH
+
+PLAN = BATCH.plan
 
 
 @pytest.fixture(scope="module")

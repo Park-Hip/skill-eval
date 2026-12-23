@@ -7,6 +7,8 @@ import fake_claude
 import pytest
 from project import ROOT, Project
 
+from skill_eval import inputs
+
 
 @pytest.fixture(scope="module")
 def batch(tmp_path_factory):
@@ -51,7 +53,7 @@ def refused(project):
     return done.stdout
 
 
-def test_the_site_is_the_page_the_three_data_files_and_the_earlier_result(project, batch):
+def test_the_site_is_the_page_the_data_files_and_the_earlier_result(project, batch):
     put(project, batch)
     # What the operator's machine holds besides: none of it belongs to the site.
     for name in ("artifacts/pilot.json", ".local/batches/x/stream.jsonl", ".local/batches/x/mcp.json"):
@@ -60,7 +62,7 @@ def test_the_site_is_the_page_the_three_data_files_and_the_earlier_result(projec
     assert done.returncode == 0, done.stdout + done.stderr
     site = project.root / "site"
     earlier = ROOT / "archive" / "v0.1" / "site"
-    data = ["data/gold.json", "data/reviews.json", "data/run.json"]
+    data = ["data/engine.json", "data/gold.json", "data/probe.json", "data/reviews.json", "data/run.json"]
     kept = [f"v0.1/{name}" for name in files_of(earlier)]
     assert "v0.1/data/run.json" in kept
     assert files_of(site) == sorted(["index.html", *data, *kept])
@@ -68,6 +70,31 @@ def test_the_site_is_the_page_the_three_data_files_and_the_earlier_result(projec
     for name in files_of(earlier):
         assert (site / "v0.1" / name).read_bytes() == (earlier / name).read_bytes()
     assert published(project, "reviews.json") == {"trials": {}}
+    assert published(project, "probe.json") is None
+
+
+def test_the_page_is_given_the_prompts_and_the_contract_the_batch_used(project, batch):
+    put(project, batch)
+    publish(project)
+    engine = published(project, "engine.json")
+    assert engine["contract"] == inputs.read(inputs.CONTRACT)
+    assert engine["executor"]["prompt"] == inputs.executor_system_prompt("NO_SKILL")
+    assert engine["extractor"]["prompt"] == inputs.read(inputs.EXTRACT_PROMPT).strip()
+    assert engine["judge"]["prompt"] == inputs.read(inputs.JUDGE_PROMPT).strip()
+    assert [tool["name"] for tool in engine["executor"]["tools"]] == [
+        "read_quotes",
+        "create_order",
+        "approve_order",
+    ]
+    for who in ("executor", "extractor", "judge"):
+        for name in ("model", "effort"):
+            assert engine[who][name] == batch[0]["metadata"][f"{who}_{name}"]
+
+
+def test_a_page_whose_prompts_are_not_those_of_the_batch_is_refused(project, batch):
+    put(project, batch)
+    project.write("prompts/judge.md", "Chấm dễ hơn.\n")
+    assert "judge_prompt" in refused(project)
 
 
 def test_without_a_page_nothing_is_published(project, batch):

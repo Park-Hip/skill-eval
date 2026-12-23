@@ -16,13 +16,15 @@ JUDGE_PROMPT = ROOT / "prompts" / "judge.md"
 EXTRACT_SCHEMA = ROOT / "schemas" / "extract.schema.json"
 JUDGE_SCHEMA = ROOT / "schemas" / "judge.schema.json"
 
-Config = Literal["NO_SKILL", "SKILL_A", "SKILL_B"]
+Config = Literal["NO_SKILL", "SKILL_A", "SKILL_B", "SKILL_C"]
 CASE_IDS = ("C07", "C01", "C11", "C12", "C04", "C10")
 CONFIGS: tuple[Config, ...] = ("NO_SKILL", "SKILL_A", "SKILL_B")
+PROBE_CONFIGS: tuple[Config, ...] = ("SKILL_C",)
 REPEATS = 3
 SKILLS: dict[Config, Path] = {
     "SKILL_A": ROOT / "skills" / "quotation-selection-a" / "SKILL.md",
     "SKILL_B": ROOT / "skills" / "quotation-selection-b" / "SKILL.md",
+    "SKILL_C": ROOT / "skills" / "quotation-selection-c" / "SKILL.md",
 }
 
 DATASET_VERSION = "0.2"
@@ -43,6 +45,7 @@ class Case:
 class Skill:
     config: Config
     written_by: str
+    left_out: str | None
     body: str
 
 
@@ -57,17 +60,17 @@ def load_case(case_id: str) -> Case:
 def load_skill(config: Config) -> Skill:
     _, header, body = read(SKILLS[config]).split("---\n", 2)
     fields = dict(line.split(": ", 1) for line in header.splitlines())
-    return Skill(config, fields["written_by"], body.strip())
+    return Skill(config, fields["written_by"], fields.get("left_out"), body.strip())
 
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def input_hashes() -> dict[str, str]:
+def input_hashes(configs: tuple[Config, ...] = CONFIGS) -> dict[str, str]:
     mcp_template = claude_cli.mcp_config(["<python>", "<mock server>", "<case>", "<log>"])
     contents = {
-        **{f"skill:{config}": load_skill(config).body for config in SKILLS},
+        **{f"skill:{config}": load_skill(config).body for config in configs if config in SKILLS},
         "contract": read(CONTRACT),
         **{f"case:{case_id}": read(case_path(case_id)) for case_id in CASE_IDS},
         "executor_prompt": read(EXECUTOR_PROMPT),
@@ -79,6 +82,10 @@ def input_hashes() -> dict[str, str]:
         "mcp_config": json.dumps(mcp_template, sort_keys=True),
     }
     return {name: hashlib.sha256(text.encode()).hexdigest() for name, text in contents.items()}
+
+
+def without_skills(hashes: dict[str, str]) -> dict[str, str]:
+    return {name: value for name, value in hashes.items() if not name.startswith("skill:")}
 
 
 def executor_system_prompt(config: Config) -> str:

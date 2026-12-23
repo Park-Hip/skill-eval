@@ -8,6 +8,8 @@ Nhân viên hỏi bằng lời tự nhiên và agent trả lời bằng lời t�
 - `NO_SKILL`: agent không có skill.
 - `SKILL_A` và `SKILL_B`: agent có một trong hai skill ở thư mục `skills/`.
 
+Ngoài ra có `SKILL_C`, một skill cố ý viết thiếu, chạy riêng để kiểm tra xem cách đánh giá này có nhận ra skill kém không (xem 3.7).
+
 Có 6 case, mỗi case chạy 3 lượt với mỗi cách, tổng cộng 54 trial.
 Mỗi trial nhận một verdict: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
 Mỗi skill nhận đúng một kết luận bằng lời, không có điểm tổng.
@@ -52,7 +54,7 @@ Lớp hiệu quả (thời gian, số lần gọi tool) chỉ được ghi lại
 | `cases/` | 6 tình huống, gồm câu hỏi và dữ liệu cố định |
 | `contracts/quote-001.md` | Contract, chỉ dùng để chấm |
 | `contracts/quote-001-plain.md` | Quy định bằng lời thường, là thứ đưa cho người viết skill |
-| `skills/` | Hai skill, dòng `written_by` ghi ai viết |
+| `skills/` | Skill A, B và C, dòng `written_by` ghi ai viết, dòng `left_out` ghi phần bị cố ý bỏ |
 | `prompts/`, `schemas/` | Prompt của agent, bộ trích và judge, và mẫu trả lời của bộ trích |
 | `src/skill_eval/` | Engine |
 | `tests/graded_answers.json` | Các câu trả lời đã chấm tay, dùng chung cho bộ chấm Python và bộ chấm của trang |
@@ -225,6 +227,24 @@ artifacts/batches/<mã batch cũ>/replaced.md
 Giữ nguyên `run.json` của batch cũ: `publish` từ chối nếu file đó mất.
 Batch bị tắt ngay khi vừa tạo thư mục thì không có `run.json`, chỉ cần `replaced.md`.
 Dữ liệu công bố có mọi batch đã bị thay, kèm lý do, số trial đã chạy xong và số lượng từng verdict.
+
+### 3.7. `probe`: thử một skill cố ý viết thiếu
+
+```
+uv run skill-eval probe
+git add artifacts/probes
+git commit -m "Record the probe"
+```
+
+Skill A và B có thể cùng đạt hết, khi đó batch không cho biết cách đánh giá này có phân biệt được skill tốt với skill kém hay không.
+`probe` trả lời câu đó: nó chạy `SKILL_C` trên cùng 6 case, mỗi case 3 lượt, với cùng bộ chấm, tổng cộng 18 trial.
+`SKILL_C` là skill A bị cắt đúng một phần, ghi ở dòng `left_out`: không dặn phải làm gì khi báo giá còn thiếu thông tin.
+
+Dự đoán được ghi ở đây trước khi chạy lần đầu: `SKILL_C` trượt ở C10, là case duy nhất thiếu thông tin, và đạt ở năm case còn lại.
+
+Kết quả nằm ở `artifacts/probes/`, tách khỏi batch, và không vào con số nào của batch.
+Cách chạy tiếp, `--new` và `replaced.md` giống như `batch`.
+`publish` từ chối nếu probe chạy với model, phiên bản Claude Code hay bộ chấm khác batch được công bố.
 
 ## 4. Công bố
 

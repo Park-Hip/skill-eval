@@ -25,20 +25,37 @@ from skill_eval.artifacts import REMOVED, REMOVED_BY_READER, remove_private_data
 from skill_eval.claude_cli import Result, Status
 from skill_eval.gold import GOLD_ARTIFACT
 from skill_eval.grading import FINISHED, MILESTONES, Flag, Layer, Mark, Verdict, complexity, grade
-from skill_eval.inputs import CASE_IDS, CONFIGS, REPEATS, SKILLS, Case, Config
+from skill_eval.inputs import CASE_IDS, CONFIGS, PROBE_CONFIGS, REPEATS, SKILLS, Case, Config
 from skill_eval.pilot import PILOT_ARTIFACT
 from skill_eval.trace import ToolEvent, Trace
 
-BATCHES = inputs.ROOT / "artifacts" / "batches"
-EVIDENCE = inputs.ROOT / ".local" / "batches"
 GROUPS = ("SIMPLE", "MODERATE", "COMPLEX")
 READERS = {"extract_calls": "extractor", "judge_calls": "judge"}
-PLAN: tuple[tuple[str, Config, int], ...] = tuple(
-    (case_id, CONFIGS[(first + i) % len(CONFIGS)], repeat)
-    for repeat in range(1, REPEATS + 1)
-    for first, case_id in enumerate(CASE_IDS, repeat - 1)
-    for i in range(len(CONFIGS))
-)
+
+
+@dataclass(frozen=True)
+class Suite:
+    command: str
+    folder: Path
+    evidence: Path
+    configs: tuple[Config, ...]
+
+    @property
+    def plan(self) -> tuple[tuple[str, Config, int], ...]:
+        return tuple(
+            (case_id, self.configs[(first + i) % len(self.configs)], repeat)
+            for repeat in range(1, REPEATS + 1)
+            for first, case_id in enumerate(CASE_IDS, repeat - 1)
+            for i in range(len(self.configs))
+        )
+
+
+def _suite(command: str, folder: str, configs: tuple[Config, ...]) -> Suite:
+    return Suite(command, inputs.ROOT / "artifacts" / folder, inputs.ROOT / ".local" / folder, configs)
+
+
+BATCH = _suite("batch", "batches", CONFIGS)
+PROBE = _suite("probe", "probes", PROBE_CONFIGS)
 
 
 class Conclusion(StrEnum):
@@ -56,13 +73,13 @@ class Stopped(Exception):
     """The batch stopped part of the way. The message says why, how far it got and how to continue."""
 
 
-def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Path:
+def run_batch(suite: Suite, executable: Sequence[str] = ("claude",), new: bool = False) -> Path:
     """Run every trial, or what is left of them in an unfinished batch. Return its run.json.
 
     `new` leaves an unfinished batch as it is and starts another one.
     """
-    unfinished = None if new else _unfinished()
-    timeout_s, runtime_version = _check_gates(executable, unfinished and unfinished[1]["metadata"])
+    unfinished = None if new else _unfinished(suite)
+    timeout_s, runtime_version = _check_gates(suite, executable, unfinished and unfinished[1]["metadata"])
     cases = {case_id: inputs.load_case(case_id) for case_id in CASE_IDS}
     now = datetime.now(UTC)
     if unfinished:
@@ -70,10 +87,10 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
         record["metadata"]["resumes"].append(
             {"resumed_at": _stamp(now), "git_commit": git("rev-parse", "HEAD")}
         )
-        _catch_up(cases, record, timeout_s, EVIDENCE / path.parent.name)
+        _catch_up(suite, cases, record, timeout_s, suite.evidence / path.parent.name)
     else:
-        run_id, path = _new_batch(now)
-        frozen = _frozen(timeout_s, runtime_version)
+        run_id, path = _new_batch(suite, now)
+        frozen = _frozen(suite, timeout_s, runtime_version)
         record = {
             "metadata": {
                 "run_id": run_id,
@@ -87,9 +104,9 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
                 "git_commit": git("rev-parse", "HEAD"),
                 "resumes": [],
             },
-            "skills": _skill_records(),
+            "skills": _skill_records(suite),
             "cases": [_case_record(case) for case in cases.values()],
-            "trials": [_new_trial(cases[case_id], config, repeat) for case_id, config, repeat in PLAN],
+            "trials": [_new_trial(cases[case_id], config, repeat) for case_id, config, repeat in suite.plan],
         }
 
     def save() -> None:
@@ -97,18 +114,23 @@ def run_batch(executable: Sequence[str] = ("claude",), new: bool = False) -> Pat
         write_artifact(path, record)
 
     try:
-        _run_what_is_left(cases, record, path, executable, save)
+        _run_what_is_left(suite, cases, record, path, executable, save)
     except KeyboardInterrupt:
         # Counted from the file, which is what is really kept.
         kept = _read_artifact(path).get("trials", [])
-        advice = "Run the same command to continue: skill-eval batch"
+        advice = f"Run the same command to continue: skill-eval {suite.command}"
         done = sum(_is_done(trial) for trial in kept)
-        raise Stopped(_stop_message("Stopped with Ctrl+C.", advice, path, done)) from None
+        raise Stopped(_stop_message("Stopped with Ctrl+C.", advice, path, done, len(suite.plan))) from None
     return path
 
 
 def _run_what_is_left(
-    cases: dict[str, Case], record: dict[str, Any], path: Path, executable: Sequence[str], save
+    suite: Suite,
+    cases: dict[str, Case],
+    record: dict[str, Any],
+    path: Path,
+    executable: Sequence[str],
+    save,
 ) -> None:
     trials = record["trials"]
 
@@ -117,31 +139,35 @@ def _run_what_is_left(
 
     save()
     if record["metadata"]["resumes"]:
-        print(f"Resuming batch {path.parent.name}: {done()}/{len(PLAN)} trials done.", flush=True)
+        print(f"Resuming {suite.command} {path.parent.name}: {done()}/{len(trials)} trials done.", flush=True)
     for number, trial in enumerate(trials, 1):
         if _is_done(trial):
             continue
-        label = f"[{number}/{len(PLAN)}] {trial['trial_id']}"
+        label = f"[{number}/{len(trials)}] {trial['trial_id']}"
         print(f"{label}: running", flush=True)
-        evidence = EVIDENCE / path.parent.name
-        stop = _run_trial(cases[trial["case_id"]], trial, record["metadata"], evidence, executable, save)
+        evidence = suite.evidence / path.parent.name
+        stop = _run_trial(
+            suite, cases[trial["case_id"]], trial, record["metadata"], evidence, executable, save
+        )
         if _is_done(trial):
             seconds = trial["duration_ms"] / 1000
             print(f"{label}: {trial['verdict']} ({trial['execution_status']}, {seconds:.1f} s)", flush=True)
         # A changed CLI stops the batch even when nothing is left to do, so that it cannot go unseen.
-        if stop and (stop.changed_version or done() < len(PLAN)):
-            raise Stopped(_stop_message(stop.reason, stop.advice, path, done()))
+        if stop and (stop.changed_version or done() < len(trials)):
+            raise Stopped(_stop_message(stop.reason, stop.advice, path, done(), len(trials)))
     record["metadata"]["finished_at"] = _stamp(datetime.now(UTC))
     save()
 
 
-def _catch_up(cases: dict[str, Case], record: dict[str, Any], timeout_s: float, evidence: Path) -> None:
+def _catch_up(
+    suite: Suite, cases: dict[str, Case], record: dict[str, Any], timeout_s: float, evidence: Path
+) -> None:
     """Bring a stored batch up to date before it goes on.
 
     Everything derived is derived again with the code that is here now. Then the attempts that the
     evidence shows but run.json never got, because the process was killed, are added.
     """
-    record["skills"] = _skill_records()
+    record["skills"] = _skill_records(suite)
     record["cases"] = [_case_record(case) for case in cases.values()]
     for trial in record["trials"]:
         case = cases[trial["case_id"]]
@@ -171,19 +197,19 @@ def _launched_at(attempt_folder: Path) -> float:
     return (settings if settings.exists() else attempt_folder / "stream.jsonl").stat().st_mtime
 
 
-def _unfinished() -> tuple[Path, dict[str, Any]] | None:
+def _unfinished(suite: Suite) -> tuple[Path, dict[str, Any]] | None:
     """The newest batch, if it has not finished. An older one was left behind on purpose."""
-    records = [(path, _read_artifact(path)) for path in BATCHES.glob("*/run.json")]
+    records = [(path, _read_artifact(path)) for path in suite.folder.glob("*/run.json")]
     if not records:
         return None
     path, record = max(records, key=lambda item: item[1]["metadata"]["started_at"])
     return None if record["metadata"]["finished_at"] else (path, record)
 
 
-def _frozen(timeout_s: float | None, runtime_version: str | None) -> dict[str, Any]:
+def _frozen(suite: Suite, timeout_s: float | None, runtime_version: str | None) -> dict[str, Any]:
     """Everything that must stay the same from the first trial of a batch to the last."""
     return {
-        "input_hashes": inputs.input_hashes(),
+        "input_hashes": inputs.input_hashes(suite.configs),
         "runtime_version": runtime_version,
         "executor_model": sessions.EXECUTOR_MODEL,
         "executor_effort": sessions.EXECUTOR_EFFORT,
@@ -214,12 +240,19 @@ def _changes(before: dict[str, Any], now: dict[str, Any]) -> list[str]:
 
 
 def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
+    configs = list(dict.fromkeys(trial["config"] for trial in trials))
+    configs.sort(key=(*CONFIGS, *PROBE_CONFIGS).index)
+
     def compare(chosen: list[dict[str, Any]]) -> dict[str, Any]:
-        return {config: _metrics([t for t in chosen if t["config"] == config]) for config in CONFIGS}
+        return {config: _metrics([t for t in chosen if t["config"] == config]) for config in configs}
 
     return {
         "configs": compare(trials),
-        "conclusions": {config: _conclude([t for t in trials if t["config"] == config]) for config in SKILLS},
+        "conclusions": {
+            config: _conclude([t for t in trials if t["config"] == config])
+            for config in configs
+            if config in SKILLS
+        },
         "by_complexity": {
             group: compare(chosen)
             for group in GROUPS
@@ -294,13 +327,13 @@ def _rate(count: int, total: int) -> dict[str, Any]:
     return {"count": count, "total": total, "percent": 100 * count / total}
 
 
-def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tuple[int, str]:
+def _check_gates(suite: Suite, executable: Sequence[str], frozen: dict[str, Any] | None) -> tuple[int, str]:
     """Everything that must hold before any quota is spent. Return the agent timeout and CLI version.
 
     `frozen` is the metadata of the batch being resumed.
     """
     problems = []
-    if dirty := git("status", "--porcelain", "--untracked-files=all", "--", ".", _exclude(BATCHES)):
+    if dirty := git("status", "--porcelain", "--untracked-files=all", "--", ".", *_results()):
         problems.append(f"the working tree is not clean:\n{dirty}")
 
     pilot = _read_artifact(PILOT_ARTIFACT)
@@ -309,8 +342,10 @@ def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tu
         problems.append(f"no pilot that met its gate in {PILOT_ARTIFACT.name}. Run `skill-eval pilot`.")
 
     gold = _read_artifact(GOLD_ARTIFACT)
-    hashes = inputs.input_hashes()
+    hashes = inputs.input_hashes(suite.configs)
     graded = gold.get("input_hashes", {})
+    if suite is PROBE:
+        hashes, graded = inputs.without_skills(hashes), inputs.without_skills(graded)
     if not gold:
         problems.append(f"no gold result in {GOLD_ARTIFACT.name}. Run `skill-eval gold`.")
     elif changed := sorted(
@@ -328,7 +363,7 @@ def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tu
     if version is None:
         problems.append(f"`{' '.join(executable)} --version` did not answer.")
     if frozen:
-        now = _frozen(timeout_s, version)
+        now = _frozen(suite, timeout_s, version)
         # A missing answer is a problem of its own, listed above, not a change.
         if version is None:
             now["runtime_version"] = frozen["runtime_version"]
@@ -337,8 +372,10 @@ def _check_gates(executable: Sequence[str], frozen: dict[str, Any] | None) -> tu
         if changed := _changes(frozen, now):
             problems.insert(
                 0,
-                f"unfinished batch {frozen['run_id']} was started with other values: {', '.join(changed)}.\n"
-                "Restore them to continue it, or keep it as it is and start another with `batch --new`.",
+                f"unfinished {suite.command} {frozen['run_id']} was started with other values: "
+                f"{', '.join(changed)}.\n"
+                "Restore them to continue it, or keep it as it is "
+                f"and start another with `{suite.command} --new`.",
             )
     if problems:
         raise Refused("\n".join(problems))
@@ -349,9 +386,8 @@ def _read_artifact(path: Path) -> dict[str, Any]:
     return json.loads(inputs.read(path)) if path.exists() else {}
 
 
-def _exclude(folder: Path) -> str:
-    """A git pathspec. Batch results are output, so an earlier run.json does not make the tree dirty."""
-    return f":(exclude){folder.relative_to(inputs.ROOT).as_posix()}"
+def _results() -> list[str]:
+    return [f":(exclude){suite.folder.relative_to(inputs.ROOT).as_posix()}" for suite in (BATCH, PROBE)]
 
 
 def git(*arguments: str) -> str:
@@ -361,15 +397,15 @@ def git(*arguments: str) -> str:
     return done.stdout.strip()
 
 
-def _new_batch(started_at: datetime) -> tuple[str, Path]:
+def _new_batch(suite: Suite, started_at: datetime) -> tuple[str, Path]:
     """Claim a folder of its own, so an earlier batch is never overwritten."""
-    BATCHES.mkdir(parents=True, exist_ok=True)
+    suite.folder.mkdir(parents=True, exist_ok=True)
     stamp = started_at.strftime("%Y%m%dT%H%M%SZ")
     run_id, number = stamp, 1
     while True:
         try:
-            (BATCHES / run_id).mkdir()
-            return run_id, BATCHES / run_id / "run.json"
+            (suite.folder / run_id).mkdir()
+            return run_id, suite.folder / run_id / "run.json"
         except FileExistsError:
             number += 1
             run_id = f"{stamp}-{number}"
@@ -379,8 +415,8 @@ def _stamp(moment: datetime) -> str:
     return moment.isoformat(timespec="milliseconds")
 
 
-def _skill_records() -> list[dict[str, Any]]:
-    return [asdict(inputs.load_skill(config)) for config in SKILLS]
+def _skill_records(suite: Suite) -> list[dict[str, Any]]:
+    return [asdict(inputs.load_skill(config)) for config in suite.configs if config in SKILLS]
 
 
 def _case_record(case: Case) -> dict[str, Any]:
@@ -454,30 +490,32 @@ class _Stop:
     changed_version: bool
 
 
-def _why_stop(who: str, session: dict[str, Any], frozen_version: str) -> _Stop:
+def _why_stop(suite: Suite, who: str, session: dict[str, Any], frozen_version: str) -> _Stop:
     """Read an interrupted session: the CLI is on another version, or the account does not work."""
     version = session["cli_version"]
     if version and version != frozen_version:
         return _Stop(
             f"Claude Code changed during the batch: the batch is frozen at {frozen_version}, "
             f"but the {who} ran {version}. That session does not count.",
-            f"Restore Claude Code {frozen_version} and run the same command to continue: skill-eval batch\n"
-            "Or keep this batch as it is and start another with: skill-eval batch --new",
+            f"Restore Claude Code {frozen_version} and run the same command to continue: "
+            f"skill-eval {suite.command}\n"
+            f"Or keep this {suite.command} as it is and start another with: skill-eval {suite.command} --new",
             True,
         )
     return _Stop(
         f"The {who} is out of quota or logged out ({session['error']}).",
-        "Once the account works again, run the same command to continue: skill-eval batch",
+        f"Once the account works again, run the same command to continue: skill-eval {suite.command}",
         False,
     )
 
 
-def _stop_message(reason: str, advice: str, path: Path, done: int) -> str:
+def _stop_message(reason: str, advice: str, path: Path, done: int, planned: int) -> str:
     saved = path.relative_to(inputs.ROOT).as_posix()
-    return f"{reason}\n{done}/{len(PLAN)} trials done, saved in {saved}\n{advice}"
+    return f"{reason}\n{done}/{planned} trials done, saved in {saved}\n{advice}"
 
 
 def _run_trial(
+    suite: Suite,
     case: Case,
     trial: dict[str, Any],
     frozen: dict[str, Any],
@@ -501,13 +539,13 @@ def _run_trial(
         _add_attempt(case, trial, attempt_folder, started_at, result, trace)
         save()
         if result.status is Status.INTERRUPTED:
-            return _why_stop("agent", trial["attempts"][-1], version)
+            return _why_stop(suite, "agent", trial["attempts"][-1], version)
 
     for kind, who in READERS.items():
         if _needs_reading(trial, kind):
             reading = _read_answer(case, trial, kind, folder, executable, version, save)
             if reading.interrupted:
-                return _why_stop(who, trial["attempts"][-1][kind][-1], version)
+                return _why_stop(suite, who, trial["attempts"][-1][kind][-1], version)
     return None
 
 

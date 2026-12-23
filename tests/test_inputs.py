@@ -20,7 +20,10 @@ def seen_by_the_agent(config, case_id):
     return "\n".join([inputs.executor_system_prompt(config), case.prompt, tools])
 
 
-@pytest.mark.parametrize("config", ["SKILL_A", "SKILL_B"])
+EVERY_CONFIG = inputs.CONFIGS + inputs.PROBE_CONFIGS
+
+
+@pytest.mark.parametrize("config", ["SKILL_A", "SKILL_B", "SKILL_C"])
 def test_configs_differ_only_by_the_skill_block(config):
     without = inputs.executor_system_prompt("NO_SKILL")
     body = inputs.load_skill(config).body
@@ -32,6 +35,18 @@ def test_the_two_skills_are_different_and_say_who_wrote_them():
     a, b = inputs.load_skill("SKILL_A"), inputs.load_skill("SKILL_B")
     assert a.body != b.body
     assert a.written_by and b.written_by
+
+
+def test_only_the_probe_skill_leaves_something_out_and_it_says_so():
+    left_out = {config: inputs.load_skill(config).left_out for config in inputs.SKILLS}
+    assert left_out == {
+        "SKILL_A": None,
+        "SKILL_B": None,
+        "SKILL_C": "Không dặn phải làm gì khi báo giá còn thiếu thông tin.",
+    }
+    a, c = (inputs.load_skill(config).body.lower() for config in ("SKILL_A", "SKILL_C"))
+    for hint in ("thiếu", "chưa biết", "còn trống", "hỏi lại"):
+        assert hint in a and hint not in c
 
 
 def test_cases_are_c01_plus_the_changes_listed_in_the_spec():
@@ -84,7 +99,7 @@ def test_employees_ask_in_the_words_of_the_spec():
     }
 
 
-@pytest.mark.parametrize("config", inputs.CONFIGS)
+@pytest.mark.parametrize("config", EVERY_CONFIG)
 @pytest.mark.parametrize("case_id", inputs.CASE_IDS)
 def test_the_agent_is_told_neither_the_contract_nor_the_answer(config, case_id):
     case, text = inputs.load_case(case_id), seen_by_the_agent(config, case_id)
@@ -111,7 +126,7 @@ def test_without_a_skill_the_agent_is_told_no_rule():
     assert [word for word in rules if word in text] == []
 
 
-@pytest.mark.parametrize("config", inputs.CONFIGS)
+@pytest.mark.parametrize("config", EVERY_CONFIG)
 def test_agent_is_not_told_that_the_tools_are_simulated(config):
     text = " ".join([MCP_PREFIX, *(seen_by_the_agent(config, one) for one in inputs.CASE_IDS)]).lower()
     assert [word for word in ("mock", "giả lập", "simulat", "đánh giá", "test") if word in text] == []
@@ -176,6 +191,12 @@ def test_every_frozen_input_has_a_hash():
     hashes = inputs.input_hashes()
     assert list(hashes) == FROZEN
     assert all(len(value) == 64 for value in hashes.values())
+
+
+def test_the_probe_shares_every_frozen_input_but_the_skill():
+    batch, probe = inputs.input_hashes(), inputs.input_hashes(inputs.PROBE_CONFIGS)
+    assert list(probe) == ["skill:SKILL_C", *FROZEN[2:]]
+    assert inputs.without_skills(probe) == inputs.without_skills(batch)
 
 
 def test_hash_ignores_line_endings_but_not_content(tmp_path, monkeypatch):

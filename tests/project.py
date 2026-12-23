@@ -172,9 +172,12 @@ class Project:
     def batch(self, *judge: str, **plan) -> subprocess.CompletedProcess[str]:
         return self.run("batch", "--claude", *fake_claude.command(self.state, *judge, **plan))
 
-    def batches(self) -> list[Path]:
-        return sorted((self.root / "artifacts" / "batches").glob("*/run.json"))
+    def probe(self, *judge: str, **plan) -> subprocess.CompletedProcess[str]:
+        return self.run("probe", "--claude", *fake_claude.command(self.state, *judge, **plan))
 
-    def run_json(self) -> dict:
-        (path,) = self.batches()
+    def batches(self, folder: str = "batches") -> list[Path]:
+        return sorted((self.root / "artifacts" / folder).glob("*/run.json"))
+
+    def run_json(self, folder: str = "batches") -> dict:
+        (path,) = self.batches(folder)
         return json.loads(path.read_text(encoding="utf-8"))
