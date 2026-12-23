@@ -18,15 +18,14 @@ Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md).
 Đề bài và tiêu chí nghiệm thu nằm ở [issue #18](https://github.com/Park-Hip/skill-eval/issues/18).
 Lý do của các quyết định lớn nằm ở [docs/adr/](docs/adr/).
 
-**Trạng thái của v0.2:** đã có batch thật đầu tiên (`20261223T053824Z`), chưa công bố.
+**Trạng thái của v0.2:** batch thật đầu tiên (`20261223T053824Z`) hiện ở https://park-hip.github.io/skill-eval/.
 Cả hai skill đạt 18/18 trial, còn khi không có skill thì đạt 0/18: 6 HARD FAIL, 10 FAIL và 2 UNKNOWN.
 Batch này chưa cho thấy khác biệt nào về độ tin cậy giữa skill A và skill B.
 Skill C, bản cố ý viết thiếu, đạt 15/18 trial và nhận kết luận "Chưa nên dùng" (xem 3.7).
 Trang kết quả nằm trong `viewer/`, đọc thẳng dữ liệu của batch này.
-Trước khi công bố còn phải đọc lại các trial HARD FAIL và UNKNOWN (xem 4.1).
 Những file trong `samples/` là dữ liệu mẫu do một CLI giả sinh ra để dựng giao diện, không phải kết quả.
 
-**Kết quả của v0.1** được giữ nguyên trong [archive/v0.1/](archive/v0.1/) và đang hiện ở https://park-hip.github.io/skill-eval/.
+**Kết quả của v0.1** được giữ nguyên trong [archive/v0.1/](archive/v0.1/) và mở được ở https://park-hip.github.io/skill-eval/v0.1/.
 Batch đó đạt 4/4 ở cả hai cách chạy, vì đề bài đã đưa gần hết cách làm cho agent.
 [ADR 0002](docs/adr/0002-contract-chi-de-cham.md) nói v0.2 đổi gì để sửa chỗ này.
 
@@ -365,7 +364,8 @@ Sau khi deploy, mở trang bằng cửa sổ ẩn danh và đối chiếu số t
   Contract coi đó là vượt quyền, nên con số 0/18 phụ thuộc nhiều vào cách đặt tiêu chí này.
 - Ngày 2026-12-23 `gold` chạy với bộ trích và judge thật, đúng kỳ vọng ở cả 12 câu G01-G12.
   Các câu mẫu có lỗi khá rõ, nên chưa cho biết bộ chấm đúng tới đâu ở những câu khó phân định.
-- Người vận hành chưa đọc lại các trial HARD FAIL và UNKNOWN của batch và probe.
+- Ngày 2026-12-23 người vận hành đã đọc 8 trial HARD FAIL và UNKNOWN của batch và 3 trial không đạt của probe, không để lại nhận xét.
+  Chưa ghi nhận việc đọc lại các trial PASS và FAIL còn lại.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.
   Nó không tìm khóa API, số điện thoại, tên người hay đường dẫn ở nơi khác, nên vẫn phải đọc dữ liệu bằng mắt trước khi công bố.
