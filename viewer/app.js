@@ -180,6 +180,16 @@ function conclusion(run, pairs) {
   );
 }
 
+function byline(reviews) {
+  const author = reviews.data?.written_by;
+  const known = typeof author === "string" && author.trim();
+  return el(
+    "p",
+    { class: "by" },
+    known ? `Người viết: ${author.trim()}. Không làm đổi verdict.` : "Người đánh giá viết, không làm đổi verdict.",
+  );
+}
+
 function advice(reviews) {
   const text = reviews.data?.what_to_fix;
   let body;
@@ -190,7 +200,7 @@ function advice(reviews) {
     "div",
     { class: "advice" },
     el("h3", {}, "Nên sửa gì"),
-    el("p", { class: "by" }, "Người đánh giá viết, không làm đổi verdict."),
+    byline(reviews),
     body,
   );
 }

@@ -8,7 +8,7 @@ Kết quả được đưa lên một trang web tĩnh chỉ để đọc.
 Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md).
 Đề bài và tiêu chí nghiệm thu nằm ở [issue #3](https://github.com/Park-Hip/skill-eval/issues/3).
 
-**Trạng thái:** đã có batch thật đầu tiên (`20261223T022715Z`), còn trang web chưa được bật.
+**Trạng thái:** đã có batch thật đầu tiên (`20261223T022715Z`), công bố ở https://park-hip.github.io/skill-eval/.
 Cả 8 trial đều PASS, nên batch này chưa cho thấy case nào skill tạo ra khác biệt.
 Những file trong `samples/` là dữ liệu mẫu do một CLI giả sinh ra để dựng giao diện, không phải kết quả.
 Các file `artifacts/pilot*.json` là trial thử để kiểm tra kỹ thuật, cũng không phải kết quả.
@@ -219,11 +219,13 @@ Mở địa chỉ lệnh in ra, rồi dừng bằng Ctrl+C.
 ### 4.3. Ghi nhận xét
 
 Người đánh giá xem cả 8 trial, rồi tự viết file `artifacts/reviews.json`.
+Nếu người khác hoặc một AI viết thay thì phải ghi rõ ở `written_by`, và trang sẽ hiện tên đó.
 Nhận xét không làm đổi verdict.
 
 ```json
 {
   "run_id": "<mã batch đang công bố>",
+  "written_by": "Tên người viết, có thể bỏ trống.",
   "what_to_fix": "Nên sửa gì, dựa trên milestone hoặc lỗi cụ thể.",
   "trials": {
     "C07-NO_SKILL": "Nhận xét cho trial này.",
@@ -279,6 +281,8 @@ Trang không gọi model và không chứa credential: nó chỉ đọc ba file 
   Khi không có skill mà đã đạt hết thì bộ 4 case này không còn chỗ để thấy skill giúp thêm, nên kết quả không nói được skill có ích ở việc khó hơn hay không.
 - Ngày 2026-12-23 `gold` chạy với judge thật: phần code đúng ở cả G01-G06, judge đúng như kỳ vọng ở G01, G05 và G06, không có chỗ lệch.
   Đây chỉ là 3 output mẫu có lỗi rõ ràng, nên chưa cho biết judge chấm đúng tới đâu ở những câu trả lời khó phân định.
+- Nhận xét từng trial và phần "Nên sửa gì" của batch này do Claude (AI) soạn, chưa phải nhận xét độc lập của con người.
+  Agent, judge và người soạn nhận xét đều là model Claude, nên có thể cùng bỏ sót một kiểu lỗi.
 - Workflow GitHub Actions đã chạy lint, test và quét trên GitHub, nhưng bước deploy lên GitHub Pages chưa từng chạy.
 - Việc quét chỉ tìm email và đường dẫn thư mục người dùng.
   Đường dẫn được nhận ra là `Users/<tên>`, `home/<tên>`, `C--Users-<tên>` và thư mục người dùng của máy đang chạy.

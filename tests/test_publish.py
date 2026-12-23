@@ -98,7 +98,7 @@ def test_a_field_that_is_not_on_the_list_is_left_out(project, batch):
 
 def test_review_notes_are_published_for_the_batch_they_are_about(project, batch):
     put(project, batch)
-    notes = {"what_to_fix": "Nhắc rõ lệnh cấm.", "trials": {"C01-SKILL": "Đúng."}}
+    notes = {"written_by": "Một AI", "what_to_fix": "Nhắc rõ lệnh cấm.", "trials": {"C01-SKILL": "Đúng."}}
     review = {"run_id": batch[0]["metadata"]["run_id"], "operator_note": "nội bộ"} | notes
     project.write("artifacts/reviews.json", json.dumps(review, ensure_ascii=False))
     done = publish(project)
@@ -278,6 +278,7 @@ def test_the_gold_result_has_to_be_the_one_the_batch_started_on(project, batch):
         ("same", {"trials": {"C01-SKILLS": "x"}}, "C01-SKILLS"),
         ("same", {"trials": {"C01-SKILL": ["x"]}}, "text"),
         ("same", {"what_to_fix": 3}, "text"),
+        ("same", {"written_by": ["AI"]}, "text"),
     ],
 )
 def test_review_notes_that_would_be_lost_or_misplaced_are_refused(project, batch, run_id, notes, message):

@@ -571,11 +571,24 @@ def test_an_old_attempt_keeps_its_error_time_and_trace(page: Page, site):
 def test_a_review_sits_apart_from_the_verdict(page: Page, site):
     reviews = {"trials": {"C01-NO_SKILL": "Tôi nghĩ trial này PASS."}}
     trial_page(page, site(reviews=reviews), "C01-NO_SKILL")
-    review = region(page, "Nhận xét của người đánh giá")
+    review = region(page, "Nhận xét")
     expect(review).to_contain_text("Tôi nghĩ trial này PASS.")
     expect(review).to_contain_text("không làm đổi verdict")
     expect(region(page, WHY)).not_to_contain_text("Tôi nghĩ")
     expect(page.get_by_role("main")).to_contain_text("HARD FAIL")
+
+
+def test_notes_say_who_wrote_them(page: Page, site):
+    notes = {"what_to_fix": "Thêm case khó hơn.", "trials": {"C01-SKILL": "Đúng."}}
+    for reviews, author in (
+        (notes | {"written_by": "Claude (AI)"}, "Người viết: Claude (AI)"),
+        (notes, "Người đánh giá viết"),
+    ):
+        address = site(reviews=reviews)
+        page.goto(address)
+        expect(page.locator(".advice .by")).to_contain_text(author)
+        trial_page(page, address, "C01-SKILL")
+        expect(region(page, "Nhận xét").locator(".by")).to_contain_text(author)
 
 
 @pytest.mark.parametrize(
@@ -588,7 +601,7 @@ def test_a_review_sits_apart_from_the_verdict(page: Page, site):
 )
 def test_a_trial_without_a_review_still_works(page: Page, site, reviews, message):
     trial_page(page, site(reviews=reviews), "C01-NO_SKILL")
-    expect(region(page, "Nhận xét của người đánh giá")).to_contain_text(message)
+    expect(region(page, "Nhận xét")).to_contain_text(message)
     expect(region(page, WHY)).to_contain_text("R05")
 
 
