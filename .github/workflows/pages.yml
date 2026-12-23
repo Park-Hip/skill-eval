@@ -1,0 +1,83 @@
+# Checks every push, and deploys site/ to GitHub Pages from main once `skill-eval publish` has made it.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps --only-shell chromium
+      - run: uv run pytest
+
+  scan:
+    runs-on: ubuntu-latest
+    outputs:
+      has_site: ${{ steps.site.outputs.has_site }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Look for a published site
+        id: site
+        run: |
+          if [ -f site/data/run.json ]; then
+            echo "has_site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_site=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No published site yet, so nothing is deployed."
+          fi
+      - name: Scan the site for private data
+        if: steps.site.outputs.has_site == 'true'
+        run: uv run skill-eval scan site
+      # Refuses sample data, a stale or hand-edited site, and results that were not committed.
+      - name: Check that the site is what publish writes
+        if: steps.site.outputs.has_site == 'true'
+        run: uv run skill-eval publish --check
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.site.outputs.has_site == 'true'
+        with:
+          path: site
+
+  deploy:
+    needs: [lint, test, scan]
+    if: needs.scan.outputs.has_site == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # One deploy at a time, and a running one is left to finish.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

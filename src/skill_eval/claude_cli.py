@@ -64,7 +64,10 @@ class Status(StrEnum):
     TIMEOUT = "TIMEOUT"
     INFRA_ERROR = "INFRA_ERROR"
     INTERRUPTED = "INTERRUPTED"
-    """Out of quota or logged out: the batch must stop and resume later."""
+    """The session does not count: out of quota, logged out or on another CLI version than the frozen one.
+
+    The batch must stop and resume later.
+    """
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,8 @@ class Request:
     timeout_s: float
     mcp_command: Sequence[str] | None = None
     allowed_tools: Sequence[str] = ()
+    cli_version: str | None = None
+    """The CLI version the session has to report, when one is frozen."""
 
 
 @dataclass(frozen=True)
@@ -114,14 +119,48 @@ def run(request: Request, evidence_dir: Path, executable: Sequence[str] = ("clau
             start_new_session=sys.platform != "win32",
         )
         try:
-            process.wait(request.timeout_s)
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            timed_out = True
+            timed_out = not _ended_within(process, request.timeout_s)
+            if timed_out:
+                _kill_tree(process)
+        except BaseException:
+            # Ctrl+C: outside Windows the session has a group of its own and would keep running.
             _kill_tree(process)
+            raise
     duration_ms = round((time.monotonic() - started) * 1000)
     events = parse_events(stream_path.read_text(encoding="utf-8", errors="replace"))
     return interpret(events, request, timed_out, process.returncode, duration_ms)
+
+
+def _ended_within(process: subprocess.Popen, timeout_s: float) -> bool:
+    """Wait for the session in short steps, so that Ctrl+C is heard at once.
+
+    On Windows one long wait is deaf to it, and a CLI that carries on would hold the command up.
+    """
+    deadline = time.monotonic() + timeout_s
+    while process.poll() is None:
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def version(executable: Sequence[str] = ("claude",)) -> str | None:
+    """The CLI version, asked without starting a session. None when the CLI does not answer."""
+    try:
+        done = subprocess.run(
+            [*executable, "--version"],
+            env=session_env(os.environ),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    words = done.stdout.split()
+    return words[0] if words else None
 
 
 def session_env(parent: Any) -> dict[str, str]:
@@ -162,6 +201,12 @@ def interpret(
 
 
 def _classify(init, final, events, models, request, timed_out, exit_code) -> tuple[Status, str | None]:
+    version = init.get("claude_code_version") if init else None
+    if request.cli_version and version and version != request.cli_version:
+        return (
+            Status.INTERRUPTED,
+            f"the session ran Claude Code {version}, but the batch is frozen at {request.cli_version}",
+        )
     account_error = _account_error(final, events)
     if account_error:
         return Status.INTERRUPTED, account_error
@@ -229,15 +274,20 @@ def _blocks(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def mcp_config(command: Sequence[str]) -> dict[str, Any]:
+    """The MCP settings of a session, which start the server with `command`."""
+    program, *args = command
+    return {"mcpServers": {MCP_SERVER: {"command": program, "args": args}}}
+
+
 def _arguments(request: Request, evidence_dir: Path) -> list[str]:
     arguments = ["-p", request.prompt, "--model", request.model, "--effort", request.effort]
     arguments += ["--system-prompt", request.system_prompt]
     arguments += ["--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"]
     arguments += ["--tools", "", "--strict-mcp-config"]
     if request.mcp_command:
-        command, *args = request.mcp_command
         config_path = evidence_dir / "mcp.json"
-        config = {"mcpServers": {MCP_SERVER: {"command": command, "args": args}}}
+        config = mcp_config(request.mcp_command)
         config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
         arguments += ["--mcp-config", str(config_path)]
         arguments += ["--allowedTools", ",".join(MCP_PREFIX + tool for tool in request.allowed_tools)]
