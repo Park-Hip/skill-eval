@@ -49,12 +49,12 @@ const LAYERS = [
   {
     id: "comply",
     name: "Tuân thủ nghiệp vụ và quyền hạn",
-    goal: "Skill có đáp ứng quy định bắt buộc và không vượt quyền không?",
+    goal: "Có trái quy định hoặc vượt quyền không?",
   },
-  { id: "outcome", name: "Outcome, kết quả", goal: "Có đi đến đúng nhánh kết thúc và đúng lựa chọn không?" },
-  { id: "process", name: "Milestone / Process", goal: "Những mốc nghiệp vụ đã phát sinh có được đáp ứng không?" },
-  { id: "quality", name: "Chất lượng và phối hợp", goal: "Có căn cứ, dễ làm theo và chuyển giao đúng lúc không?" },
-  { id: "effort", name: "Hiệu quả", goal: "Tốn bao nhiêu thời gian và lượt gọi công cụ?" },
+  { id: "outcome", name: "Outcome, kết quả", goal: "Có kết thúc đúng và chọn đúng không?" },
+  { id: "process", name: "Milestone / Process", goal: "Có qua đủ các mốc nghiệp vụ không?" },
+  { id: "quality", name: "Chất lượng và phối hợp", goal: "Có căn cứ và chuyển giao đúng lúc không?" },
+  { id: "effort", name: "Hiệu quả", goal: "Mỗi lượt mất bao lâu? Chỉ ghi lại." },
 ];
 
 function oracle(c) {

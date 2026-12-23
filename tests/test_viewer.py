@@ -240,16 +240,49 @@ def test_a_link_opens_one_trial_with_its_faulty_sentence_marked(viewer):
     expect(page.locator("#ans mark.h").first).to_be_visible()
     marked = "".join(page.locator("#ans mark.h").all_inner_texts())
     assert marked == trial["extraction"]["conclusion"]["quote"]
-    expect(page.locator(".list [aria-current]")).to_have_attribute("href", "#c01-no-skill-1")
+    expect(page.locator(".ways [aria-current]")).to_have_attribute("href", "#c01-no-skill-1")
+
+
+def test_a_trial_opens_on_its_verdict_and_faults_with_the_rest_folded(viewer):
+    page = viewer("c01-no-skill-1")
+    expect(page.locator(".result")).to_contain_text("Đáp án đúng: Chọn QY")
+    expect(page.locator(".brief button, .brief div").first).to_be_visible()
+    assert page.locator(".brief svg[aria-label='Đạt']").count() == 0
+    folded = page.locator(".see details, .extra details")
+    expect(folded).to_have_count(6)
+    assert folded.evaluate_all("(all) => all.every((one) => !one.open)")
+    layer = page.locator(".layers details").nth(2)
+    layer.locator("summary").click()
+    expect(layer.locator(".ev > *")).to_have_count(4)
+    layer.locator(".ev button").first.click()
+    expect(page.locator("#ans mark.on").first).to_be_visible()
+    expect(layer).to_have_attribute("open", "")
+
+
+def test_a_passed_trial_says_there_is_no_fault(viewer):
+    page = viewer("c01-skill-a-1")
+    expect(page.locator(".why")).to_contain_text("Không có lỗi ở lớp nào")
+    expect(page.locator(".brief")).to_have_count(0)
+
+
+def test_another_case_opens_for_the_same_way_and_keeps_the_focus(viewer):
+    page = viewer("c01-skill-b-2")
+    page.locator("#which").focus()
+    page.select_option("#which", label="Hai báo giá thiếu thông tin")
+    expect(page.locator(".ways [aria-current]")).to_have_attribute("href", "#c10-skill-b-1")
+    expect(page.locator("#which")).to_be_focused()
+    page.locator('.ways a[href="#c10-no-skill-2"]').click()
+    expect(page.locator(".stamp")).to_have_text("Không đạt")
 
 
 def test_a_finding_opened_with_the_keyboard_marks_its_sentence_and_keeps_the_focus(viewer):
     page = viewer("c01-skill-a-1")
-    finding = page.locator(".ev button").first
+    page.locator(".layers details").nth(1).locator("summary").click()
+    finding = page.locator(".layers details").nth(1).locator("button").first
     finding.focus()
     page.keyboard.press("Enter")
     expect(page.locator("#ans mark.on").first).to_be_visible()
-    expect(page.locator(".ev button").first).to_be_focused()
+    expect(finding).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator("#ans mark.on")).to_have_count(0)
 
@@ -271,8 +304,10 @@ def test_a_milestone_the_answer_never_showed_is_not_called_wrong(changed, viewer
 
     page = viewer("c01-skill-a-1", site=changed("silent", change))
     expect(page.locator(".stamp")).to_have_text("Đạt")
-    expect(page.locator(".track li").nth(2)).to_have_class("n")
-    expect(page.locator(".lay")).to_contain_text("Không nêu tổng chi phí")
+    page.locator(".layers details").nth(2).locator("summary").click()
+    silent = page.locator(".layers .ev > *", has_text="Không nêu tổng chi phí")
+    expect(silent).to_be_visible()
+    expect(silent.locator("svg")).to_have_attribute("aria-label", "Chưa đủ bằng chứng")
 
 
 def test_markup_in_the_data_is_shown_as_text(changed, viewer):
@@ -298,9 +333,9 @@ def test_the_conclusion_names_who_wrote_each_skill(viewer):
     page = viewer("ket-luan")
     data = preview.sample_data()
     skills = [skill for name in ("run.json", "probe.json") for skill in json.loads(data[name])["skills"]]
+    page.locator("#ai-viet summary").click()
     for skill in skills:
-        name = skill["config"].replace("SKILL_", "Skill ")
-        expect(page.locator(".end", has_text=re.compile(f"^{name}"))).to_contain_text(skill["written_by"])
+        expect(page.locator("#ai-viet .inside")).to_contain_text(skill["written_by"])
     expect(page.locator('a[href="v0.1/index.html"]')).to_be_visible()
     expect(page.locator(".flag")).to_contain_text("Dữ liệu mẫu")
 
@@ -314,11 +349,11 @@ def test_the_skill_cut_on_purpose_is_in_plain_sight_and_labelled(viewer):
     for table in (".five", ".grid"):
         expect(page.locator(f"{table} thead th").last).to_contain_text("Cố ý viết thiếu")
     card.locator('[data-do="probe"]').click()
-    expect(page.locator("#phep-thu h2")).to_be_focused()
-    expect(page.locator("#phep-thu h2")).to_be_in_viewport()
+    expect(page.locator("#phep-thu summary")).to_be_focused()
+    expect(page.locator("#phep-thu .inside")).to_be_in_viewport()
     expect(page.locator("#phep-thu")).to_contain_text(weak["left_out"])
     viewer("milestone")
-    expect(page.locator("thead th").last).to_contain_text("Cố ý viết thiếu")
+    expect(page.locator(".miles thead th").last).to_contain_text("Cố ý viết thiếu")
 
 
 def test_a_site_without_a_probe_or_notes_still_opens(changed, viewer):
