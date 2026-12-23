@@ -29,12 +29,16 @@ const READINGS = {
 
 // ---------- small helpers ----------
 
+/** The parts that are there. The browser would write out the others, as the word "null". */
+const present = (parts) =>
+  parts.flat(Infinity).filter((part) => part !== null && part !== undefined && part !== false);
+
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) {
     if (value !== null && value !== undefined && value !== false) node.setAttribute(name, value);
   }
-  node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
+  node.append(...present(children));
   return node;
 }
 
@@ -662,7 +666,7 @@ function render() {
   let screen;
   try {
     screen = screenFor(path, { ...files, run: files.run.data, query: new URLSearchParams(query) });
-    main.replaceChildren(...banners(files.run.data), ...screen.content);
+    main.replaceChildren(...present([banners(files.run.data), screen.content]));
   } catch (error) {
     console.warn(error);
     giveUp("Dữ liệu bị hỏng", "File run.json thiếu phần cần thiết. Hãy công bố lại kết quả.");

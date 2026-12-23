@@ -353,6 +353,14 @@ def test_no_screen_scrolls_sideways_on_a_phone(page: Page, site, address):
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+@pytest.mark.parametrize("address", ["", "#/cases", "#/trial/C01-SKILL", "#/trial/nope"])
+def test_an_absent_part_of_a_screen_leaves_no_text_behind(page: Page, site, address):
+    page.goto(site() + address)
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    parts = page.evaluate("[...document.getElementById('content').childNodes].map((n) => [n.nodeName, n.data])")
+    assert [text for name, text in parts if name == "#text"] == []
+
+
 def test_a_gold_file_of_the_wrong_shape_is_not_blamed_on_the_results(page: Page, site):
     page.goto(site(gold={"fixtures": [{}]}))
     expect(page.get_by_text("Không đọc được file kết quả gold")).to_be_visible()
