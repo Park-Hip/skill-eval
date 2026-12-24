@@ -179,6 +179,16 @@ function orElse(instead, work) {
   }
 }
 
+async function open(step, context) {
+  context.view.closed = false;
+  try {
+    await step.load?.(context);
+  } catch (error) {
+    reportError(error);
+    context.view.closed = true;
+  }
+}
+
 const contextsOf = (project, page, rest = "") => page.steps.map((step, index) => contextFor(project, page, index, rest));
 
 const missingOf = (page, contexts) =>
@@ -249,7 +259,7 @@ function stepPage() {
   const contexts = contextsOf(project, page, rest);
   const number = PAGES.indexOf(page);
   const sections = page.steps.map((step, index) => {
-    const html = orElse(BROKEN, () => step.draw(contexts[index]));
+    const html = contexts[index].view.closed ? BROKEN : orElse(BROKEN, () => step.draw(contexts[index]));
     return html ? `<section class="part" data-step="${index}">${html}</section>` : "";
   });
   return `<div class="step">${number ? `<p class="small soft">Bước ${number}/${PAGES.length - 1}</p>` : ""}${head(page.name, page.intro)}${notes()}${sections.join("")}</div><footer class="bar" id="bar" hidden></footer>`;
@@ -357,7 +367,7 @@ async function show() {
   if (project) {
     remember(project.id);
     const contexts = contextsOf(project, page, rest);
-    await Promise.all(page.steps.map((one, index) => one.load?.(contexts[index])));
+    await Promise.all(page.steps.map((one, index) => open(one, contexts[index])));
     if (mine !== turn) return;
   }
   const same =
