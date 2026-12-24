@@ -450,3 +450,14 @@ def test_a_part_that_cannot_be_drawn_says_so_and_leaves_the_rest_of_the_page(sel
     expect(page.locator(".milestones-item")).not_to_have_count(0)
     expect(page.locator("#side nav a")).to_have_count(7)
     assert failures
+
+
+def test_a_part_that_cannot_be_opened_says_so_and_the_page_still_changes(self_url, page):
+    failures = []
+    page.on("pageerror", lambda error: failures.append(str(error)))
+    page.add_init_script("IDBObjectStore.prototype.index = () => { throw new Error('no index'); };")
+    self_project.open_at(page, self_url, self_project.situations_approved(), "tu-cham-buoc-4")
+    page.get_by_role("link", name="Sang bước sau").click()
+    expect(page.locator("#main h1")).to_have_text("Bằng chứng và năm lớp")
+    expect(page.locator("main [role=alert]")).to_contain_text("Phần này không hiện được.")
+    assert any("no index" in one for one in failures)

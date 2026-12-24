@@ -7,6 +7,7 @@ import * as store from "./store.js";
 const REPEATS = 3;
 const WORKERS = 2;
 const FAILURES = 3;
+const PATIENCE = 500;
 const DONE = new Set(["graded", "failed"]);
 const PASSING = new Set(["upstream_error", "invalid_json", "transform_error", "queue_overflow"]);
 const KINDS = {
@@ -86,8 +87,27 @@ export const activeRun = (project) => sessions.get(project)?.run ?? null;
 export async function activity(project) {
   if (sessions.has(project)) return "here";
   if (holding.has(project) || !navigator.locks) return null;
-  const { held } = await navigator.locks.query();
-  return held.some((lock) => lock.name === lockName(project)) ? "elsewhere" : null;
+  try {
+    return await navigator.locks.request(lockName(project), { mode: "shared", ifAvailable: true }, (lock) => (lock ? null : "elsewhere"));
+  } catch {
+    return null;
+  }
+}
+
+async function alone(project, work) {
+  if (!navigator.locks) return work();
+  let mine = false;
+  try {
+    return await navigator.locks.request(lockName(project), { signal: AbortSignal.timeout(PATIENCE) }, () => {
+      mine = true;
+      holding.add(project);
+      return work();
+    });
+  } catch (error) {
+    if (mine) throw error;
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") throw no(BUSY_ELSEWHERE);
+    return work();
+  }
 }
 
 function inOrder(run, trials) {
@@ -288,14 +308,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
     await Promise.race([drive(run, trials, signal, say, again), stopped]);
   };
   try {
-    if (!navigator.locks) await work();
-    else {
-      await navigator.locks.request(lockName(project), { ifAvailable: true }, async (lock) => {
-        if (!lock) throw no(BUSY_ELSEWHERE);
-        holding.add(project);
-        await work();
-      });
-    }
+    await alone(project, work);
   } finally {
     leave();
     if (!sessions.has(project)) holding.delete(project);

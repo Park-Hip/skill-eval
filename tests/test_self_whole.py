@@ -38,6 +38,22 @@ def test_from_the_first_screen_to_a_rerun_of_the_fixed_skill(mentor, page, two):
     assert "fixing" not in found["project"]
 
 
+IN_A_FIREFOX_FRAME = """
+if (navigator.locks) {
+  LockManager.prototype.query = async () => {
+    throw new DOMException("LockManager.query: query() is not allowed in this context", "SecurityError");
+  };
+}
+"""
+
+
+def test_the_whole_journey_works_where_the_browser_refuses_to_list_its_locks(mentor, page):
+    page.add_init_script(IN_A_FIREFOX_FRAME)
+    begun(mentor, page).whole()
+    kinds = [(one["run"]["kind"], len(one["trials"])) for one in page.evaluate(KEPT)["runs"]]
+    assert kinds == [("pilot", 6), ("full", 36), ("fix", 36)]
+
+
 PARTS = ("contract", "milestones", "situations", "ruler")
 ROUTES = ["tu-cham-skill", *(f"tu-cham-buoc-{number}" for number in range(1, 7))]
 SIZES = ((375, 812), (1440, 900))
