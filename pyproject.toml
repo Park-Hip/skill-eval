@@ -1,6 +1,6 @@
 [project]
 name = "skill-eval"
-version = "0.3.0"
+version = "0.4.0"
 description = "Evaluate skills written for the same task against each other and against no skill, one task pack at a time"
 requires-python = ">=3.12"
 dependencies = [

@@ -5,6 +5,9 @@ import pytest
 from answers import INTERVIEW, QUOTES, TINY, pack_of
 from project import ROOT, Project, made_once
 
+from skill_eval.packs import load_pack, pack_ids
+from skill_eval.publish import data_of
+
 RESULTS = f"artifacts/{TINY}"
 FILES = ("gold", "pack", "probe", "reviews", "run", "try")
 
@@ -218,18 +221,139 @@ def test_a_field_that_is_not_on_the_list_is_left_out(project, batch):
         assert "nội bộ" not in saved
 
 
-def test_review_notes_are_published_for_the_batch_they_are_about(project, batch):
-    put(project, batch)
-    notes = {
-        "written_by": "Một AI",
-        "what_to_fix": "Nhắc rõ lệnh cấm.",
-        "trials": {"ngay-le-SKILL_A-1": "Đúng."},
-    }
-    review = {"run_id": batch[0]["metadata"]["run_id"], "operator_note": "nội bộ"} | notes
+def with_verdicts(run, **verdicts):
+    run = copy.deepcopy(run)
+    for trial in run["trials"]:
+        trial["verdict"] = verdicts.get(trial["trial_id"].replace("-", "_"), trial["verdict"])
+    return run
+
+
+def failed_run(batch):
+    return with_verdicts(
+        batch[0],
+        ngay_le_NO_SKILL_1="FAIL",
+        ngay_le_SKILL_A_1="FAIL",
+        ngay_le_SKILL_B_1="HARD FAIL",
+        thu_ba_SKILL_B_1="UNKNOWN",
+    )
+
+
+def a_fix(**changes):
+    entry = {"config": "SKILL_A", "cause": "Nguyên nhân.", "fix": "Đề nghị."}
+    return entry | {"trials": ["ngay-le-SKILL_A-1"]} | changes
+
+
+def an_example(batch, **changes):
+    answer = next(trial["answer"] for trial in batch[0]["trials"] if trial["trial_id"] == "ngay-le-SKILL_A-1")
+    return {"trial": "ngay-le-SKILL_A-1", "quote": answer[:20], "why": "Vì sao sai."} | changes
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"why": " "}, "as text that is not empty"),
+        ({"quote": None}, "as text that is not empty"),
+        ({"trial": "ngay-le-SKILL_B-1"}, "from a trial it does not name: ngay-le-SKILL_B-1"),
+        ({"quote": "Câu AI không hề viết."}, "not in the answer of ngay-le-SKILL_A-1"),
+    ],
+)
+def test_an_example_that_is_not_real_is_refused(project, batch, changes, message):
+    put(project, batch, failed_run(batch))
+    write_review(project, batch, fixes=[a_fix(example=an_example(batch, **changes))])
+    assert message in refused(project)
+
+
+def write_review(project, batch, **review):
+    review = {"run_id": batch[0]["metadata"]["run_id"]} | review
     project.write(f"{RESULTS}/reviews.json", json.dumps(review, ensure_ascii=False))
+
+
+def test_review_notes_are_published_for_the_batch_they_are_about(project, batch):
+    put(project, batch, failed_run(batch))
+    fixes = [
+        a_fix(config="SKILL_B", trials=["ngay-le-SKILL_B-1"]),
+        a_fix(),
+        a_fix(cause="Nguyên nhân khác."),
+    ]
+    fixes[1]["example"] = an_example(batch)
+    notes = {"written_by": "Một AI", "fixes": fixes, "trials": {"ngay-le-SKILL_A-1": "Đúng."}}
+    private = [entry | {"operator_note": "nội bộ"} for entry in fixes]
+    write_review(project, batch, **notes | {"fixes": private, "operator_note": "nội bộ"})
     done = publish(project)
     assert done.returncode == 0, done.stdout + done.stderr
     assert published(project, "reviews.json") == notes
+
+
+@pytest.mark.parametrize(
+    "fixes, message",
+    [
+        ("Nhắc rõ lệnh cấm.", "list of objects"),
+        (None, "list of objects"),
+        (["Nhắc rõ lệnh cấm."], "list of objects"),
+        *(
+            ([{name: value for name, value in a_fix().items() if name != field}], f'needs "{field}"')
+            for field in ("config", "cause", "fix", "trials")
+        ),
+        *(
+            ([a_fix(**{field: value})], f'needs "{field}"')
+            for field in ("config", "cause", "fix")
+            for value in ("  ", 3)
+        ),
+        ([a_fix(trials=[])], 'needs "trials"'),
+        ([a_fix(trials="ngay-le-SKILL_A-1")], 'needs "trials"'),
+        ([a_fix(trials=[3])], 'needs "trials"'),
+        ([a_fix(config="NO_SKILL", trials=["ngay-le-NO_SKILL-1"])], "not a way of the pack that has a skill"),
+        ([a_fix(config="SKILL_Z")], "not a way of the pack that has a skill"),
+        ([a_fix(trials=["ngay-le-SKILL_A-9"])], "does not exist: ngay-le-SKILL_A-9"),
+        ([a_fix(trials=["ngay-le-SKILL_B-1"])], "trial of another way: ngay-le-SKILL_B-1"),
+        ([a_fix(trials=["thu-ba-SKILL_A-1"])], "did not fail: thu-ba-SKILL_A-1"),
+        ([a_fix(config="SKILL_B", trials=["thu-ba-SKILL_B-1"])], "did not fail: thu-ba-SKILL_B-1"),
+        ([a_fix(trials=["ngay-le-SKILL_A-1"] * 2)], "twice for the same cause"),
+        ([a_fix(), a_fix(fix="Đề nghị khác.")], "twice for the same cause"),
+    ],
+)
+def test_a_fix_that_does_not_explain_a_failed_trial_of_its_skill_is_refused(project, batch, fixes, message):
+    put(project, batch, failed_run(batch))
+    write_review(project, batch, fixes=fixes)
+    output = refused(project)
+    assert f"{RESULTS}/reviews.json" in output and message in output
+
+
+def test_the_old_free_text_advice_is_refused_instead_of_being_dropped(project, batch):
+    put(project, batch)
+    write_review(project, batch, what_to_fix="Nhắc rõ lệnh cấm.")
+    assert 'Write the advice in "fixes"' in refused(project)
+
+
+def test_a_fix_and_a_note_may_be_about_a_probe_trial(tmp_path):
+    def change(path, text):
+        if path.name != "reviews.json":
+            return text
+        review = json.loads(text) | {"trials": {"C07-SKILL_C-3": "Đúng."}}
+        return json.dumps(review, ensure_ascii=False)
+
+    project = with_earlier_quotes(tmp_path, change)
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+    shown = published(project, "reviews.json", QUOTES)
+    assert "C07-SKILL_C-3" in shown["trials"]
+    assert "C07-SKILL_C-3" in [trial_id for entry in shown["fixes"] for trial_id in entry["trials"]]
+
+
+@pytest.mark.parametrize("pack_id", pack_ids())
+def test_every_failed_trial_of_a_skill_in_this_repo_is_explained_by_a_fix(pack_id):
+    pack = load_pack(pack_id)
+    data = data_of(pack)
+    with_skill = {way.id for way in pack.ways if way.skill}
+    failed = {
+        trial["trial_id"]
+        for run in (data["run"], data["probe"])
+        if run
+        for trial in run["trials"]
+        if trial["config"] in with_skill and trial["verdict"] in ("FAIL", "HARD FAIL")
+    }
+    explained = {trial_id for entry in data["reviews"].get("fixes", []) for trial_id in entry["trials"]}
+    assert explained == failed
 
 
 def copy_of(batch, run_id, started_at, finished=True):
@@ -394,7 +518,6 @@ def test_the_gold_result_has_to_be_the_one_the_batch_started_on(project, batch):
         ("another", {"trials": {}}, "run_id"),
         ("same", {"trials": {"ngay-le-SKILL_A": "x"}}, "ngay-le-SKILL_A"),
         ("same", {"trials": {"ngay-le-SKILL_A-1": ["x"]}}, "text"),
-        ("same", {"what_to_fix": 3}, "text"),
         ("same", {"written_by": ["AI"]}, "text"),
     ],
 )
@@ -441,9 +564,10 @@ def test_private_data_stops_publication_and_is_not_repeated(project, batch, text
 
 def test_private_data_in_notes_and_reasons_stops_publication_too(project, batch):
     put(project, batch, copy_of(batch, "first", "2026-12-23T02:00:00.000+00:00"))
-    put(project, batch, copy_of(batch, "second", "2026-12-23T03:00:00.000+00:00"))
+    second = copy_of(batch, "second", "2026-12-23T03:00:00.000+00:00")
+    put(project, batch, with_verdicts(second, ngay_le_SKILL_A_1="FAIL"))
     project.write(f"{RESULTS}/batches/first/replaced.md", "Lỗi do a@example.com báo.")
-    review = {"run_id": "second", "what_to_fix": "Hỏi b@example.com."}
+    review = {"run_id": "second", "fixes": [a_fix(fix="Hỏi b@example.com.")]}
     project.write(f"{RESULTS}/reviews.json", json.dumps(review))
     output = refused(project)
     assert f"data/{TINY}/run.json: email" in output and f"data/{TINY}/reviews.json: email" in output
@@ -466,7 +590,7 @@ def test_scan_passes_a_published_site_and_fails_on_private_data_without_repeatin
     clean = project.run("scan", "site")
     assert clean.returncode == 0, clean.stdout + clean.stderr
     assert f"{len(files_of(project.root / 'site'))} files" in clean.stdout
-    project.write(f"site/data/{TINY}/reviews.json", r'{"what_to_fix": "C:\\Users\\nguoikhac, a@example.com"}')
+    project.write(f"site/data/{TINY}/reviews.json", r'{"written_by": "C:\\Users\\nguoikhac, a@example.com"}')
     found = project.run("scan", "site")
     assert found.returncode == 1
     assert f"data/{TINY}/reviews.json: email, home path" in found.stdout

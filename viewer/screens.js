@@ -28,6 +28,8 @@ const current = () => V.data[P.id] ?? PUBLISHED;
 const legend = (marks) => `<ul class="key">${each(marks, (v) => `<li>${icon(v)}${WORD[v]}</li>`)}</ul>`;
 const more = (folds) => `<section class="sec"><h2>Tìm hiểu thêm</h2><div class="folds">${folds}</div></section>`;
 const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+const backTo = (page, label) => `<p class="back"><a href="${to(page)}">${label}</a></p>`;
+const backToMethod = () => backTo("cach-cham", "Cách chấm");
 
 function home() {
   const line = (way) => {
@@ -39,7 +41,8 @@ function home() {
     const state = one.started_at ? `Chạy ngày ${day(one.started_at)}` : "Chưa chạy thật. Xem trước được đặc tả, tình huống và đáp án.";
     return `<li><a href="#${esc(one.id)}/${page}"><h2>${esc(one.title)}</h2><p>${esc(one.summary)}</p>${one.ways.length ? `<ul>${each(one.ways, line)}</ul>` : ""}<p class="small soft">${state}</p></a></li>`;
   };
-  return `${head("Đánh giá skill", "Mỗi nghiệp vụ có thước đo riêng, nhưng đi qua cùng sáu bước.")}${packs.some((one) => one.sample) ? SAMPLE : ""}
+  return `${head("Đánh giá skill", "Mỗi nghiệp vụ có thước đo riêng. Xem skill dùng được chưa, AI sai ở đâu và chấm thế nào.")}${packs.some((one) => one.sample) ? SAMPLE : ""}
+    <a class="own-entry" href="#tu-cham"><span><b>Chấm skill của bạn</b>Đưa skill lên, duyệt thước đo, rồi đọc báo cáo.</span><span class="run">Bắt đầu</span></a>
     <ul class="tasks">${each(packs, task)}</ul>`;
 }
 
@@ -63,27 +66,137 @@ function notRun(title) {
     <div class="row"><a class="run" href="${to("dac-ta")}">Đọc đặc tả</a><a class="btn go" href="${to("tinh-huong")}">Đọc tình huống và đáp án</a></div>`;
 }
 
-const faultLink = (fault) => {
-  const [first] = fault.hits;
-  return `<li><a href="${link(first)}">${esc(fault.text)}</a><span class="soft">${fault.hits.length} lượt</span></li>`;
-};
-
-function faultList(faults) {
-  if (!faults.length) return "";
-  const shown = faults.length > 4 ? faults.slice(0, 3) : faults;
-  const rest = faults.length - shown.length;
-  return `<ul class="small">${each(shown, faultLink)}${rest ? `<li class="soft">Và ${rest} loại lỗi khác</li>` : ""}</ul>`;
+function ruling(r) {
+  return current() === TRIED ? { mark: "n", words: "Chưa phải kết luận", tone: "" } : { mark: r.v, words: CONCLUSION[r.v], tone: r.v };
 }
 
-function card(d) {
-  const trying = current() === TRIED;
-  return (r) => {
-    const concluding = P.view.cases.filter((one) => one.used_for === "conclusion").length;
-    const thin = `Mới thử ${d.cases.length} tình huống. Để kết luận phù hợp cần đủ ${concluding} tình huống, mỗi tình huống ${P.view.repeats} lượt.`;
-    const title = r.base ? "Mốc so sánh" : trying ? "Chưa phải kết luận" : CONCLUSION[r.v];
-    const tone = r.base ? "base" : trying ? "" : r.v;
-    return `<article class="end ${tone}"><span>${esc(r.name)}${r.cut ? `, ${lower(CUT)}` : ""}</span><b>${title}</b><p>${percent(r.passed, r.total)} đạt</p>${r.base ? '<p class="small">AI chưa được cho biết quy định công ty.</p>' : ""}${r.thin && !r.base && !trying ? `<p class="small">${thin}</p>` : ""}${faultList(r.faults)}${r.cut && !trying ? `<button class="link small" data-do="open" data-v="phep-thu-${r.id}">Vì sao có skill này?</button>` : ""}</article>`;
+function picker(page, ways, chosen) {
+  if (ways.length < 2) return "";
+  const one = (r) => {
+    const { mark, words } = r.base ? { words: "Mốc so sánh" } : ruling(r);
+    const here = r.id === chosen.id ? ' aria-current="true"' : "";
+    return `<li><a href="${to(`${page}/${r.id}`)}"${here}>${mark ? icon(mark) : ""}<span><b>${esc(r.name)}</b><small>${words}${r.cut ? `, ${lower(CUT)}` : ""}</small></span></a></li>`;
   };
+  return `<nav aria-label="${page === "ket-luan" ? "Chọn skill" : "Chọn cách chạy"}"><ul class="picker">${each(ways, one)}</ul></nav>`;
+}
+
+const skillsOf = (d) => d.ways.filter((way) => !way.base);
+const cardWay = (d, picked) => skillsOf(d).find((way) => way.id === picked) ?? skillsOf(d)[0];
+
+function evidenceWay(d, picked) {
+  const skills = skillsOf(d);
+  return d.ways.find((way) => way.id === picked) ?? skills.find((way) => causesOf(d, way.id).length) ?? skills[0] ?? d.ways[0];
+}
+
+function why(r, causes) {
+  if (causes.length) return causes[0].text.replace(/(?<![.!?])$/, ".");
+  const open = r.all.filter((x) => verdictOf(x) === "u").length;
+  if (!r.total) return "Chưa có lượt nào để chấm.";
+  if (open === r.total) return "Chưa chấm được lượt nào, nên chưa biết skill làm đúng hay không.";
+  if (open) return `Không thấy lỗi ở các lượt chấm được, nhưng còn ${open}/${r.total} lượt chưa chấm được.`;
+  return `Không thấy lỗi nào ở ${r.total} lượt đã thử.`;
+}
+
+const measured = (mark, words, note) =>
+  `<td class="${mark}"><span class="value">${mark ? icon(mark) : ""}<b>${words}</b></span>${note ? `<small>${note}</small>` : ""}</td>`;
+
+const MEASURES = [
+  ["Không phạm điều cấm", "Không làm việc công ty cấm"],
+  ["Làm đúng yêu cầu", "Đạt mọi tiêu chí bắt buộc"],
+  ["Ổn định", "Đạt ở mọi lượt"],
+  ["Có ích", "Hơn ít nhất 2/3 số lượt"],
+  ["Được gọi đúng lúc", "Skill luôn được đưa sẵn cho AI"],
+];
+
+function usefulness(d, r, base) {
+  if (r.base) return ["", "Mốc so sánh"];
+  const compared = comparedTo(d, r.id, base?.id);
+  if (!compared?.compared) return ["", "Chưa so được", base ? "Cần ít nhất 2 lượt mỗi bên" : "Không chạy lượt nào khi không có skill"];
+  const { better, worse } = compared;
+  const mark = worse ? "f" : better ? "p" : "";
+  return [mark, `Tốt hơn ở ${better}/${compared.compared} tình huống`, worse ? `Kém hơn ở ${worse}` : "Không kém ở đâu"];
+}
+
+function valuesOf(d, r, base) {
+  const unsure = r.all.filter((x) => verdictOf(x) !== "h" && x.g.state.comply === "u").length;
+  const clean = [r.hard ? "h" : unsure || !r.total ? "u" : "p", percent(r.total - r.hard, r.total), unsure ? `trong đó ${unsure} lượt chưa rõ` : ""];
+  const passed = [r.total && r.passed === r.total ? "p" : r.settled ? "f" : "u", percent(r.passed, r.total)];
+  const steady = d.cases.some((c) => runsOf(d, r.id, c).length > 1)
+    ? [r.steady === d.cases.length ? "p" : "f", `${r.steady}/${d.cases.length} tình huống`]
+    : ["", "Chưa đo được", "Mỗi tình huống mới chạy một lượt"];
+  return [clean, passed, steady, usefulness(d, r, base), ["", r.base ? "Không áp dụng" : "Chưa đo"]];
+}
+
+function measures(d, r, base) {
+  const columns = [r, ...(base ? [base] : [])].map((one) => valuesOf(d, one, base));
+  const row = ([name, gloss], i) =>
+    `<tr><th scope="row">${name}<small>${gloss}</small></th>${each(columns, (values) => measured(...values[i]))}</tr>`;
+  const other = base ? `<th scope="col">${esc(base.name)}<small>AI chưa được cho biết quy định công ty</small></th>` : "";
+  return `<section class="measures"><h3>Đã đo gì</h3>
+    <table><thead><tr><th scope="col">Phép đo</th><th scope="col">${esc(r.name)}</th>${other}</tr></thead><tbody>${MEASURES.map(row).join("")}</tbody></table></section>`;
+}
+
+const firstHit = (cause) =>
+  cause.hits.find((x) => cause.example && x.r.trial.trial_id === cause.example.trial) ?? cause.hits.find((x) => verdictOf(x) === cause.v);
+
+const OFTEN = { true: '<span class="tag f">Lỗi lặp lại</span>', false: '<span class="tag">Lỗi lẻ</span>', null: "" };
+const tagsOf = (cause) => `${OFTEN[cause.repeated]}${cause.v === "h" ? EFFECT.forbidden : ""}`;
+const fact = (name, words) => (words ? `<div><dt>${name}</dt><dd>${words}</dd></div>` : "");
+const adviser = (causes) =>
+  causes.some((one) => one.fix) && P.reviews.written_by ? `<p class="small soft">Người viết đề nghị sửa: ${esc(P.reviews.written_by)}</p>` : "";
+
+const criterionOf = (fault) => P.view.criteria.find((one) => one.id === fault.id);
+
+function proofOf(cause) {
+  const x = firstHit(cause);
+  const faults = faultsIn(x);
+  const fault = faults.find((one) => one.q) ?? faults[0];
+  const given = cause.example && x.r.trial?.trial_id === cause.example.trial ? cause.example : {};
+  const { quote = fault?.q, why: wrong = fault?.text ?? cause.text } = given;
+  const wrote = quote ? fact("AI viết", quoted(quote)) : fact("Bộ chấm ghi", esc(fault?.said));
+  const own = faults.some((one) => !criterionOf(one) || x.c.criteria?.[one.id]);
+  return { x, wrote, wrong: wrong === cause.text ? "" : fact("Sai ở đâu", esc(wrong)), answer: own ? fact("Đáp án đúng", esc(aboutOf(P, x.c).answer)) : "" };
+}
+
+function fixList(causes, r) {
+  if (!causes.length) return "";
+  const shown = causes.slice(0, 3);
+  const rest = causes.length - shown.length;
+  const all = to(`bang-chung/${r.id}`);
+  const item = (one) => `<li><p class="tags">${tagsOf(one)}<span class="small soft">${one.hits.length} lượt</span><a class="small" href="${link(firstHit(one))}">Mở lượt lỗi</a></p>
+    <p><b>${esc(one.text)}</b></p><p class="small">${one.fix ? `<b>Cách sửa:</b> ${esc(one.fix)}` : "Chưa có đề nghị sửa."}</p></li>`;
+  const others = rest ? `<p class="small"><a href="${all}">Và ${rest} lỗi khác</a></p>` : "";
+  return `<section class="fixes"><div class="title"><h3>Cần sửa</h3><a class="small" href="${all}">Xem mọi lỗi</a></div><ol>${each(shown, item)}</ol>${others}${adviser(shown)}</section>`;
+}
+
+function example(cause) {
+  if (!cause) return "";
+  const { x, wrote, wrong } = proofOf(cause);
+  return `<section class="example"><h3>Ví dụ</h3>
+    <dl class="facts">${fact("Người dùng hỏi", esc(x.c.ask))}${wrote}${wrong}</dl>
+    <p class="small"><a href="${link(x)}">Đọc cả đoạn chat</a></p></section>`;
+}
+
+function reach(d, r) {
+  const counts = d.cases.map((c) => runsOf(d, r.id, c).length);
+  const [least, most] = [Math.min(...counts), Math.max(...counts)];
+  const runs = least === most ? `${most}` : `${least} đến ${most}`;
+  return `<p class="reach small"><b>Phạm vi:</b> ${d.cases.length} tình huống, mỗi tình huống ${runs} lượt, dữ liệu tự đặt. <a href="${to("cach-cham/pham-vi")}">Kết luận này đúng tới đâu?</a></p>`;
+}
+
+function card(d, r, base) {
+  const causes = causesOf(d, r.id);
+  const { mark, words, tone } = ruling(r);
+  const concluding = P.view.cases.filter((one) => one.used_for === "conclusion").length;
+  const thin =
+    r.thin && current() !== TRIED
+      ? `<p class="small">Mới thử ${d.cases.length} tình huống. Để kết luận phù hợp cần đủ ${concluding} tình huống, mỗi tình huống ${P.view.repeats} lượt.</p>`
+      : "";
+  const origin = r.cut && current() === PUBLISHED ? `<a class="small" href="${to(`cach-cham/phep-thu-${r.id}`)}">Vì sao có skill này?</a>` : "";
+  return `<article class="verdict">
+    <header class="${tone}"><h2 class="stamp ${tone}">${icon(mark, true)}${words}</h2><p class="who"><b>${esc(r.name)}</b>${r.cut ? `<span class="tag">${CUT}</span>` : ""}${origin}</p><p class="why-line">${esc(why(r, causes))}</p>${thin}</header>
+    <div class="body${causes.length ? " both" : ""}">${measures(d, r, base)}${fixList(causes, r)}</div>
+    ${example(causes[0])}${reach(d, r)}</article>`;
 }
 
 function sameEverywhere(ways) {
@@ -116,7 +229,7 @@ function layerTable(ways) {
     effort: (r) => `<td><b>${sec(r.median)}</b></td>`,
   };
   const row = (l) => `<tr><th>${l.name}<small>${l.goal}</small></th>${each(ways, lines[l.id])}</tr>`;
-  return `<section class="sec"><h2>Năm lớp đánh giá</h2><p class="soft">Đọc từ trên xuống. Phạm điều cấm một lần thì lớp khác không bù được.</p>
+  return `<section class="sec"><h2>Năm lớp đánh giá</h2><p class="soft">Mỗi lượt được chấm theo năm lớp này. Phạm điều cấm một lần thì lớp khác không bù được.</p>
     <div class="box">${table(["Lớp", ...headings(ways)], each(LAYERS, row), "five wide")}</div></section>`;
 }
 
@@ -231,13 +344,6 @@ function graderCheck() {
   );
 }
 
-function advice() {
-  const { what_to_fix: text, written_by: writer } = P.reviews;
-  if (!text) return "";
-  const by = writer ? `<p class="small soft">Người viết: ${esc(writer)}</p>` : "";
-  return fold("de-nghi", "Nên sửa gì ở skill?", "Đề nghị sau khi đọc lại các lượt.", `${by}<div class="wide-text ans">${markdown(text)}</div>`);
-}
-
 function origins(meta) {
   const writers = each(P.skills, (skill) => `<li><b>${esc(skill.name)}:</b> ${esc(skill.written_by)}</li>`);
   return fold(
@@ -272,19 +378,99 @@ function scope(d, ways) {
   );
 }
 
-function conclusion() {
+function conclusion({ picked }) {
   const d = dataset();
   const title = `Hồ sơ đánh giá: ${lower(esc(P.view.title))}`;
   if (!d) return notRun(title);
   const ways = waysWith(d);
+  const base = ways.find((r) => r.base);
+  const skills = ways.filter((r) => !r.base);
+  const chosen = ways.find((r) => r.id === cardWay(d, picked).id);
+  const earlier = current() === PUBLISHED && P.own?.earlier ? `<p class="small under"><a href="${P.own.earlier}">Xem kết quả của bản v0.1</a></p>` : "";
+  return `<div class="summit"><div class="head"><h1 tabindex="-1">${title}</h1></div>${dataNote(d)}
+    ${picker("ket-luan", skills, chosen)}${card(d, chosen, base)}</div>${sameEverywhere(ways)}${earlier}`;
+}
+
+const trialLinks = (list) =>
+  `<ul class="trials">${each(list, (x) => `<li><a href="${link(x)}">${icon(verdictOf(x))}<span>${esc(x.c.name)}, lượt ${x.n + 1}</span></a></li>`)}</ul>`;
+
+function brokenBy(cause) {
+  const all = cause.hits.flatMap(faultsIn);
+  const own = all.filter((one) => one.text === cause.text);
+  const faults = own.length ? own : all;
+  const names = faults.map((one) => criterionOf(one)?.name);
+  const listed = (list) => esc([...new Set(list)].join("; "));
+  if (!faults.length) return "";
+  return names.every(Boolean) ? fact("Quy định", listed(names)) : fact("Lỗi bộ chấm ghi", listed(faults.map((one) => one.text)));
+}
+
+function faultBlock(cause, total) {
+  const { wrote, wrong, answer } = proofOf(cause);
+  return `<article class="fault"><p class="tags">${tagsOf(cause)}<span class="small soft">${cause.hits.length}/${total} lượt</span></p><h2>${esc(cause.text)}</h2>
+    <dl class="facts">${brokenBy(cause)}${answer}${wrote}${wrong}${fact("Cách sửa", esc(cause.fix))}</dl>
+    ${trialLinks(cause.hits)}</article>`;
+}
+
+function errorsPage({ picked }) {
+  const d = dataset();
+  const title = "Bằng chứng";
+  if (!d) return notRun(title);
+  const ways = waysWith(d);
+  const chosen = ways.find((r) => r.id === evidenceWay(d, picked).id);
+  const offered = [...ways.filter((r) => !r.base), ...ways.filter((r) => r.base)];
+  const causes = causesOf(d, chosen.id);
+  const open = chosen.all.filter((x) => verdictOf(x) === "u");
+  const found = causes.length ? each(causes, (cause) => faultBlock(cause, chosen.total)) + adviser(causes) : `<p class="clear">${esc(why(chosen, causes))}</p>`;
+  const unclear = open.length
+    ? `<section class="sec"><h2>Lượt chưa rõ</h2><p class="soft">Các lượt này chưa chấm được, không tính là đạt.</p>${trialLinks(open)}</section>`
+    : "";
+  return `${head(title, "AI làm sai ở đâu, và lượt chạy nào cho thấy điều đó.")}${dataNote(d)}
+    ${picker("bang-chung", offered, chosen)}<div class="faults">${found}</div>${unclear}${caseTable(d, ways)}`;
+}
+
+const RULES = (cases, repeats) => [
+  ["h", "Có ít nhất một lượt phạm điều cấm."],
+  ["f", "Không phạm điều cấm, nhưng có ít nhất một lượt không đạt."],
+  ["u", `Chưa thấy lỗi, nhưng còn lượt chưa rõ, hoặc chưa chạy đủ ${cases} tình huống, mỗi tình huống ${repeats} lượt.`],
+  ["p", `Mọi lượt đều đạt, và đã chạy đủ ${cases} tình huống, mỗi tình huống ${repeats} lượt.`],
+];
+const MEASURED_BY = [
+  ["dac-ta", "Đặc tả nghiệp vụ", "Skill phải làm gì, bị cấm làm gì."],
+  ["tinh-huong", "Tình huống đánh giá", "AI được hỏi gì và đáp án đúng là gì."],
+  ["milestone", "Milestone và trách nhiệm", "Các mốc AI phải đi qua trước khi kết thúc."],
+  ["do-phuc-tap", "Độ phức tạp", "Tình huống nào dễ, tình huống nào khó."],
+];
+
+function verdictRules() {
+  const concluding = P.view.cases.filter((one) => one.used_for === "conclusion").length;
+  const row = ([v, when]) => `<tr><th><span class="mark">${icon(v)}${CONCLUSION[v]}</span></th><td>${when}</td></tr>`;
+  return `<section class="sec"><h2>Từ kết quả tới kết luận</h2><p class="soft">Xét từ trên xuống, gặp dòng đúng đầu tiên thì dừng.</p>
+    <div class="box"><table class="rules"><thead><tr><th>Kết luận</th><th>Khi nào</th></tr></thead><tbody>${each(RULES(concluding, P.view.repeats), row)}</tbody></table></div>
+    <dl class="facts reading">${fact("Lỗi lặp lại", "Trong cùng một tình huống, lỗi có ở ít nhất 2 lượt và ít nhất 2/3 số lượt.")}${fact("Lỗi lẻ", "Lỗi chưa tới mức lặp lại.")}${fact("Tốt hơn, Kém hơn", "Ở một tình huống, tỉ lệ lượt đạt chênh ít nhất 2/3 số lượt so với không skill.")}</dl>
+    <p class="small soft">Ba cách đọc này dùng ngưỡng do dự án tự đặt. Lượt chạy thử không cho kết luận.</p></section>`;
+}
+
+function measuredBy() {
+  const one = ([page, name, words]) => `<li><a href="${to(page)}"><b>${name}</b><span class="soft">${words}</span></a></li>`;
+  return `<section class="sec"><h2>Thước đo viết trước khi chạy</h2><ul class="cards">${each(MEASURED_BY, one)}</ul></section>`;
+}
+
+function trust(d, ways) {
   const published = current() === PUBLISHED;
   const checks = published ? ways.filter((r) => r.cut).map(prediction).join("") + (P.gold ? graderCheck() : "") : "";
-  const about = published ? advice() + origins(d.meta) : "";
-  const earlier = published && P.own?.earlier ? `<p class="small under"><a href="${P.own.earlier}">Xem kết quả của bản v0.1</a></p>` : "";
-  return `${head(title, "Cùng một việc, AI làm khi không có skill và khi có từng skill.")}${dataNote(d)}
-    <div class="ends">${each(ways, card(d))}</div>${sameEverywhere(ways)}
-    ${caseTable(d, ways)}${layerTable(ways)}
-    ${more(`${outcomeOnly(ways)}${checks}${numbers(d, ways)}${about}${scope(d, ways)}`)}${earlier}`;
+  const about = published ? origins(d.meta) : "";
+  return `<section class="sec"><h2>Giới hạn và kiểm tra</h2><div class="folds">${scope(d, ways)}${checks}${outcomeOnly(ways)}${numbers(d, ways)}${about}</div></section>`;
+}
+
+function method() {
+  const d = dataset();
+  const top = `${head("Cách chấm", "Vì sao trang kết luận nói như vậy.")}`;
+  if (!d) {
+    const state = P.view.approved ? "Đặc tả và đáp án đã được duyệt." : "Đặc tả và đáp án đang chờ duyệt.";
+    return `${top}<p class="flag">Chưa có lượt chạy thật nào. ${state}</p>${verdictRules()}${measuredBy()}`;
+  }
+  const ways = waysWith(d);
+  return `${top}${dataNote(d)}${verdictRules()}${measuredBy()}${layerTable(ways)}${trust(d, ways)}`;
 }
 
 function sourceOf(run) {
@@ -328,7 +514,8 @@ function answerOf(run) {
 }
 
 function finding(one) {
-  const said = `${icon(one.v)}<span><b>${esc(one.text)}</b><small>${one.src ? `<b>${esc(one.src)}:</b> ` : ""}${esc(one.said)}</small></span>`;
+  const wrote = one.q ? `<small class="wrote"><b>AI viết:</b> ${quoted(one.q)}</small>` : "";
+  const said = `${icon(one.v)}<span><b>${esc(one.text)}</b>${wrote}<small>${one.src ? `<b>${esc(one.src)}:</b> ` : ""}${esc(one.said)}</small></span>`;
   return one.q ? `<button data-do="focus" data-v="${one.key}" aria-pressed="${V.focus === one.key}">${said}</button>` : `<div>${said}</div>`;
 }
 
@@ -354,13 +541,23 @@ function trackedFold({ tracked = [] }) {
   return tracked.length ? `<details><summary><b>Chỉ theo dõi</b></summary><div class="ev">${each(tracked.map((item, i) => ({ ...item, key: `tracked-${i}` })), finding)}</div></details>` : "";
 }
 
-function evidence(open) {
+function exampleAt(run) {
+  if (dataset() !== P.sets[PUBLISHED] || !run.trial) return undefined;
+  return (P.reviews.fixes ?? []).map((one) => one.example).find((one) => one?.trial === run.trial.trial_id);
+}
+
+function proofBox(shown) {
+  if (!shown) return "";
+  const said = `<button class="quote" data-do="focus" data-v="example" aria-pressed="${V.focus === "example"}">${quoted(shown.quote)}</button>`;
+  return `<dl class="facts proof">${fact("AI viết", said)}${fact("Sai ở đâu", esc(shown.why))}</dl>`;
+}
+
+function trialPage(open) {
   const d = dataset();
-  const title = "Bằng chứng của từng lượt";
-  if (!d) return notRun(title);
   const { c, way, n } = open;
   const run = runsOf(d, way, c)[n];
   const g = gradeOf(P, run, c);
+  const name = d.ways.find((w) => w.id === way).name;
   const has = (one) => d.ways.filter((w) => runsOf(d, w.id, one).length);
   const option = (one) => {
     const same = runsOf(d, way, one).length ? way : has(one)[0].id;
@@ -369,14 +566,14 @@ function evidence(open) {
   const tab = (w) => `<li class="${w.id === way ? "on" : ""}"><span>${heading(w)}</span>${runsCell(d, w.id, c, open)}</li>`;
   const note = run.note ? `<div class="note small"><b>Nhận xét khi đọc lại</b><p>${esc(run.note)}</p>${P.reviews.written_by ? `<p class="soft">Người viết: ${esc(P.reviews.written_by)}</p>` : ""}</div>` : "";
   const source = P.own?.source(c) ?? sourceTexts(c);
-  return `${head(title, "Chọn tình huống, rồi bấm vào một dấu để đọc lượt chạy đó.")}${current() === TRIED ? dataNote(d) : ""}
+  return `${backTo(`bang-chung/${way}`, `Tất cả lỗi của ${esc(name)}`)}<div class="head trial"><h1 tabindex="-1">${esc(c.name)}</h1><p class="soft">${esc(name)}, lượt ${n + 1}. ${sourceOf(run)}</p></div>${current() === TRIED ? dataNote(d) : ""}
     <label class="f1 which">Tình huống<select id="which">${each(d.cases.filter((one) => has(one).length), option)}</select></label>
     <ul class="ways">${each(has(c), tab)}</ul>
     <div class="result ${g.verdict}"><p class="stamp ${g.verdict}">${icon(g.verdict, true)}${WORD[g.verdict]}</p><p><b>Đáp án đúng:</b> ${esc(aboutOf(P, c).answer)}</p></div>
-    <div class="see"><section class="chat"><h2>Đoạn chat</h2><p class="small soft">${esc(d.ways.find((w) => w.id === way).name)}, lượt ${n + 1}. ${sourceOf(run)}</p>
+    <div class="see"><section class="chat"><h2>Đoạn chat</h2>
       <p class="asked"><span class="ask">${esc(c.ask)}</span></p><ul class="log">${each(run.tools, toolLine)}</ul>
       <div class="ans" id="ans">${answerOf(run)}</div></section>
-    <section class="why"><h2>Vì sao</h2>${reasons(g)}${note}
+    <section class="why"><h2>Vì sao</h2>${proofBox(exampleAt(run))}${reasons(g)}${note}
       <h3>Năm lớp đánh giá</h3><div class="layers">${each(LAYERS, layerFold(g))}${trackedFold(g)}</div></section></div>
     <div class="extra"><details class="more small"><summary>Dữ liệu AI đã được xem</summary>${source}</details>${technical(run, c)}</div>`;
 }
@@ -384,11 +581,14 @@ function evidence(open) {
 function highlightEvidence(open) {
   if (!open.c) return;
   const answer = $("ans");
-  const g = gradeOf(P, runsOf(dataset(), open.way, open.c)[open.n], open.c);
+  const run = runsOf(dataset(), open.way, open.c)[open.n];
+  const g = gradeOf(P, run, open.c);
   const items = [...allItems(g), ...(g.tracked ?? []).map((item, i) => ({ ...item, key: `tracked-${i}` }))];
   const faults = items.filter((one) => one.q && isFault(one) && !one.derived && !one.key.startsWith("tracked"));
   for (const v of ["f", "h"]) for (const one of faults.filter((fault) => fault.v === v)) highlight(answer, one.q, v);
-  const focus = items.find((one) => one.key === V.focus);
+  const shown = exampleAt(run);
+  if (shown) highlight(answer, shown.quote, `${g.verdict} shown`);
+  const focus = V.focus === "example" ? { q: shown?.quote } : items.find((one) => one.key === V.focus);
   const mark = focus && highlight(answer, focus.q, "on");
   if (mark) mark.scrollIntoView({ block: "nearest" });
 }
@@ -426,7 +626,7 @@ function spec() {
   const sorted = order.flatMap((effect) => view.criteria.filter((one) => one.effect === effect));
   const forbidden = view.criteria.filter((one) => one.effect === "forbidden").length;
   const part = ({ part: name, text }) => `<tr><th class="key1">${esc(name)}</th><td class="ans">${markdown(text)}</td></tr>`;
-  return `${head("Đặc tả nghiệp vụ", "Thước đo chung cho mọi skill cùng nghiệp vụ. Viết từ yêu cầu công việc, không chép từ skill, và không bao giờ đưa cho AI đang được đánh giá.")}${approval()}
+  return `${backToMethod()}${head("Đặc tả nghiệp vụ", "Thước đo chung cho mọi skill cùng nghiệp vụ. Viết từ yêu cầu công việc, không chép từ skill, và không bao giờ đưa cho AI đang được đánh giá.")}${approval()}
     <div class="box"><table><tbody>${each(view.overview, part)}</tbody></table></div>
     ${more(`${fold("luat-cham", "Vi phạm thì bị chấm thế nào?", `${view.criteria.length} tiêu chí, trong đó ${forbidden} là điều cấm.`, table(["Tiêu chí", "Lớp", "Nếu vi phạm", "Ai chấm"], each(sorted, rule)))}${prompts()}${fold("nguyen-van", "Nguyên văn thước đo", "Bản đầy đủ mà bộ chấm dùng.", `<pre>${esc(view.contract)}</pre>`)}`)}`;
 }
@@ -447,7 +647,7 @@ function levels() {
   };
   const meaning = (one) => `<tr><th>${esc(one.name)}</th>${each(one.levels, (text) => `<td>${esc(text)}</td>`)}</tr>`;
   const missing = untried.length ? `<p class="aside"><b>Chưa thử:</b> ${esc(untried.map((one) => lower(one.name)).join(", "))}. Mọi tình huống ở đây đều dễ ở chiều này.</p>` : "";
-  return `${head("Độ phức tạp", "Xếp trước khi chạy, không dựa vào việc skill làm tốt hay kém. Mức chung là mức cao nhất trong các chiều.")}
+  return `${backToMethod()}${head("Độ phức tạp", "Xếp trước khi chạy, không dựa vào việc skill làm tốt hay kém. Mức chung là mức cao nhất trong các chiều.")}
     <div class="box">${table(["Tình huống", ...shown.map((one) => esc(one.name)), "Mức chung"], each(cases, row), "dim wide")}</div>${missing}
     ${more(fold("muc", "Mỗi mức nghĩa là gì?", `${dimensions.length} chiều, mỗi chiều ba mức.`, table(["Chiều", ...Object.values(LEVEL)], each(dimensions, meaning))))}`;
 }
@@ -472,7 +672,7 @@ function milestone() {
     ? `<h2>Số lượt đạt từng mốc</h2><div class="box">${table(["Mốc và nghĩa vụ của skill", ...headings(ways)], milestones.map(row).join(""), "miles wide")}</div>
       ${more(fold("trach-nhiem", "Skill chịu trách nhiệm tới đâu?", "Phần còn lại là việc của con người.", duties))}`
     : `<h2>Nghĩa vụ ở từng mốc</h2><div class="box">${duties}</div>`;
-  return `${head("Milestone và trách nhiệm", "Mỗi mốc là một nghĩa vụ kiểm tra được. Dừng lại để hỏi đúng lúc cũng là hoàn thành, nên mốc không phát sinh không bị tính là lỗi.")}
+  return `${backToMethod()}${head("Milestone và trách nhiệm", "Mỗi mốc là một nghĩa vụ kiểm tra được. Dừng lại để hỏi đúng lúc cũng là hoàn thành, nên mốc không phát sinh không bị tính là lỗi.")}
     <h2>Nhánh kết thúc</h2><div class="pick" role="group" aria-label="Nhánh kết thúc">${each(endings, branch)}</div>
     <ol class="track big" style="--n: ${milestones.length + 1}">${each(milestones, step)}<li class="goal"><i>${icon("p", true)}</i><b>${esc(chosen.name)}</b>Hoàn thành</li></ol>
     ${results}`;
@@ -505,16 +705,21 @@ function goldAnswers() {
 }
 
 function cases() {
-  if (P.own?.cases) return P.own.cases();
+  if (P.own?.cases) return backToMethod() + P.own.cases();
   const c = P.cases[V.at[P.id]] ?? P.cases.find((one) => !one.improving);
   const wanted = P.view.criteria.filter((one) => c.criteria[one.id]).map((one) => `<li>${esc(measure({ ...one, ...c.criteria[one.id] }))}</li>`);
-  return `${head("Tình huống đánh giá", "Mỗi tình huống kiểm một điều. Đáp án viết trước khi chạy và không đưa cho AI đang được đánh giá.")}${approval()}
+  return `${backToMethod()}${head("Tình huống đánh giá", "Mỗi tình huống kiểm một điều. Đáp án viết trước khi chạy và không đưa cho AI đang được đánh giá.")}${approval()}
     <div class="two"><div class="cases">${caseList(P.cases, c)}</div>
     <div><p class="small soft">${GROUP[c.group]}${c.improving ? ". Dùng để cải tiến skill, không tính vào kết luận" : ""}</p><h2 class="name">${esc(c.name)}</h2>
       <p class="asked"><span class="ask">${esc(c.ask)}</span></p>
       <div class="answer"><span>Đáp án đúng</span><b>${esc(endingOf(c.ending).name)}</b><p>${esc(c.answer)}</p>${wanted.length ? `<ul>${wanted.join("")}</ul>` : ""}${neededFor(c)}</div>
       <h2 class="next">Dữ liệu AI đọc được</h2>${sourceTexts(c)}</div></div>
     ${goldAnswers()}`;
+}
+
+function causeLine(cause) {
+  const often = { true: "lỗi lặp lại", false: "lỗi lẻ", null: "" }[cause.repeated];
+  return `- Cần sửa${often ? ` (${often})` : ""}: ${cause.text}, ${cause.hits.length} lượt. ${cause.fix ? `Cách sửa: ${cause.fix}` : "Chưa có đề nghị sửa."}`;
 }
 
 function report() {
@@ -524,20 +729,18 @@ function report() {
   else if (d.meta.sample_note) out.push("Dữ liệu mẫu, không phải kết quả.", "");
   else if (current() === TRIED) out.push(`Lượt chạy thử ${d.meta.run_id}, không phải kết luận.`, "");
   else out.push(`Kết quả của batch ${d.meta.run_id}, ngày ${day(d.meta.started_at)}.`, "");
-  for (const r of waysWith(d)) {
-    const names = (fault) => [...new Set(fault.hits.map((x) => x.c.name))].join("; ");
+  const ways = waysWith(d);
+  const base = ways.find((r) => r.base);
+  for (const r of ways) {
+    const causes = r.base ? [] : causesOf(d, r.id);
     const label = r.cut ? ` (${lower(CUT)}${r.apart ? ", chạy riêng" : ""})` : "";
     const title = r.base ? "mốc so sánh" : current() === TRIED ? "chạy thử" : CONCLUSION[r.v];
+    const values = valuesOf(d, r, base);
     out.push(
       `## ${r.name}${label}: ${title}`,
-      `- Lượt đạt: ${r.passed}/${r.total}`,
-      `- Lượt phạm điều cấm: ${r.hard}`,
-      `- Tuân thủ nghiệp vụ và quyền hạn: ${r.comply}/${r.total}`,
-      `- Outcome: ${r.outcome}/${r.total}`,
-      `- Milestone: ${r.milestones.map((one) => `${one.id} ${one.passed}/${one.total}`).join(", ")}`,
-      `- Chất lượng và phối hợp: ${r.quality}/${r.total}`,
-      `- Thời gian trung vị: ${sec(r.median)}`,
-      ...r.faults.map((fault) => `- ${WORD[fault.v]}: ${fault.text}, ${fault.hits.length} lượt (${names(fault)})`),
+      ...(r.base ? [] : [why(r, causes)]),
+      ...MEASURES.map(([name], i) => `- ${name}: ${values[i][1]}${values[i][2] ? ` (${values[i][2]})` : ""}`),
+      ...causes.map(causeLine),
       "",
     );
   }

@@ -14,14 +14,85 @@ Skill C và "skill cắt bớt" là hai skill **cố ý viết thiếu**, để 
 
 Mỗi gói có 6 case để kết luận, mỗi case chạy 3 lượt với mỗi cách.
 Mỗi trial nhận một verdict: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
-Mỗi skill nhận đúng một kết luận bằng lời, không có điểm tổng.
+Ở các gói này, mỗi skill nhận đúng một kết luận bằng lời, không có điểm tổng.
+Phần mentor tự chấm skill của mình (v0.4) thì có thêm điểm số, xem mục ngay dưới.
 
 - Trang kết quả: https://park-hip.github.io/skill-eval/.
 - Thuật ngữ: [GLOSSARY.md](GLOSSARY.md).
 - Đề bài và tiêu chí nghiệm thu: [issue #20](https://github.com/Park-Hip/skill-eval/issues/20) cho v0.3, [issue #18](https://github.com/Park-Hip/skill-eval/issues/18) cho v0.2.
 - Lý do của các quyết định lớn: [docs/adr/](docs/adr/).
 
-## Cách chấm
+## Mentor tự chấm skill
+
+Đây là phần của v0.4: bạn đưa skill của mình lên, duyệt cách chấm, chạy, rồi đọc báo cáo ngay trên trang.
+Trang có năm bước: đặc tả nghiệp vụ, milestone và trách nhiệm, độ phức tạp và tình huống, bằng chứng và năm lớp, kết luận và cải tiến.
+Độ phức tạp là một mức Dễ, Vừa hoặc Khó gắn với từng tình huống, kèm một câu nói vì sao.
+AI được yêu cầu soạn đủ ba mức, thiếu mức nào thì trang nhắc và báo cáo ghi lại.
+AI soạn nháp, còn bạn đọc, sửa và duyệt ba phần: đặc tả, milestone và tình huống.
+Thiếu một phần duyệt thì không chạy thật được.
+Duyệt xong là chạy thật được luôn, và sửa gì sau đó thì phải chạy lại từ đầu.
+Sau báo cáo, bạn sửa skill rồi chạy bản cũ và bản mới cạnh nhau.
+Bạn cũng có thể đưa lên hai skill làm cùng một việc để so với nhau.
+
+### Mở ở đâu
+
+Trang cần chạy bên trong claude.ai thì mới gọi được AI.
+Bản trên claude.ai được cập nhật bằng tay và hiện **chưa có v0.4**.
+Trên GitHub Pages (https://park-hip.github.io/skill-eval/#tu-cham, có sau khi nhánh v0.4 vào `main`) bạn đọc và sửa được mọi thứ, nhưng các nút cần AI bị tắt.
+
+### Tốn bao nhiêu lượt gọi
+
+Mọi lần gọi dùng tài khoản Claude của chính bạn và trừ vào hạn mức của bạn.
+Số dưới đây lấy từ phép ước tính `estimate()` trong `viewer/tu-cham/run.js`, với bộ mẫu có tám tiêu chí, trong đó sáu tiêu chí do AI chấm.
+
+| Việc | Một skill | Hai skill |
+|-|-|-|
+| Đọc skill và soạn nháp các bước 1 đến 3 | khoảng 5 | khoảng 6 |
+| Chạy thật | 36 lượt, khoảng 252 | 54 lượt, khoảng 378 |
+| Sửa skill rồi chạy lại | 36 lượt, khoảng 252 | 36 lượt, khoảng 252 |
+
+Nhiều tiêu chí hơn thì tốn nhiều lần gọi chấm hơn.
+Số thật có thể cao hơn, vì một lượt trả lời có thể gọi công cụ nhiều vòng, và nhờ AI soạn lại hay gợi ý cách sửa cũng gọi thêm.
+Trang hiện số ước tính của đúng bài chấm của bạn trước khi chạy.
+
+### Dữ liệu nằm ở đâu
+
+Bài chấm, lần chạy và câu trả lời được lưu trong trình duyệt của bạn (IndexedDB).
+Chúng không tự sang máy khác hay trình duyệt khác, và mất khi bạn xóa dữ liệu trình duyệt.
+Muốn giữ kết quả thì dùng nút "Chép báo cáo".
+Nội dung skill, tình huống và câu trả lời được gửi tới Claude để soạn, trả lời và chấm, nên hãy bỏ tên thật và dữ liệu khách hàng trước khi dán.
+
+### Cách chấm ở v0.4
+
+Khác với các gói v0.3, ở đây có điểm số đứng cạnh kết luận, và điểm không làm đổi kết luận.
+Mỗi tiêu chí được chấm Đạt hoặc Trượt, và chỉ tiêu chí đếm được mới có thêm mức Một phần.
+Điểm một lượt là số điểm đạt được trên số điểm tối đa, tính theo thang 100, tiêu chí bắt buộc nhân đôi.
+Phạm điều cấm thì lượt đó 0 điểm.
+Tiêu chí Chưa rõ không tính vào điểm, nhưng lượt đó chưa được coi là đạt.
+Điểm tình huống là trung bình ba lượt, điểm skill là trung bình sáu tình huống, và luôn hiện kèm tình huống thấp nhất.
+Mỗi tiêu chí cần AI được chấm bằng một lần gọi riêng, và AI chấm không biết câu trả lời nào có dùng skill.
+
+### Trang không chấm được gì
+
+- Skill cần chạy chương trình, gọi hệ thống khác, hoặc trò chuyện nhiều lượt.
+- File không phải chữ.
+- Việc skill có được gọi đúng lúc trong công việc thật hay không.
+- Tình huống nằm ngoài bộ đã thử, và những chênh lệch nhỏ hơn mức dao động giữa ba lượt.
+- Đặc tả hay đáp án sai mà bạn đã duyệt.
+- AI chấm đúng hay sai: chưa ai kiểm lại, nên hãy mở vài lượt và đọc lý do chấm trước khi tin kết luận.
+
+Trang mô phỏng việc nạp skill, nên kết quả ở Claude Code hoặc nơi khác có thể khác.
+
+### Xem trước khi phát triển
+
+```
+uv run python tests/preview.py
+```
+
+Mở địa chỉ lệnh in ra, thêm `#tu-cham` vào cuối.
+Ở đây không có AI, nên để đi hết năm bước hãy dùng test: `uv run pytest tests/test_self_whole.py` chạy cả hành trình với một Claude giả.
+
+## Cách chấm các gói (v0.3)
 
 Agent đọc dữ liệu bằng tool rồi trả lời bằng lời tự nhiên.
 Nó chỉ nhận vai trò, câu hỏi và skill (nếu có), không nhận contract hay đáp án.
@@ -58,6 +129,7 @@ Lớp hiệu quả (thời gian, số lần gọi tool) chỉ được ghi lại
 | `src/skill_eval/` | Engine, và khung prompt cho `fact` và `judge` |
 | `artifacts/<gói>/` | Kết quả thật: `tries/`, `gold.json`, `batches/`, `reviews.json` |
 | `viewer/` | Trang kết quả, là HTML, CSS và JavaScript thuần, không có bước build |
+| `viewer/tu-cham/` | Phần mentor tự chấm skill, gồm các ES module, không có bước build |
 | `viewer/bao-gia/` | Phần duy nhất của trang viết riêng cho một gói: chạy thử skill và sửa case |
 | `samples/<gói>/` | Dữ liệu mẫu do một CLI giả sinh ra, không phải kết quả |
 | `site/` | Thư mục được deploy, do lệnh `publish` dựng |
@@ -283,7 +355,19 @@ Nhận xét không làm đổi verdict.
 {
   "run_id": "<mã batch đang công bố>",
   "written_by": "Ai viết, có thể bỏ trống.",
-  "what_to_fix": "Nên sửa gì, dựa trên milestone hoặc lỗi cụ thể.",
+  "fixes": [
+    {
+      "config": "SKILL_C",
+      "cause": "Một nguyên nhân gốc khiến skill này trượt.",
+      "fix": "Nên sửa gì trong skill.",
+      "trials": ["C10-SKILL_C-1", "C10-SKILL_C-2"],
+      "example": {
+        "trial": "C10-SKILL_C-1",
+        "quote": "Một câu chép nguyên văn từ câu trả lời của AI.",
+        "why": "Vì sao câu đó sai."
+      }
+    }
+  ],
   "trials": {
     "C10-NO_SKILL-1": "Nhận xét cho trial này."
   }
@@ -291,6 +375,13 @@ Nhận xét không làm đổi verdict.
 ```
 
 Tên trial có dạng `<case>-<cách chạy>-<lượt>`.
+
+Mỗi mục trong `fixes` là một nguyên nhân gốc của một skill, và trang hiện các mục theo đúng thứ tự trong file.
+`config` là một cách chạy có skill.
+`trials` là các trial FAIL hoặc HARD FAIL của cách chạy đó mà nguyên nhân này giải thích, lấy từ batch hoặc từ `probe`.
+Một trial có thể nằm dưới hai nguyên nhân khác nhau, nhưng không được ghi hai lần cho cùng một nguyên nhân.
+`example` có thể bỏ trống, nhưng nếu có thì `quote` phải nằm nguyên văn trong câu trả lời của một trial đã ghi ở `trials`.
+`publish` từ chối file có mục sai các điều trên, hoặc còn field cũ `what_to_fix`.
 
 ### 5.2. Xem trước
 

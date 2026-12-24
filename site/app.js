@@ -1,22 +1,21 @@
 "use strict";
-const STEPS = [
-  ["dac-ta", "Đặc tả nghiệp vụ", "Skill có nghĩa vụ gì?"],
-  ["do-phuc-tap", "Độ phức tạp", "Tình huống khác nhau ở đâu?"],
-  ["milestone", "Milestone và trách nhiệm", "Khi nào làm, dừng, chuyển giao?"],
-  ["tinh-huong", "Tình huống đánh giá", "Cần kiểm chứng điều gì?"],
-  ["bang-chung", "Bằng chứng", "Điều gì đã xảy ra?"],
-  ["ket-luan", "Kết luận", "Skill phù hợp tới đâu?"],
+const SECTIONS = [
+  ["ket-luan", "Kết luận", "Dùng được chưa, cần sửa gì?"],
+  ["bang-chung", "Bằng chứng", "AI làm sai ở đâu?"],
+  ["cach-cham", "Cách chấm", "Vì sao kết luận như vậy?"],
 ];
+const MEASURING = ["dac-ta", "tinh-huong", "milestone", "do-phuc-tap"];
 const PAGES = {
   "ket-luan": conclusion,
-  "bang-chung": evidence,
+  "bang-chung": (open) => (open.c ? trialPage(open) : errorsPage(open)),
+  "cach-cham": method,
   "dac-ta": spec,
   "do-phuc-tap": levels,
   "tinh-huong": cases,
   milestone,
   chay: () => P.own.live(),
 };
-const WITH_REPORT = ["ket-luan", "bang-chung", "milestone", "do-phuc-tap"];
+const WITH_REPORT = ["ket-luan", "bang-chung", "cach-cham"];
 const FIRST_TASK = "bao-gia";
 const V = { data: {}, branch: {}, at: {}, focus: null };
 
@@ -28,8 +27,10 @@ const loaded = new Map();
 const dataset = () => P.sets[current()] ?? null;
 const hasPage = (name) => Object.hasOwn(PAGES, name) && (name !== "chay" || Boolean(P.own?.live));
 
+const selfGraded = () => /^#tu-cham(-|$)/i.test(location.hash);
+
 function address() {
-  const hash = location.hash.slice(1).toLowerCase().replaceAll("_", "-");
+  const hash = selfGraded() ? "" : location.hash.slice(1).toLowerCase().replaceAll("_", "-");
   const [first, ...rest] = hash.split("/");
   if (!hash) return {};
   if (packs.some((one) => one.id === first)) return { pack: first, rest: rest.join("/") };
@@ -38,16 +39,24 @@ function address() {
 
 function trialAt(d, name) {
   const all = d ? d.ways.flatMap((way) => graded(d, way.id)) : [];
-  if (name !== "bang-chung") return all.find((x) => link(x) === to(name));
-  return ["h", "f", "u", "p"].map((v) => all.find((x) => verdictOf(x) === v)).find(Boolean);
+  return all.find((x) => link(x) === to(name));
 }
 
 function place() {
   const { rest } = address();
-  if (rest !== "bang-chung" && hasPage(rest)) return { page: rest };
+  const [name, part] = (rest ?? "").split("/");
+  if (name === "ket-luan" || name === "bang-chung") return { page: name, picked: part };
+  if (name === "cach-cham") return { page: name, fold: part };
+  if (hasPage(rest)) return { page: rest };
   const x = trialAt(dataset(), rest);
-  if (x || rest === "bang-chung") return { page: "bang-chung", ...x };
-  return { page: "ket-luan" };
+  return x ? { page: "bang-chung", ...x } : { page: "ket-luan" };
+}
+
+function openWay({ page, picked, way }) {
+  const d = dataset();
+  if (!d || (page !== "ket-luan" && page !== "bang-chung")) return undefined;
+  if (way) return d.ways.find((one) => one.id === way);
+  return page === "ket-luan" ? cardWay(d, picked) : evidenceWay(d, picked);
 }
 
 function followTrial() {
@@ -61,10 +70,13 @@ function drawShell(open) {
   document.body.className = P ? "" : "start";
   document.title = P ? `${P.view.title} - Đánh giá skill` : "Đánh giá skill";
   if (!P) return;
-  const here = (page) => (open.page === page ? ' aria-current="page"' : "");
-  const step = ([id, name, question], i) => `<a href="${to(id)}"${here(id)}><i>${i + 1}</i><span><b>${name}</b><small>${question}</small></span></a>`;
+  const marked = MEASURING.includes(open.page) ? "cach-cham" : open.page;
+  const here = (page) => (marked === page ? ' aria-current="page"' : "");
+  const way = openWay(open);
+  const carried = (page) => (way && (page === "bang-chung" || (page === "ket-luan" && !way.base)) ? `${page}/${way.id}` : page);
+  const section = ([id, name, question]) => `<a href="${to(carried(id))}"${here(id)}><b>${name}</b><small>${question}</small></a>`;
   $("side").innerHTML = `<a class="brand" href="#"><span>Đánh giá skill</span></a><p class="what"><b>${esc(P.view.title)}</b><a class="small" href="#">Đổi nghiệp vụ</a></p>
-    ${P.own?.live ? `<a class="run" href="${to("chay")}"${here("chay")}>Chạy skill của bạn</a>` : ""}<nav aria-label="Sáu bước đánh giá">${STEPS.map(step).join("")}</nav>`;
+    ${P.own?.live ? `<a class="run" href="${to("chay")}"${here("chay")}>Chạy skill của bạn</a>` : ""}<nav aria-label="Các phần">${SECTIONS.map(section).join("")}</nav>`;
   const names = { [PUBLISHED]: P.sets[PUBLISHED]?.meta.sample_note ? "Dữ liệu mẫu" : "Kết quả công bố", [TRIED]: "Chạy thử", [YOURS]: "Lần chạy của bạn" };
   const offered = [PUBLISHED, ...(P.sets[TRIED] ? [TRIED] : []), ...(P.own?.live ? [YOURS] : [])];
   const choice = (one) => `<button data-do="data" data-v="${one}" aria-pressed="${current() === one}"${one === YOURS && !P.sets[one] ? ' disabled title="Chưa có lần chạy nào"' : ""}>${names[one]}</button>`;
@@ -72,17 +84,29 @@ function drawShell(open) {
   const copying = dataset() && WITH_REPORT.includes(open.page) ? '<button class="btn" data-do="report">Chép báo cáo</button>' : "";
   $("top").innerHTML = choices + copying;
   $("top").hidden = !choices && !copying;
-  const nav = document.querySelector("#side nav");
-  const now = nav.querySelector("[aria-current]");
-  if (now) nav.scrollLeft += now.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
 }
 
 function draw() {
   const open = P ? place() : {};
   drawShell(open);
   $("main").innerHTML = P ? PAGES[open.page](open) : home();
-  if (open.page === "bang-chung") highlightEvidence(open);
+  highlightEvidence(open);
 }
+
+function reveal() {
+  const { fold: id } = P ? place() : {};
+  const found = id ? $(id) : null;
+  if (!found?.matches(".fold")) return;
+  found.open = true;
+  found.scrollIntoView({ block: "start" });
+  found.querySelector("summary").focus({ preventScroll: true });
+}
+
+const shownPage = () => {
+  if (!P) return "";
+  const { page, c } = place();
+  return `${P.id}/${page}${c ? "/trial" : ""}`;
+};
 
 function redraw(focus) {
   const top = $("app").scrollTop;
@@ -93,11 +117,10 @@ function redraw(focus) {
 
 const CHANGES = {
   data: (value) => {
+    const { page, way } = place();
     V.data[P.id] = value;
     V.focus = null;
-    const { rest } = address();
-    const { page } = place();
-    if (rest !== page) history.replaceState(null, "", to(page));
+    if (address().rest.split("/")[0] !== page) history.replaceState(null, "", to(way ? `${page}/${way}` : page));
   },
   branch: (value) => {
     V.branch[P.id] = value;
@@ -114,11 +137,6 @@ const ACTIONS = {
       () => toast("Đã chép báo cáo"),
       () => toast("Trình duyệt không cho chép"),
     );
-  },
-  open: (value) => {
-    $(value).open = true;
-    $(value).scrollIntoView({ block: "start" });
-    document.querySelector(`#${value} summary`).focus({ preventScroll: true });
   },
   focus: (value) => {
     const open = place();
@@ -169,7 +187,12 @@ async function enter() {
 
 async function onHash() {
   const top = $("app").scrollTop;
-  const held = document.activeElement?.id === "which" ? "#which" : ".ways [aria-current]";
+  const held = document.activeElement?.id === "which" ? "#which" : ".ways [aria-current], .picker [aria-current]";
+  if (selfGraded()) {
+    P = null;
+    last = null;
+    return;
+  }
   try {
     if (!(await enter())) return;
   } catch (error) {
@@ -178,7 +201,7 @@ async function onHash() {
   }
   V.focus = null;
   draw();
-  const page = P ? `${P.id}/${place().page}` : "";
+  const page = shownPage();
   if (page === last) {
     $("app").scrollTop = top;
     document.querySelector(held)?.focus({ preventScroll: true });
@@ -188,6 +211,7 @@ async function onHash() {
     document.querySelector("h1")?.focus({ preventScroll: true });
   }
   last = page;
+  reveal();
   P?.own?.connect?.();
 }
 
@@ -196,15 +220,18 @@ async function boot() {
     packs = await readJson("packs");
     await enter();
   } catch (error) {
-    failure(error);
+    if (!selfGraded()) failure(error);
+    else addEventListener("hashchange", () => selfGraded() || location.reload());
     return;
   }
-  last = P ? `${P.id}/${place().page}` : "";
+  last = selfGraded() ? null : shownPage();
   document.addEventListener("click", onClick);
   document.addEventListener("input", ({ target }) => P?.own?.input?.(target));
   document.addEventListener("change", onChange);
   addEventListener("hashchange", onHash);
+  if (selfGraded()) return;
   draw();
+  reveal();
   P?.own?.connect?.();
 }
 boot();

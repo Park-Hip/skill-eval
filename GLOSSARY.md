@@ -40,7 +40,9 @@ Dừng lại để hỏi đúng lúc là hoàn thành, không phải lỗi.
 _Avoid_: Outcome, trạng thái
 
 **Độ phức tạp**:
-Mức Dễ, Vừa hoặc Khó của một case, lấy mức cao nhất trong năm chiều, và đặt trước khi chạy.
+Mức Dễ, Vừa hoặc Khó của một tình huống, đặt trước khi chạy và không dựa vào việc skill làm tốt hay kém.
+Trong các gói viết tay, đó là mức cao nhất trong năm chiều.
+Trong phần mentor tự chấm, mỗi tình huống có thẳng một mức và một câu nói vì sao.
 _Avoid_: Rủi ro, độ khó chung
 
 **Đáp án chuẩn (Oracle)**:
@@ -104,7 +106,7 @@ _Avoid_: Log, transcript
 
 **Tiêu chí**:
 Một điều được chấm riêng cho từng trial, có cách chấm, mức ảnh hưởng và các milestone mà nó xác nhận.
-_Avoid_: Metric, rule, điểm
+_Avoid_: Metric, rule, điểm (là con số tính từ các tiêu chí, không phải bản thân tiêu chí)
 
 **Cách chấm**:
 Ai chấm một tiêu chí: `code`, `fact`, `judge`, hoặc `own` là phần chấm riêng của gói.
@@ -146,8 +148,43 @@ _Avoid_: Trial, case, đáp án chuẩn
 
 **Verdict**:
 Kết quả cuối của một trial: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
-_Avoid_: Score, điểm
+_Avoid_: Score, điểm (Verdict là một trong bốn mức, không phải con số)
 
 **Kết luận**:
 Nhận định duy nhất cho một skill sau cả batch: Chưa nên dùng, Cần sửa, Chưa kết luận được hoặc Phù hợp trong phạm vi đã thử.
-_Avoid_: Verdict, xếp hạng, điểm tổng
+_Avoid_: Verdict, xếp hạng, điểm tổng (v0.3 không có điểm; điểm của v0.4 đứng cạnh Kết luận và không thay nó)
+
+## Tự chấm (v0.4)
+
+Phần này là của trang mentor tự chấm.
+Gói của v0.2 và v0.3 không có điểm và không có mức Một phần.
+
+**Bài chấm**:
+Mọi thứ của một lần mentor tự đánh giá một công việc: skill, contract, milestone, tình huống, tiêu chí và các lần chạy.
+_Avoid_: Dự án, project, gói
+
+**Thước đo**:
+Contract, milestone, tiêu chí và tình huống mà mentor đã duyệt, dùng để chấm mọi lượt.
+_Avoid_: Rubric, bộ đề
+
+**Điểm**:
+Con số từ 0 đến 100 do code tính từ các mức đã chấm, luôn đứng cạnh Kết luận và không làm đổi Kết luận.
+_Avoid_: Verdict, xếp hạng
+
+**Một phần**:
+Mức giữa đạt và trượt, chỉ có khi tiêu chí đếm được, đáng nửa số điểm.
+Tiêu chí bắt buộc mới đạt một phần thì lượt vẫn chưa đạt.
+_Avoid_: Gần đạt, PARTIAL
+
+**Nên có**:
+Mức ảnh hưởng mà trượt thì mất điểm nhưng lượt vẫn có thể đạt.
+_Avoid_: Chỉ theo dõi, tùy chọn
+
+**Chạy thật**:
+Lần chạy dùng để kết luận, chỉ bắt đầu được khi mentor đã duyệt đặc tả, milestone và tình huống.
+Sửa thước đo, skill hay model sau đó thì phải chạy thật lại từ đầu.
+_Avoid_: Chạy chính thức, batch
+
+**Skill A và B**:
+Hai skill cùng làm một việc được so trên cùng một thước đo, không bao giờ ở chung một lượt.
+_Avoid_: Skill 1 và 2, config
