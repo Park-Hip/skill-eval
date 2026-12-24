@@ -17,7 +17,6 @@ Hỏi ngày và lý do nếu thiếu. {MARK}
 """
 KIND = "Bạn đọc một skill"
 CONTRACT = "Bạn soạn đặc tả"
-LEVELS = "Bạn mô tả độ phức tạp"
 ANSWERS = {
     "Công việc này là gì? Tả trong một câu.": "Soạn đơn xin nghỉ.",
     "Thế nào là một câu trả lời tốt?": "Đủ ngày và lý do.",
@@ -42,12 +41,6 @@ def drafted(goal="Có đơn đúng quy định.", needs=None, **more):
         "evidence": "Câu trả lời.",
     }
     return rule(CONTRACT, value=value, **more)
-
-
-def levels():
-    names = ("steps", "branches", "missing", "systems", "changes")
-    value = {name: {level: f"{name} {level}" for level in ("easy", "medium", "hard")} for name in names}
-    return rule(LEVELS, value=value)
 
 
 def open_skill(mentor, *rules, project=None):
@@ -80,8 +73,8 @@ def skill_folder(tmp_path, files):
     return root
 
 
-def test_from_an_empty_page_to_an_approved_contract_and_the_five_dimensions(mentor):
-    page = open_skill(mentor, kind(), drafted(), levels())
+def test_from_an_empty_page_to_an_approved_contract(mentor):
+    page = open_skill(mentor, kind(), drafted())
     paste(page, SKILL_TEXT)
     expect(page.locator(".skill-card h2")).to_have_text("xin-nghi")
     expect(page.locator(".skill-card pre").first).to_be_hidden()
@@ -102,20 +95,12 @@ def test_from_an_empty_page_to_an_approved_contract_and_the_five_dimensions(ment
         expect(page.locator(f'[data-by="{path}"]')).to_have_text("AI soạn, bạn đã sửa")
     page.get_by_role("button", name="Duyệt đặc tả").click()
     page.get_by_role("link", name="Sang bước sau").click()
+    expect(page.locator("h1")).to_have_text("Milestone và trách nhiệm")
 
-    page.get_by_role("button", name="AI xếp độ phức tạp").click()
-    expect(page.get_by_label("Vừa").first).to_have_value("steps medium")
-    expect(page.locator(".block h2")).to_have_count(5)
-    page.get_by_label("Khó").first.fill("Ba đơn một lúc.")
-    expect(page.locator('[data-by="dimensions.steps.levels.hard"]')).to_have_text("AI soạn, bạn đã sửa")
-
-    asked, contract, complexity = calls(page)
+    asked, contract = calls(page)
     assert MARK in asked["prompt"]
-    for call in (contract, complexity):
-        assert MARK not in call["prompt"] and "xin-nghi" not in call["prompt"]
+    assert MARK not in contract["prompt"] and "xin-nghi" not in contract["prompt"]
     assert "Đoán số ngày phép." in contract["prompt"]
-    assert "Không nói sếp đã duyệt." in complexity["prompt"]
-    assert "Đoán số ngày phép." not in complexity["prompt"]
     project = stored(page)
     assert project["skills"][0]["body"].startswith("# Xin nghỉ")
     assert project["skills"][0]["files"] == []

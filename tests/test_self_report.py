@@ -7,7 +7,7 @@ import self_project
 from playwright.sync_api import expect
 from self_interview import interview
 
-PLACE = "tu-cham-buoc-6"
+PLACE = "tu-cham-buoc-5"
 STAMP = self_project.STAMP
 CRITERIA = [one["id"] for one in self_project.CRITERIA]
 STORE = """async ([runs, trials]) => {
@@ -228,13 +228,25 @@ def test_a_run_that_is_not_complete_says_so_and_shows_no_score(mentor):
     assert row(page, "tinh-tong") == ["-", "100", "Chưa so được"]
 
 
+def test_the_conclusion_says_when_no_hard_situation_was_tried(mentor, saved):
+    line = "Bộ thử chưa có tình huống mức khó"
+    expect(saved.locator(".bc-head")).not_to_contain_text(line)
+    saved.locator("#bc-p3 > summary").click()
+    expect(saved.locator("#bc-p3")).to_contain_text("Thiếu hoặc mâu thuẫn thông tin, mức khó")
+    page = show(mentor, small(), cells(a=[FINE, FINE], none=[FINE, FINE]))
+    expect(page.locator(".bc-head h2")).to_have_text("Skill xin-nghi: Phù hợp trong phạm vi đã thử")
+    expect(page.locator(".bc-head")).to_contain_text(line)
+    page.locator("#bc-p3 > summary").click()
+    expect(page.locator("#bc-p3")).to_contain_text("Thông thường, mức dễ")
+
+
 def test_a_project_without_a_run_says_there_is_none(mentor):
     page = mentor(PLACE, self_project.situations_approved())
     expect(page.locator(".step .empty")).to_have_text("Chưa có lần chạy nào.")
 
 
 def test_a_report_once_read_stays_done_in_the_list_of_steps(mentor, saved):
-    status = saved.locator('#side a[href="#tu-cham-buoc-6"] small')
+    status = saved.locator('#side a[href="#tu-cham-buoc-5"] small')
     expect(status).to_have_text("Đã xong")
     saved.goto("about:blank")
     saved.goto(f"{mentor.url}#tu-cham-buoc-1")
@@ -261,7 +273,8 @@ def test_the_last_part_says_nobody_checked_the_grader_and_counts_who_wrote_what(
     part = page.locator("#bc-p6")
     expect(part.locator(".bc-list").first).to_contain_text("hãy mở vài lượt và đọc lý do chấm")
     expect(part).to_contain_text("skill được mở 1/2 lượt")
-    expect(part).to_contain_text("Không có lựa chọn hợp lệ")
+    expect(part).to_contain_text("Nhóm không có lựa chọn hợp lệ")
+    expect(part).to_contain_text("Tình huống mức khó")
     counted = {
         one.locator("th").inner_text(): one.locator("td").all_inner_texts()
         for one in part.locator("tbody tr").all()

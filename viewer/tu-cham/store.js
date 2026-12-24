@@ -1,4 +1,4 @@
-import { upgraded } from "./project.js";
+import { upgraded, withLevel } from "./project.js";
 
 const NAME = "skill-eval-tu-cham";
 const KEYS = { projects: ["id"], runs: ["id"], trials: ["run", "id"] };
@@ -107,12 +107,15 @@ export async function createRun(fields) {
   return run;
 }
 
-export const readRun = (id) => get("runs", id);
+const readable = (run) =>
+  run?.frozen ? { ...run, frozen: { ...run.frozen, situations: run.frozen.situations.map(withLevel) } } : run;
+
+export const readRun = async (id) => readable(await get("runs", id));
 export const updateRun = (run) => put("runs", run);
 
 export async function listRuns(project) {
   const found = await list("runs", { index: "project", range: () => IDBKeyRange.only(project), matches: (run) => run.project === project });
-  return found.sort((a, b) => a.started_at.localeCompare(b.started_at));
+  return found.map(readable).sort((a, b) => a.started_at.localeCompare(b.started_at));
 }
 
 export const readTrials = (run) =>

@@ -3,7 +3,6 @@ import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitin
 import { PARTS, RUN, approve, editByMentor, emptyProject, markChanged, valueAt } from "./project.js";
 import report from "./report.js";
 import * as store from "./store.js";
-import complexity from "./steps/complexity.js";
 import contract from "./steps/contract.js";
 import criteria from "./steps/criteria.js";
 import fix from "./steps/fix.js";
@@ -15,13 +14,12 @@ import skill from "./steps/skill.js";
 const PAGES = [
   { route: "tu-cham-skill", name: "Skill của bạn", intro: "Đưa lên skill bạn muốn chấm.", steps: [skill] },
   { route: "tu-cham-buoc-1", name: "Đặc tả nghiệp vụ", intro: "Ghi công việc này đòi hỏi gì, để chấm theo đó.", part: "contract", steps: [contract] },
-  { route: "tu-cham-buoc-2", name: "Độ phức tạp", intro: "Xem công việc này khó ở đâu.", steps: [complexity] },
-  { route: "tu-cham-buoc-3", name: "Milestone và trách nhiệm", intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
-  { route: "tu-cham-buoc-4", name: "Tình huống", intro: "Chốt tình huống thử và đáp án trước khi chạy.", part: "situations", steps: [situations] },
-  { route: "tu-cham-buoc-5", name: "Bằng chứng và năm lớp", intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
-  { route: "tu-cham-buoc-6", name: "Kết luận và cải tiến", intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
+  { route: "tu-cham-buoc-2", name: "Milestone và trách nhiệm", intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
+  { route: "tu-cham-buoc-3", name: "Độ phức tạp và tình huống", intro: "Chốt tình huống thử, mức khó và đáp án trước khi chạy.", part: "situations", steps: [situations] },
+  { route: "tu-cham-buoc-4", name: "Bằng chứng và năm lớp", intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
+  { route: "tu-cham-buoc-5", name: "Kết luận và cải tiến", intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
 ];
-const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-6])(?:-(.*))?)?$/i;
+const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-5])(?:-(.*))?)?$/i;
 const PAUSE = 300;
 const NO_AI = "Trang này chưa gọi được AI.";
 const SAY = { rate_limited: "Tài khoản của bạn đang chạm giới hạn sử dụng. Chờ một lúc rồi bấm lại." };

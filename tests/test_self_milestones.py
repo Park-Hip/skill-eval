@@ -100,7 +100,7 @@ def state(page):
 
 def test_a_draft_is_repaired_named_completed_and_approved(mentor, page):
     drafting(page)
-    mentor("tu-cham-buoc-3", self_project.contract_approved())
+    mentor("tu-cham-buoc-2", self_project.contract_approved())
     page.get_by_role("button", name="AI soạn bản nháp").click()
     expect(page.locator(".criteria-item")).to_have_count(5)
     expect(page.locator(".milestones-item")).to_have_count(2)
@@ -146,7 +146,7 @@ def test_the_last_criterion_of_a_milestone_cannot_go_unnoticed(mentor):
     project = self_project.milestones_approved()
     project["approved"]["milestones"] = None
     project["criteria"] = [one for one in project["criteria"] if one["id"] not in ("T5", "T8")]
-    page = mentor("tu-cham-buoc-3", project)
+    page = mentor("tu-cham-buoc-2", project)
     expect(approve(page)).to_be_enabled()
     opened(criterion(page, "Độ dài vừa phải")).get_by_role("button", name="Bỏ tiêu chí này").click()
     page.locator("dialog").get_by_role("button", name="Bỏ").click()
@@ -160,7 +160,7 @@ def test_the_last_criterion_of_a_milestone_cannot_go_unnoticed(mentor):
 def test_turning_a_criterion_into_a_ban_changes_the_grader_and_says_so(mentor):
     project = self_project.milestones_approved()
     project["criteria"][2]["levels"]["partial"] = "Đúng một trong hai ý."
-    page = mentor("tu-cham-buoc-3", project)
+    page = mentor("tu-cham-buoc-2", project)
     one = opened(criterion(page, "Kết thúc đúng cách"))
     one.get_by_label("Loại").focus()
     one.get_by_label("Loại").select_option("forbidden")
@@ -183,7 +183,7 @@ def test_turning_a_criterion_into_a_ban_changes_the_grader_and_says_so(mentor):
 def test_every_check_has_its_values_and_can_be_tried(mentor):
     project = self_project.milestones_approved()
     project["approved"]["milestones"] = None
-    page = mentor("tu-cham-buoc-3", project)
+    page = mentor("tu-cham-buoc-2", project)
     one = opened(criterion(page, "Độ dài vừa phải"))
     tried = one.locator("[data-tried]")
     one.get_by_label("Ít nhất").fill("3")
@@ -216,7 +216,7 @@ def test_every_check_has_its_values_and_can_be_tried(mentor):
 
 
 def test_an_ending_that_goes_leaves_nothing_without_an_ending(mentor):
-    page = mentor("tu-cham-buoc-3", self_project.milestones_approved())
+    page = mentor("tu-cham-buoc-2", self_project.milestones_approved())
     page.get_by_role("button", name="Bỏ cách kết thúc Soạn đơn hoàn chỉnh").click()
     page.locator("dialog").get_by_role("button", name="Bỏ").click()
     expect(page.get_by_label(re.compile(r"^Cách kết thúc \d+$"))).to_have_count(3)
@@ -237,7 +237,7 @@ def test_drafting_again_keeps_what_the_mentor_wrote(mentor, page):
     drafting(page)
     project = self_project.milestones_approved()
     project["written"]["criteria.T3.name"] = "ai_edited"
-    mentor("tu-cham-buoc-3", project)
+    mentor("tu-cham-buoc-2", project)
     page.get_by_role("button", name="AI soạn lại tiêu chí").click()
     page.locator("dialog").get_by_role("button", name="Giữ phần của tôi").click()
     expect(criterion(page, "Giọng lịch sự")).to_have_count(1)
@@ -255,7 +255,7 @@ def test_drafting_again_keeps_what_the_mentor_wrote(mentor, page):
 
 def test_drafting_milestones_again_keeps_the_links_of_the_same_names(mentor, page):
     drafting(page)
-    mentor("tu-cham-buoc-3", self_project.contract_approved())
+    mentor("tu-cham-buoc-2", self_project.contract_approved())
     page.get_by_role("button", name="AI soạn bản nháp").click()
     expect(page.locator(".criteria-item")).to_have_count(5)
     page.evaluate(
@@ -271,7 +271,7 @@ def test_drafting_milestones_again_keeps_the_links_of_the_same_names(mentor, pag
 
 def test_a_failed_draft_says_so_and_changes_nothing(mentor, page):
     drafting(page, self_claude.rule(FRAME, error="rate_limited", times=1))
-    mentor("tu-cham-buoc-3", self_project.contract_approved())
+    mentor("tu-cham-buoc-2", self_project.contract_approved())
     page.get_by_role("button", name="AI soạn bản nháp").click()
     expect(page.locator(".err")).to_contain_text("giới hạn sử dụng")
     expect(page.locator(".criteria-item")).to_have_count(0)
@@ -289,7 +289,7 @@ def test_an_edited_contract_takes_the_approval_of_the_milestones(mentor):
 def test_one_milestone_and_its_criteria_read_on_a_phone(mentor):
     project = self_project.milestones_approved()
     project["milestones"][0]["name"] = "Một milestone có tên rất dài để thử xuống dòng trên điện thoại"
-    page = mentor("tu-cham-buoc-3", project)
+    page = mentor("tu-cham-buoc-2", project)
     page.set_viewport_size({"width": 375, "height": 812})
     opened(milestone(page, "Một milestone"))
     for name in ("Đơn đủ các mục", "Độ dài vừa phải", "Chi tiết lấy từ dữ liệu"):
@@ -303,7 +303,7 @@ def test_one_milestone_and_its_criteria_read_on_a_phone(mentor):
 
 
 def test_a_check_of_a_locked_project_asks_and_goes_back_when_refused(mentor):
-    page = mentor("tu-cham-buoc-3", self_project.locked())
+    page = mentor("tu-cham-buoc-2", self_project.locked())
     most = opened(criterion(page, "Độ dài vừa phải")).get_by_label("Nhiều nhất")
     most.press("End")
     page.keyboard.type("0")

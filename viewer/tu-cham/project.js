@@ -1,7 +1,9 @@
-const VERSION = 2;
+const VERSION = 3;
 export const PARTS = ["contract", "milestones", "situations"];
 export const RUN = "run";
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
+
+export const LEVELS = { easy: "Dễ", medium: "Vừa", hard: "Khó" };
 
 export const MODELS = {
   "claude-haiku-5-5": "Haiku 5.5",
@@ -36,7 +38,6 @@ export function emptyProject(name) {
     skills: [],
     interview: { job: "", good: "", mistakes: "", never: "" },
     contract: { goal: "", input: "", output: "", requirements: [], exceptions: "", duties: "", evidence: "" },
-    dimensions: [],
     endings: [],
     milestones: [],
     criteria: [],
@@ -49,14 +50,38 @@ export function emptyProject(name) {
   };
 }
 
-export function upgraded(project) {
-  if (project.version === VERSION) return project;
+const DIMENSIONS = {
+  steps: "số bước",
+  branches: "nhánh và phụ thuộc",
+  missing: "thông tin thiếu",
+  systems: "số hệ thống",
+  changes: "biến động trạng thái",
+};
+
+export function withLevel(situation) {
+  if (!situation.complexity) return situation;
+  const { complexity, ...rest } = situation;
+  const level = Object.keys(LEVELS).findLast((one) => Object.values(complexity).includes(one)) ?? "easy";
+  const reasons = Object.keys(DIMENSIONS).filter((name) => complexity[name] === level);
+  const why = level === "easy" ? "" : `Khó ở: ${reasons.map((name) => DIMENSIONS[name]).join(", ")}.`;
+  return { ...rest, level, level_why: why };
+}
+
+function withoutPilot(project) {
   for (const { id } of project.situations.filter((one) => one.use === "tune")) removeItem(project, "situations", id);
   for (const one of project.situations) delete one.use;
   delete project.pilot;
   delete project.approved.ruler;
   delete project.lapsed?.ruler;
-  return Object.assign(project, { version: VERSION, locked: null, ran: null });
+  Object.assign(project, { locked: null, ran: null });
+}
+
+export function upgraded(project) {
+  if (project.version === VERSION) return project;
+  if (project.version === 1) withoutPilot(project);
+  delete project.dimensions;
+  for (const path of within(project, "dimensions")) delete project.written[path];
+  return Object.assign(project, { version: VERSION, situations: project.situations.map(withLevel) });
 }
 
 export const partOf = (path) => PART_OF[path.split(".")[0]] ?? null;

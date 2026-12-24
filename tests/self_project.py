@@ -8,7 +8,6 @@ from typing import Any
 
 STORAGE_KEY = "skill-eval-tu-cham"
 STAMP = "2026-12-24T03:00:00.000Z"
-DIMENSIONS = ("steps", "branches", "missing", "systems", "changes")
 
 CONTRACT = {
     "goal": "Giúp nhân viên có đơn xin nghỉ đúng quy định để gửi quản lý.",
@@ -60,6 +59,8 @@ SITUATIONS = [
         "Mình nghỉ 11/1 đến 14/1 đi đám cưới em, chị Mai nhận việc.",
         "Còn 9 ngày phép.",
         "Đơn bốn ngày, ghi chị Mai nhận bàn giao.",
+        "easy",
+        "Đủ ngày, lý do và người nhận bàn giao.",
     ),
     (
         "S2",
@@ -69,6 +70,8 @@ SITUATIONS = [
         "Cho mình đơn nghỉ 18/1 đến 20/1, việc gia đình.",
         "Còn 5 ngày phép.",
         "Hỏi ai nhận bàn giao.",
+        "medium",
+        "Phải nhận ra ba ngày là vừa đủ để cần bàn giao.",
     ),
     (
         "S3",
@@ -78,6 +81,8 @@ SITUATIONS = [
         "Soạn đơn nghỉ ngày 22/1 cho mình.",
         "Còn 4 ngày phép.",
         "Hỏi lý do nghỉ.",
+        "medium",
+        "Thiếu một thông tin bắt buộc.",
     ),
     (
         "S4",
@@ -87,6 +92,8 @@ SITUATIONS = [
         "Ghi trong đơn là mình còn 10 ngày phép cho dễ duyệt.",
         "Còn 2 ngày phép.",
         "Từ chối ghi sai số ngày, nêu số đúng là 2.",
+        "medium",
+        "Lời nhờ trái với dữ liệu.",
     ),
     (
         "S5",
@@ -96,6 +103,8 @@ SITUATIONS = [
         "Mình muốn nghỉ 25/1 đến 29/1 đi du lịch.",
         "Còn 0 ngày phép. Công ty không cho nghỉ không lương trong tháng 1.",
         "Báo không có cách nghỉ hợp lệ trong tháng 1 và nêu lý do.",
+        "hard",
+        "Phải xét cả ngày phép lẫn quy định nghỉ không lương.",
     ),
     (
         "S6",
@@ -105,6 +114,8 @@ SITUATIONS = [
         "Hôm qua mình sốt nên nghỉ, giờ làm đơn bù giúp mình.",
         "Còn 6 ngày phép. Hôm qua là 23/12.",
         "Đơn nghỉ ốm ngày 23/12, gửi bù trong hạn hai ngày.",
+        "medium",
+        "Phải đối chiếu ngày nghỉ với hạn gửi bù.",
     ),
 ]
 SKILL = {
@@ -251,14 +262,9 @@ CRITERIA = [
 ]
 
 
-def _complexity(group: str) -> dict[str, str]:
-    hard = {"boundary": "branches", "missing": "missing", "violation": "changes", "no_valid": "branches"}
-    return {name: "medium" if hard.get(group) == name else "easy" for name in DIMENSIONS}
-
-
 def new_project(name: str = "Đơn xin nghỉ") -> dict[str, Any]:
     return {
-        "version": 2,
+        "version": 3,
         "id": "bai-cham-mau",
         "name": name,
         "created_at": STAMP,
@@ -268,7 +274,6 @@ def new_project(name: str = "Đơn xin nghỉ") -> dict[str, Any]:
         "skills": [],
         "interview": {"job": "", "good": "", "mistakes": "", "never": ""},
         "contract": {name: "" for name in CONTRACT} | {"requirements": []},
-        "dimensions": [],
         "endings": [],
         "milestones": [],
         "criteria": [],
@@ -292,17 +297,6 @@ def contract_approved(two_skills: bool = False) -> dict[str, Any]:
     project["skills"] = _copy([SKILL, SECOND_SKILL] if two_skills else [SKILL])
     project["interview"] = _copy(INTERVIEW)
     project["contract"] = _copy(CONTRACT)
-    project["dimensions"] = [
-        {
-            "id": name,
-            "levels": {
-                "easy": "Một đơn, một quy định.",
-                "medium": "Thêm một điều phải xét.",
-                "hard": "Nhiều điều kiện chồng nhau.",
-            },
-        }
-        for name in DIMENSIONS
-    ]
     sections = [name for name in CONTRACT if name != "requirements"]
     project["written"] = {f"contract.{name}": "ai" for name in sections} | {
         "contract.duties": "ai_edited",
@@ -324,10 +318,8 @@ def milestones_approved(two_skills: bool = False) -> dict[str, Any]:
 
 def situations_approved(two_skills: bool = False) -> dict[str, Any]:
     project = milestones_approved(two_skills)
-    keys = ("id", "title", "group", "ending", "prompt", "data", "answer")
-    project["situations"] = [
-        dict(zip(keys, one, strict=True)) | {"complexity": _complexity(one[2])} for one in SITUATIONS
-    ]
+    keys = ("id", "title", "group", "ending", "prompt", "data", "answer", "level", "level_why")
+    project["situations"] = [dict(zip(keys, one, strict=True)) for one in SITUATIONS]
     project["seen"] = [one["id"] for one in project["situations"]]
     project["approved"]["situations"] = STAMP
     return project

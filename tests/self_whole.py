@@ -9,7 +9,6 @@ from playwright.sync_api import expect
 from self_claude import rule
 
 CONTRACT_DRAFT = "Bạn soạn đặc tả"
-COMPLEXITY = "Bạn mô tả độ phức tạp"
 FRAME = "Bạn soạn khung đánh giá"
 CRITERIA = "Bạn soạn bộ tiêu chí"
 SITUATIONS = "Bạn soạn tình huống"
@@ -104,7 +103,7 @@ def _criteria():
 def _situations():
     found = []
     real = 0
-    for key, title, group, ending, prompt, data, answer in self_project.SITUATIONS:
+    for key, title, group, ending, prompt, data, answer, level, why in self_project.SITUATIONS:
         asked = key in {one[0] for one in REAL}
         real += asked
         found.append(
@@ -117,7 +116,8 @@ def _situations():
                 "answer": answer,
                 "because": "Đặc tả đòi hỏi vậy.",
                 "group": group,
-                "levels": self_project._complexity(group),
+                "level": level,
+                "level_why": why,
             }
         )
     return {"situations": found}
@@ -130,21 +130,11 @@ def _contract():
     }
 
 
-def _levels():
-    one = {
-        "easy": "Một đơn, một quy định.",
-        "medium": "Thêm một điều phải xét.",
-        "hard": "Nhiều điều kiện chồng nhau.",
-    }
-    return dict.fromkeys(self_project.DIMENSIONS, one)
-
-
 def rules():
     opened = [["open_skill", {}]]
     return [
         rule(CLASSIFY, value={"kind": "text", "quote": "Xin nghỉ", "reason": "Chỉ cần viết chữ."}),
         rule(CONTRACT_DRAFT, value=_contract()),
-        rule(COMPLEXITY, value=_levels()),
         rule(FRAME, value=_frame()),
         rule(CRITERIA, value=_criteria()),
         rule(SITUATIONS, value=_situations()),
@@ -235,15 +225,6 @@ class Journey:
         self.seen("12-contract-approved")
         self.onward()
 
-    def complexity(self):
-        page = self.page
-        self.seen("20-complexity-empty")
-        self.button("AI xếp độ phức tạp").click()
-        expect(page.locator(".complexity-levels")).to_have_count(5)
-        self.seen("21-complexity-drafted")
-        self.reopen(".complexity-levels")
-        self.onward()
-
     def milestones(self):
         page = self.page
         self.seen("30-milestones-empty")
@@ -287,7 +268,7 @@ class Journey:
         expect(page.locator(".run-done b")).to_have_text(f"Đã chạy xong {trials} lượt.", timeout=60_000)
         self.seen("61-run-done")
         self.reopen(".run-done")
-        page.get_by_role("link", name="Đọc kết luận ở bước 6").click()
+        page.get_by_role("link", name="Đọc kết luận ở bước 5").click()
 
     def report(self):
         page = self.page
@@ -333,7 +314,6 @@ class Journey:
         self.create()
         self.skill()
         self.contract()
-        self.complexity()
         self.milestones()
         self.situations()
         self.run()

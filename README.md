@@ -25,7 +25,9 @@ Phần mentor tự chấm skill của mình (v0.4) thì có thêm điểm số, 
 ## Mentor tự chấm skill
 
 Đây là phần của v0.4: bạn đưa skill của mình lên, duyệt cách chấm, chạy, rồi đọc báo cáo ngay trên trang.
-Trang đi theo sáu bước: đặc tả nghiệp vụ, độ phức tạp, milestone và trách nhiệm, tình huống, bằng chứng và năm lớp, kết luận và cải tiến.
+Trang có năm bước: đặc tả nghiệp vụ, milestone và trách nhiệm, độ phức tạp và tình huống, bằng chứng và năm lớp, kết luận và cải tiến.
+Độ phức tạp là một mức Dễ, Vừa hoặc Khó gắn với từng tình huống, kèm một câu nói vì sao.
+AI được yêu cầu soạn đủ ba mức, thiếu mức nào thì trang nhắc và báo cáo ghi lại.
 AI soạn nháp, còn bạn đọc, sửa và duyệt ba phần: đặc tả, milestone và tình huống.
 Thiếu một phần duyệt thì không chạy thật được.
 Duyệt xong là chạy thật được luôn, và sửa gì sau đó thì phải chạy lại từ đầu.
@@ -45,7 +47,7 @@ Số dưới đây lấy từ phép ước tính `estimate()` trong `viewer/tu-c
 
 | Việc | Một skill | Hai skill |
 |-|-|-|
-| Đọc skill và soạn nháp các bước 1 đến 4 | khoảng 6 | khoảng 7 |
+| Đọc skill và soạn nháp các bước 1 đến 3 | khoảng 5 | khoảng 6 |
 | Chạy thật | 36 lượt, khoảng 252 | 54 lượt, khoảng 378 |
 | Sửa skill rồi chạy lại | 36 lượt, khoảng 252 | 36 lượt, khoảng 252 |
 
@@ -88,7 +90,7 @@ uv run python tests/preview.py
 ```
 
 Mở địa chỉ lệnh in ra, thêm `#tu-cham` vào cuối.
-Ở đây không có AI, nên để đi hết sáu bước hãy dùng test: `uv run pytest tests/test_self_whole.py` chạy cả hành trình với một Claude giả.
+Ở đây không có AI, nên để đi hết năm bước hãy dùng test: `uv run pytest tests/test_self_whole.py` chạy cả hành trình với một Claude giả.
 
 ## Cách chấm các gói (v0.3)
 

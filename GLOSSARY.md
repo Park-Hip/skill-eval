@@ -40,7 +40,9 @@ Dừng lại để hỏi đúng lúc là hoàn thành, không phải lỗi.
 _Avoid_: Outcome, trạng thái
 
 **Độ phức tạp**:
-Mức Dễ, Vừa hoặc Khó của một case, lấy mức cao nhất trong năm chiều, và đặt trước khi chạy.
+Mức Dễ, Vừa hoặc Khó của một tình huống, đặt trước khi chạy và không dựa vào việc skill làm tốt hay kém.
+Trong các gói viết tay, đó là mức cao nhất trong năm chiều.
+Trong phần mentor tự chấm, mỗi tình huống có thẳng một mức và một câu nói vì sao.
 _Avoid_: Rủi ro, độ khó chung
 
 **Đáp án chuẩn (Oracle)**:

@@ -6,7 +6,7 @@ import self_project
 from playwright.sync_api import expect
 from self_claude import calls, rule
 
-PLACE = "tu-cham-buoc-5"
+PLACE = "tu-cham-buoc-4"
 ANSWER = "Bạn là trợ lý."
 FACT = "phạm điều cấm dưới đây"
 JUDGE = "Bạn là người chấm độc lập."
@@ -91,7 +91,7 @@ def test_one_skill_runs_36_trials_and_the_estimate_is_the_number_of_calls(mentor
     assert {trial["opened"] for trial in trials if trial["way"] == "none"} == {None}
     assert {trial["opened"] for trial in trials if trial["way"] == "a"} == {False}
     assert all(sorted(trial["marks"]) == [f"T{n}" for n in (1, 2, 3, 4, 5, 6, 7, 8)] for trial in trials[:2])
-    page.get_by_role("link", name="Đọc kết luận ở bước 6").click()
+    page.get_by_role("link", name="Đọc kết luận ở bước 5").click()
     expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")
 
 
@@ -183,7 +183,7 @@ def test_the_screen_shows_progress_but_no_result_while_running(mentor, page):
     main = page.locator("#main").inner_text()
     assert not re.search(r"Điểm|Đạt|Trượt|lỗi|Phạm", main.split("Chạy thật", 1)[1])
     page.locator("#side nav a").filter(has_text="Tình huống").click()
-    expect(page.locator("h1")).to_have_text("Tình huống")
+    expect(page.locator("h1")).to_have_text("Độ phức tạp và tình huống")
     seen = len(calls(page))
     page.wait_for_function(f"fake.calls.length > {seen + 5}")
     page.locator("#side nav a").filter(has_text="Bằng chứng").click()
@@ -454,7 +454,7 @@ def test_an_edit_after_the_run_unlocks_and_asks_for_a_new_run(mentor, page):
     expect(page.locator("#main")).to_contain_text("Bài chấm đã đổi sau lần chạy trước")
     expect(page.locator(".run-offer")).to_contain_text("36 lượt")
     expect(page.get_by_role("button", name="Chạy thật")).to_be_enabled()
-    page.goto(f"{mentor.url}#tu-cham-buoc-6")
+    page.goto(f"{mentor.url}#tu-cham-buoc-5")
     expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
 
 

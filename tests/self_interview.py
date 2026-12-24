@@ -122,10 +122,6 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
             "duties": "",
             "evidence": "",
         },
-        "dimensions": [
-            {"id": one["id"], "levels": dict(zip(("easy", "medium", "hard"), one["levels"], strict=True))}
-            for one in pack["dimensions"]
-        ],
         "endings": [{"id": id, "name": named[ending]["name"]} for (ending, _), id in endings.items()],
         "milestones": [
             {
@@ -150,7 +146,8 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
                 "data": "\n\n".join(case["data"].values()),
                 "ending": ending_of[case["case_id"]],
                 "answer": case["answer"],
-                "complexity": case["complexity"],
+                "level": case["level"],
+                "level_why": "",
             }
             for case in cases
         ],

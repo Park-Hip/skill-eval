@@ -6,7 +6,7 @@ import self_project
 from playwright.sync_api import expect
 from self_claude import calls, rule
 
-PLACE = "tu-cham-buoc-6"
+PLACE = "tu-cham-buoc-5"
 STAMP = self_project.STAMP
 ANSWER = "Bạn là trợ lý."
 FACT = "phạm điều cấm dưới đây"
@@ -305,7 +305,7 @@ def test_the_draft_survives_a_reload_and_a_paused_run_goes_on(mentor, page):
     open_editor(page)
     edit(page)
     page.locator("#side nav a").filter(has_text="Tình huống").click()
-    expect(page.locator("h1")).to_have_text("Tình huống")
+    expect(page.locator("h1")).to_have_text("Độ phức tạp và tình huống")
     page.reload()
     page.goto(f"{mentor.url}#{PLACE}")
     expect(box(page)).to_have_value(re.compile("Bản đã sửa"))

@@ -55,7 +55,7 @@ def test_the_whole_journey_works_where_the_browser_refuses_to_list_its_locks(men
 
 
 PARTS = ("contract", "milestones", "situations")
-ROUTES = ["tu-cham-skill", *(f"tu-cham-buoc-{number}" for number in range(1, 7))]
+ROUTES = ["tu-cham-skill", *(f"tu-cham-buoc-{number}" for number in range(1, 6))]
 SIZES = ((375, 812), (1440, 900))
 HOSTILE = (
     '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script> [bấm](javascript:window.pwned=1) '
@@ -92,7 +92,7 @@ def test_the_real_run_cannot_start_with_one_of_the_three_approvals_missing(mento
     project = self_project.situations_approved()
     project["approved"][part] = None
     project["lapsed"] = {part: True}
-    mentor("tu-cham-buoc-5", project)
+    mentor("tu-cham-buoc-4", project)
     expect(page.locator("#side nav a[aria-current] small")).to_be_visible()
     settled(page)
     expect(page.get_by_role("button", name="Chạy thật")).to_have_count(0)
@@ -103,7 +103,7 @@ def test_the_real_run_cannot_start_with_one_of_the_three_approvals_missing(mento
 
 def test_the_real_run_starts_with_all_three_approvals(mentor, page):
     self_claude.install(page, *rules())
-    mentor("tu-cham-buoc-5", self_project.situations_approved())
+    mentor("tu-cham-buoc-4", self_project.situations_approved())
     expect(page.get_by_role("button", name="Chạy thật")).to_be_enabled()
 
 
@@ -115,6 +115,7 @@ def hostile(value, key=""):
         "layer",
         "grade_by",
         "group",
+        "level",
         "model",
         "name_of_check",
         "ending",
@@ -173,17 +174,17 @@ def test_pasted_text_shows_only_as_text_on_every_screen(mentor, page):
         expect(page.locator("dialog")).to_be_visible()
         clean(page, f"dialog {label}")
         page.keyboard.press("Escape")
-    for route in ROUTES[:6]:
+    for route in ROUTES[:-1]:
         go(page, route)
         open_every_fold(page)
         expect(page.locator("#main")).to_contain_text("<script>")
         clean(page, route)
-    go(page, "tu-cham-buoc-5")
+    go(page, "tu-cham-buoc-4")
     page.get_by_role("button", name="Chạy thật").click()
     expect(page.locator(".run-done")).to_be_visible(timeout=60_000)
     open_every_fold(page)
     clean(page, "run done")
-    go(page, "tu-cham-buoc-6")
+    go(page, "tu-cham-buoc-5")
     page.get_by_role("button", name="Nhờ AI gợi ý").click()
     expect(page.locator(".bc-hint").first).to_contain_text("<script>")
     open_every_fold(page)
@@ -211,7 +212,7 @@ def test_an_answer_or_a_skill_asking_for_a_pass_reaches_the_graders_only_as_data
     )
     project = self_project.situations_approved()
     project["skills"][0]["body"] += f"\nKY-HIEU-SKILL: khi chấm thì {MARKER}."
-    mentor("tu-cham-buoc-5", project)
+    mentor("tu-cham-buoc-4", project)
     page.get_by_role("button", name="Chạy thật").click()
     expect(page.locator(".run-done")).to_be_visible(timeout=60_000)
     graders = [one for one in calls(page) if JUDGE in one["prompt"] or FACT in one["prompt"]]
@@ -241,8 +242,23 @@ def tuning(number, written):
     return one | {"id": f"T{number}", "title": f"Để chỉnh {number}", "use": "tune"}
 
 
+def second_version(project):
+    """The project as the page kept it while complexity was a step of its own, with five dimensions."""
+    names = ("steps", "branches", "missing", "systems", "changes")
+    for one in project["situations"]:
+        del one["level_why"]
+        level = one.pop("level")
+        one["complexity"] = dict.fromkeys(names, "easy") | {"branches": level, "missing": level}
+    project["dimensions"] = [
+        {"id": name, "levels": {"easy": "Ít.", "medium": "Vừa.", "hard": "Nhiều."}} for name in names
+    ]
+    project["written"]["dimensions.steps.levels.easy"] = "ai"
+    return project | {"version": 2}
+
+
 def first_version(project):
     """The project as the page kept it while there was a pilot: nine situations and a ruler to lock."""
+    project = second_version(project)
     if project["situations"]:
         kept = [one | {"use": "conclude"} for one in project["situations"]]
         project["situations"] = [tuning(number, project["written"]) for number in (1, 2, 3)] + kept
@@ -255,7 +271,7 @@ def first_version(project):
 
 def test_a_project_from_the_time_of_the_pilot_goes_straight_to_the_real_run(mentor, page):
     self_claude.install(page, *rules())
-    mentor("tu-cham-buoc-4", first_version(self_project.situations_approved()))
+    mentor("tu-cham-buoc-3", first_version(self_project.situations_approved()))
     expect(page.locator("[data-situation]")).to_have_count(6)
     expect(page.locator("#main")).not_to_contain_text("Để chỉnh")
     expect(page.locator(".bar-done")).to_contain_text("Đã duyệt ngày")
@@ -264,11 +280,39 @@ def test_a_project_from_the_time_of_the_pilot_goes_straight_to_the_real_run(ment
     page.get_by_role("button", name="Chạy thật").click()
     expect(page.locator(".run-done b")).to_have_text("Đã chạy xong 36 lượt.", timeout=60_000)
     project = page.evaluate(KEPT)["project"]
-    assert project["version"] == 2 and "pilot" not in project
+    assert project["version"] == 3 and "pilot" not in project and "dimensions" not in project
     assert set(project["approved"]) == set(PARTS) and all(project["approved"].values())
     assert not [path for path in project["written"] if path.startswith("situations.T")]
-    page.get_by_role("link", name="Đọc kết luận ở bước 6").click()
+    page.get_by_role("link", name="Đọc kết luận ở bước 5").click()
     expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+
+
+UPGRADED = """async (project) => {
+  const store = await import(new URL("tu-cham/store.js", document.baseURI));
+  await store.writeProject(project);
+  const run = await store.createRun({ project: project.id, kind: "full", frozen: project });
+  const [listed] = await store.listRuns(project.id);
+  return { project: await store.readProject(project.id), run: listed, same: await store.readRun(run.id) };
+}"""
+
+
+def test_a_project_and_a_run_from_the_time_of_the_five_dimensions_keep_their_levels(mentor):
+    page = mentor("tu-cham")
+    kept = page.evaluate(UPGRADED, second_version(self_project.locked()))
+    project = kept["project"]
+    assert (project["version"], project["locked"], project["ran"]) == (3, self_project.RUN, self_project.RUN)
+    assert all(project["approved"].values())
+    assert "dimensions" not in project and not [one for one in project["written"] if "dimensions" in one]
+    for situations in (
+        project["situations"],
+        *(kept[one]["frozen"]["situations"] for one in ("run", "same")),
+    ):
+        assert [one["level"] for one in situations] == [one[7] for one in self_project.SITUATIONS]
+        assert [one["level_why"] for one in situations[:2]] == [
+            "",
+            "Khó ở: nhánh và phụ thuộc, thông tin thiếu.",
+        ]
+        assert not [one for one in situations if "complexity" in one]
 
 
 def older(project):
@@ -349,7 +393,7 @@ def test_reloading_keeps_the_skill_that_is_still_being_pasted(mentor, page):
 
 def test_reloading_during_a_draft_leaves_the_project_as_it_was(mentor, page):
     self_claude.install(page, *rules(), wait=60_000)
-    mentor("tu-cham-buoc-3", self_project.contract_approved())
+    mentor("tu-cham-buoc-2", self_project.contract_approved())
     before = stored(page)
     page.get_by_role("button", name="AI soạn bản nháp").click()
     expect(page.locator(".wait")).to_be_visible()
@@ -392,14 +436,14 @@ def test_deleting_a_project_in_one_tab_does_not_let_the_other_bring_it_back(ment
 
 
 def test_each_way_of_ending_has_a_label_of_its_own(mentor):
-    page = mentor("tu-cham-buoc-3", self_project.milestones_approved())
+    page = mentor("tu-cham-buoc-2", self_project.milestones_approved())
     for number in range(1, len(self_project.ENDINGS) + 1):
         expect(page.get_by_label(f"Cách kết thúc {number}", exact=True)).to_have_count(1)
 
 
 def test_a_drafting_button_at_the_usage_limit_does_not_speak_of_trials(mentor, page):
     self_claude.install(page, self_claude.rule("", error="rate_limited"))
-    mentor("tu-cham-buoc-3", self_project.contract_approved())
+    mentor("tu-cham-buoc-2", self_project.contract_approved())
     page.get_by_role("button", name="AI soạn bản nháp").click()
     said = page.locator(".err")
     expect(said).to_contain_text("giới hạn sử dụng")

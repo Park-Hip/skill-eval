@@ -2,9 +2,9 @@ import self_project
 from playwright.sync_api import expect
 from self_claude import calls, install, rule
 
-PLACE = "tu-cham-buoc-4"
+PLACE = "tu-cham-buoc-3"
 GROUPS = ("normal", "boundary", "violation", "missing", "no_valid")
-LEVELS = {"steps": "easy", "branches": "medium", "missing": "easy", "systems": "easy", "changes": "easy"}
+LEVELS = ("easy", "medium", "hard")
 FIRST = "  Mình nghỉ mai nhé,\n\tsếp   chưa biết.  \n"
 FIRST_DATA = "Còn 3 ngày phép.\n\n- Lịch nhóm: trống "
 SECOND = 'Cho mình đơn <b>"nghỉ"</b> & về sớm'
@@ -21,7 +21,8 @@ def item(number=0, group="normal", ending="K1", request=0, **changes):
         "answer": f"Đáp án {number or request}",
         "because": "Đặc tả đòi hỏi vậy.",
         "group": group,
-        "levels": LEVELS,
+        "level": LEVELS[(number or request) % 3],
+        "level_why": "Phải xét thêm một điều kiện.",
     } | changes
 
 
@@ -117,7 +118,9 @@ def test_two_real_requests_become_six_approved_situations(mentor):
     assert [(one["prompt"], one["data"]) for one in reals] == [(FIRST, FIRST_DATA), (SECOND, "")]
     assert all(project["written"][f"situations.{one['id']}.answer"] == "ai" for one in situations)
     assert situations[0]["because"] == "Đặc tả đòi hỏi vậy."
-    assert situations[0]["complexity"] == LEVELS
+    assert {one["level"] for one in situations} == set(LEVELS)
+    assert situations[0]["level_why"] == "Phải xét thêm một điều kiện."
+    assert len(calls(page)) == 1
 
     for number in range(1, 6):
         unfold(page, f"S{number}")
@@ -168,7 +171,7 @@ def test_the_skill_never_reaches_the_prompt(mentor):
     assert len(asked) == 2
     for call in asked:
         assert "BI-MAT" not in call["prompt"].upper()
-        assert '"medium": "Thêm một điều phải xét."' in call["prompt"]
+        assert "không đoán trợ lý sẽ làm tốt hay kém" in call["prompt"]
         assert "Không nói đơn đã được duyệt." in call["prompt"]
         assert "Soạn đơn hoàn chỉnh" in call["prompt"]
 
@@ -208,7 +211,7 @@ def test_an_answer_still_short_after_the_second_try_saves_nothing(mentor):
 
 
 def test_redrafting_one_keeps_the_others_and_asks_to_read_it_again(mentor):
-    again = reply(item(20, "missing", title="Bản mới"))
+    again = reply(item(20, "missing", title="Bản mới", level="medium"))
     page = opened(mentor, sample(), rule(value=again))
     before = stored(page)["situations"]
     unfold(page, "S3")
@@ -259,19 +262,63 @@ def test_missing_groups_are_named_and_do_not_block(mentor):
     expect(approve(page)).to_be_enabled()
 
 
-def test_the_level_shown_is_the_highest_and_each_dimension_can_change(mentor):
+def test_the_level_and_its_reason_can_change(mentor):
     project = sample()
     project["written"]["situations.S1.title"] = "ai"
     page = opened(mentor, project)
     expect(card(page, "S1").locator(".situations-tags")).to_contain_text("Mức dễ")
     unfold(page, "S1")
-    page.locator("#situations-S1-levels-head").click()
-    card(page, "S1").get_by_label("Số hệ thống").select_option("hard")
+    card(page, "S1").get_by_label("Mức khó").select_option("hard")
     expect(card(page, "S1").locator(".situations-tags")).to_contain_text("Mức khó")
-    expect(card(page, "S1").get_by_label("Số hệ thống")).to_be_visible()
+    card(page, "S1").get_by_label("Vì sao ở mức này").fill("Hai quy định trái nhau.")
     after = stored(page)
-    assert after["situations"][0]["complexity"]["systems"] == "hard"
+    assert after["situations"][0]["level"] == "hard"
+    assert after["situations"][0]["level_why"] == "Hai quy định trái nhau."
     assert after["written"]["situations.S1.title"] == "ai_edited"
+
+
+def test_a_set_without_a_hard_situation_says_so_and_a_redraft_fills_the_gap(mentor):
+    project = sample()
+    project["situations"][4]["level"] = "medium"
+    page = opened(mentor, project, rule(value=reply(item(20, "missing", title="Bản khó", level="hard"))))
+    flag = page.locator(".flag").filter(has_text="Chưa có tình huống mức")
+    expect(flag).to_contain_text("mức khó.")
+    expect(approve(page)).to_be_enabled()
+    unfold(page, "S3")
+    card(page, "S3").get_by_role("button", name="Soạn lại tình huống này").click()
+    expect(card(page, "S3").locator("summary b")).to_have_text("Bản khó")
+    expect(card(page, "S3").locator(".situations-tags")).to_contain_text("Mức khó")
+    expect(flag).to_have_count(0)
+    [asked] = calls(page)
+    assert "thuộc nhóm `missing` (Thiếu hoặc mâu thuẫn thông tin) và ở mức `hard` (Khó)" in asked["prompt"]
+
+
+def all_easy():
+    easy = [item(n, GROUPS[n % 5], level="easy") for n in range(1, 5)]
+    return reply(item(request=1, level="easy"), item(request=2, level="easy"), *easy)
+
+
+def test_a_draft_that_is_all_easy_is_asked_once_more_for_the_other_levels(mentor):
+    more = reply(item(11, level="medium"), item(12, level="hard"))
+    page = opened(mentor, ready(), rule(value=all_easy(), times=1), rule(value=more))
+    fill_two(page)
+    draft_button(page).click()
+    expect(page.locator("[data-situation]")).to_have_count(6)
+    first, second = [call["prompt"] for call in calls(page)]
+    assert "`easy` (Dễ), `medium` (Vừa), `hard` (Khó)." in first
+    assert "đúng 2 tình huống mới" in second
+    assert "Các mức khó còn thiếu: `medium` (Vừa), `hard` (Khó)." in second
+    assert {one["level"] for one in stored(page)["situations"]} == set(LEVELS)
+    expect(page.locator(".flag")).not_to_contain_text("tình huống mức")
+
+
+def test_a_draft_is_kept_when_asking_for_the_other_levels_fails(mentor):
+    page = opened(mentor, ready(), rule(value=all_easy(), times=1), rule(error="rate_limited"))
+    fill_two(page)
+    draft_button(page).click()
+    expect(page.locator("[data-situation]")).to_have_count(6)
+    expect(page.locator(".err")).to_have_count(0)
+    expect(page.locator(".flag").filter(has_text="Chưa có tình huống mức")).to_contain_text("mức vừa, khó.")
 
 
 def test_data_over_the_limit_is_refused_and_not_cut(mentor):

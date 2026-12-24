@@ -147,7 +147,7 @@ function finished(ctx, { run, trials }) {
     ? `${flag(`<b>${faults.length} lượt thiếu kết quả vì lỗi kỹ thuật.</b>`, "Chạy lại chỉ làm phần bị lỗi, không hỏi lại câu đã chấm.")}${blocker(ctx.view)}
       <div class="run-acts"><button type="button" class="run" data-act="again" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
-  return `<div class="run-done">${icon("p")}<div><p><b>Đã chạy xong ${trials.length} lượt.</b></p>${lost}<p><a href="#tu-cham-buoc-6">Đọc kết luận ở bước 6</a></p></div></div>
+  return `<div class="run-done">${icon("p")}<div><p><b>Đã chạy xong ${trials.length} lượt.</b></p>${lost}<p><a href="#tu-cham-buoc-5">Đọc kết luận ở bước 5</a></p></div></div>
     ${again}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
 }
 

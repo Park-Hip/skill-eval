@@ -77,9 +77,6 @@ class Keys:
         self.click("Duyệt đặc tả", bar.get_by_text("Đã duyệt ngày"))
         self.onward()
 
-        self.click("AI xếp độ phức tạp", page.locator(".complexity-levels").first)
-        self.onward()
-
         self.click("AI soạn bản nháp", page.locator(".criteria-item").nth(7))
         self.press(page.locator(".criteria-item summary").first)
         self.kept("opening a criterion")
@@ -98,7 +95,7 @@ class Keys:
         self.onward()
 
         self.click("Chạy thật", page.locator(".run-done"))
-        self.press(page.get_by_role("link", name="Đọc kết luận ở bước 6"))
+        self.press(page.get_by_role("link", name="Đọc kết luận ở bước 5"))
         expect(page.locator(".bc-head")).to_be_visible()
         self.kept("opening the report")
 
