@@ -386,3 +386,27 @@ def test_the_same_things_have_the_same_words_on_every_screen(mentor, page, two):
 
     begun(mentor, page, two=two, seen=seen, reload=False).whole()
     assert sorted(set(found)) == []
+
+
+@pytest.mark.parametrize(("width", "height"), SIZES)
+def test_the_word_of_an_approval_is_not_hidden_behind_the_bar(mentor, page, width, height):
+    self_claude.install(page, *rules())
+    mentor("tu-cham-buoc-1", drafted_contract())
+    page.set_viewport_size({"width": width, "height": height})
+    page.get_by_role("button", name="Duyệt đặc tả").click()
+    toast = page.locator("#toast.on")
+    expect(toast).to_be_visible()
+    covered = toast.evaluate(
+        """(one) => {
+          const box = one.getBoundingClientRect();
+          const bar = document.getElementById("bar").getBoundingClientRect();
+          return box.bottom > bar.top && box.top < bar.bottom;
+        }"""
+    )
+    assert not covered
+
+
+def drafted_contract():
+    project = self_project.contract_approved()
+    project["approved"]["contract"] = None
+    return project

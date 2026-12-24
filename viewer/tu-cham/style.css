@@ -39,6 +39,10 @@
   max-width: 880px;
   padding-bottom: 72px;
 }
+.self #toast {
+  z-index: 4;
+  bottom: 120px;
+}
 .self .step {
   flex: 1;
   width: 100%;
