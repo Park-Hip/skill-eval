@@ -24,7 +24,7 @@ import { checkSkill, classifySkill, parseSkill, readSkillFiles, refusalLine, REF
 
 const KEY = "fix";
 const READ = "fixread";
-const ROUTE = "tu-cham-buoc-6";
+const ROUTE = "tu-cham-buoc-5";
 const TOP = 3;
 const NAMES = { a: "Bản cũ", b: "Bản mới" };
 const watched = new WeakSet();

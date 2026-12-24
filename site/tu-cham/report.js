@@ -2,7 +2,7 @@ import { ASKING_MODEL, askJson } from "./ask.js";
 import { KIND, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
 import { empty } from "./frame.js";
 import { fixWords, olderNote, shownRun, worseFirst } from "./history.js";
-import { MODELS } from "./project.js";
+import { LEVELS, MODELS } from "./project.js";
 import { SUGGESTION, suggestionPrompt } from "./report-prompt.js";
 import { sameModel } from "./run.js";
 import { scoreRun } from "./score.js";
@@ -105,7 +105,7 @@ function nextStep(model, way) {
   const start = first ? ` Bắt đầu từ lỗi "${first.name}".` : "";
   if (summary.conclusion === "do_not_use") return `Chưa đưa vào dùng. Sửa lỗi phạm điều cấm${whose} ở mục 2, rồi chạy lại.${start}`;
   if (summary.conclusion === "fix") return `Sửa các lỗi${whose} ở mục 2, rồi chạy lại.${start}`;
-  const where = model.run.kind === "fix" ? "ở cuối trang" : "ở bước 5";
+  const where = model.run.kind === "fix" ? "ở cuối trang" : "ở bước 4";
   if (!summary.complete) return `Chạy tiếp ${where} cho đủ lượt, rồi đọc lại báo cáo.`;
   if (summary.conclusion === "inconclusive") return "Mở các câu trả lời còn chưa rõ ở mục 6 để tự xét.";
   return `Không có lỗi bắt buộc phải sửa. Có thể dùng ${labels.two ? labels.inside(way) : "skill"} trong phạm vi đã thử.`;
@@ -114,6 +114,9 @@ function nextStep(model, way) {
 function verdictOf(model) {
   const { report, labels, left, right, skills } = model;
   const overall = report.comparison?.overall;
+  const scope = report.trust.missingLevels.includes("hard")
+    ? ["Bộ thử chưa có tình huống mức khó, nên chưa biết skill làm việc khó ra sao."]
+    : [];
   if (!labels.two) {
     const own = skills[0] ?? left;
     const lines = [whyOne(report.ways[own])];
@@ -121,7 +124,7 @@ function verdictOf(model) {
       const [head, why] = against(model, overall);
       lines.push(`So với khi không có skill: ${head}, ${why}.`);
     }
-    return { head: `Skill ${labels.full(own)}: ${conclusionWord(model, own)}`, lines, next: nextStep(model, own), shape: CONCLUSION[report.ways[own].conclusion][0] };
+    return { head: `Skill ${labels.full(own)}: ${conclusionWord(model, own)}`, lines: [...lines, ...scope], next: nextStep(model, own), shape: CONCLUSION[report.ways[own].conclusion][0] };
   }
   const [head, why] = against(model, overall);
   const each = `${labels.short(left)}: ${conclusionWord(model, left)}. ${labels.short(right)}: ${conclusionWord(model, right)}.`;
@@ -129,7 +132,7 @@ function verdictOf(model) {
   const rank = Object.keys(CONCLUSION);
   const worst = [left, right].sort((a, b) => rank.indexOf(report.ways[a].conclusion) - rank.indexOf(report.ways[b].conclusion))[0];
   const way = overall.winner ? best : worst;
-  return { head, lines: [each, `${capital(why)}.`], next: nextStep(model, way), shape: CONCLUSION[report.ways[way].conclusion][0] };
+  return { head, lines: [each, `${capital(why)}.`, ...scope], next: nextStep(model, way), shape: CONCLUSION[report.ways[way].conclusion][0] };
 }
 
 function cardsOf(model) {
@@ -217,7 +220,7 @@ function sectionsOf(model) {
       return {
         place: `tinh-${id}`,
         label: situation.title,
-        sub: GROUPS[situation.group],
+        sub: `${GROUPS[situation.group]}, mức ${lower(LEVELS[situation.level])}`,
         cells: cells((way) => {
           const own = situation.ways[way];
           return cell(way, scoreWord(model, way, own.score), own.worst[0], own.broken ? "Phạm điều cấm" : "");
@@ -302,7 +305,7 @@ function sectionsOf(model) {
 
 function trustOf(model) {
   const { report, run, trials, labels, columns } = model;
-  const { written, missingGroups } = report.trust;
+  const { written, missingGroups, missingLevels } = report.trust;
   const chosen = run.frozen.model;
   const used = [...new Set(trials.map((one) => one.model).filter(Boolean))];
   const per = (way) => {
@@ -322,7 +325,10 @@ function trustOf(model) {
   return {
     summary: "Chưa ai kiểm lại AI chấm",
     written,
-    missing: missingGroups.map((group) => GROUPS[group]),
+    missing: [
+      ...missingLevels.map((level) => `Tình huống mức ${lower(LEVELS[level])}`),
+      ...missingGroups.map((group) => `Nhóm ${lower(GROUPS[group])}`),
+    ],
     ways: columns.map(per),
     models: [
       `Model chạy skill: ${name(chosen)}.`,
@@ -439,7 +445,7 @@ function trustPart(model, at) {
   const body = `<h3>Giới hạn</h3>${list(trust.limits)}
     <h3>Ai soạn thước đo</h3>${table(["", ...authors.map(([, name]) => name)], rows + total, "bc-written")}
     <h3>Câu trả lời</h3><ul class="bc-list">${trust.ways.map(way).join("")}</ul>
-    <h3>Nhóm tình huống chưa thử</h3>${trust.missing.length ? list(trust.missing) : "<p>Đã thử đủ năm nhóm.</p>"}
+    <h3>Chưa thử</h3>${trust.missing.length ? list(trust.missing) : "<p>Đã thử đủ ba mức khó và năm nhóm tình huống.</p>"}
     <h3>Model</h3>${list(trust.models)}`;
   return part(model, 6, "Tin được tới đâu", trust.summary, `<div id="bc-tin">${body}</div>`, at);
 }
@@ -522,7 +528,7 @@ export function reportText(data) {
     ...Object.entries(ITEM).map(([kind, name]) => `- ${name}: ${authors(trust.written.byKind[kind])}`),
     `- Cả thảy: ${authors(trust.written.total)}`,
     ...trust.ways.map((one) => `${one.name}: ${one.items.map((item) => item.text).join(", ")}`),
-    `Nhóm tình huống chưa thử: ${trust.missing.join("; ") || "không có"}`,
+    `Chưa thử: ${trust.missing.map(lower).join("; ") || "không có"}`,
     ...trust.models,
   ]
     .filter((line) => line !== null)

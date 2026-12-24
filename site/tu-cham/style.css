@@ -423,7 +423,7 @@
   padding: 4px 4px 24px;
 }
 .situations-inside > .field,
-.situations-inside > .situations-levels {
+.situations-pair {
   margin-top: 16px;
 }
 .situations-inside select {
@@ -433,18 +433,12 @@
 .situations-because {
   margin-top: 6px;
 }
-.situations-levels summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-}
-.situations-levels > div {
+.situations-pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin-top: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
 }
-.situations-levels .field {
+.situations-pair .field {
   margin-top: 0;
 }
 .situations-again {
@@ -688,8 +682,7 @@
 .skill-model p {
   margin-top: 6px;
 }
-.contract-say,
-.complexity-say {
+.contract-say {
   margin-bottom: 16px;
 }
 .contract-asked {
@@ -728,23 +721,6 @@
 }
 .contract-needs > .btn {
   margin-top: 14px;
-}
-.complexity-row {
-  margin: 0 0 16px;
-}
-.complexity-levels {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
-.complexity-levels .field {
-  margin-top: 0;
-}
-@media (max-width: 860px) {
-  .complexity-levels {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .milestones-first {
   display: grid;

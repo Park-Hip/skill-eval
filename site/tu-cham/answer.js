@@ -1,6 +1,6 @@
 import { appliesTo } from "./score.js";
 
-const ROUTE = "tu-cham-buoc-6";
+const ROUTE = "tu-cham-buoc-5";
 const RESULT = {
   passed: ["p", "Đạt"],
   failed: ["f", "Không đạt"],

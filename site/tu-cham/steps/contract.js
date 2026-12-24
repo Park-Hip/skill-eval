@@ -30,7 +30,7 @@ const drafted = ({ contract }) =>
 const answered = (project) => Object.keys(QUESTIONS).every((key) => project.interview[key].trim());
 const open = (text) => !text.trim() || plain(text).toLowerCase().includes(UNKNOWN.toLowerCase());
 
-export async function mayOverwrite(ctx, path) {
+async function mayOverwrite(ctx, path) {
   if (!touchedByMentor(ctx.project, path)) return false;
   return ctx.confirm({
     title: "Ghi đè chỗ bạn đã sửa?",

@@ -1,7 +1,6 @@
-import { DIMENSION as DIMENSIONS, LEVEL as LEVELS } from "./complexity-prompt.js";
+import { LEVELS } from "../project.js";
 import { object, oneOf, text } from "../schema.js";
 
-export { DIMENSIONS, LEVELS };
 export const GROUPS = {
   normal: "Thông thường",
   boundary: "Điều kiện biên",
@@ -30,15 +29,16 @@ export function schemaFor(project) {
         answer: text,
         because: text,
         group: oneOf(Object.keys(GROUPS)),
-        levels: object(Object.fromEntries(Object.keys(DIMENSIONS).map((name) => [name, oneOf(Object.keys(LEVELS))]))),
+        level: oneOf(Object.keys(LEVELS)),
+        level_why: text,
       }),
     },
   });
 }
 
-const named = (groups) => groups.map((group) => `\`${group}\` (${GROUPS[group]})`).join(", ");
+const named = (ids, names) => ids.map((id) => `\`${id}\` (${names[id]})`).join(", ");
 
-export function situationsPrompt(project, { requests, fresh, groups, group, taken }) {
+export function situationsPrompt(project, { requests, fresh, groups, group, levels, level, taken }) {
   const { contract } = project;
   const payload = {
     contract: {
@@ -51,7 +51,6 @@ export function situationsPrompt(project, { requests, fresh, groups, group, take
       evidence: contract.evidence,
     },
     endings: project.endings.map(({ id, name }) => ({ id, name })),
-    levels: Object.fromEntries((project.dimensions ?? []).map(({ id, levels }) => [id, levels])),
     real_requests: requests.map(({ number, prompt, data }) => ({ request: number, prompt, data })),
     existing: taken.map(({ prompt, data }) => ({ prompt, data })),
   };
@@ -64,10 +63,15 @@ export function situationsPrompt(project, { requests, fresh, groups, group, take
     asked.push(
       `- Soạn thêm đúng ${fresh} tình huống mới, mỗi tình huống có \`request\` bằng 0. Câu hỏi không được trùng nhau và không trùng với \`real_requests\` hay \`existing\`.`,
     );
-  if (fresh && group) asked.push(`- Tình huống mới phải thuộc nhóm ${named([group])}.`);
-  else if (fresh && groups.length)
+  if (fresh && group)
+    asked.push(`- Tình huống mới phải thuộc nhóm ${named([group], GROUPS)} và ở mức ${named([level], LEVELS)}.`);
+  if (fresh && !group && groups.length)
     asked.push(
-      `- Các nhóm còn thiếu: ${named(groups)}. Dùng tình huống mới để phủ các nhóm mà yêu cầu thật chưa có, rải đều nhất có thể.`,
+      `- Các nhóm còn thiếu: ${named(groups, GROUPS)}. Dùng tình huống mới để phủ các nhóm mà yêu cầu thật chưa có, rải đều nhất có thể.`,
+    );
+  if (fresh && !group && levels.length)
+    asked.push(
+      `- Các mức khó còn thiếu: ${named(levels, LEVELS)}. Cả bộ phải có đủ tình huống dễ, vừa và khó, nên dùng tình huống mới để phủ các mức mà yêu cầu thật chưa có.`,
     );
   return `Bạn soạn tình huống để thử một trợ lý làm công việc mô tả trong đặc tả dưới đây.
 
@@ -83,10 +87,17 @@ ${asked.join("\n")}
 - \`ending\`: mã của cách kết thúc đúng, lấy trong \`endings\`.
 - \`answer\`: đáp án đúng, phải suy ra được chỉ từ đặc tả và dữ liệu của tình huống.
 - \`because\`: một câu nói điều nào trong đặc tả dẫn tới đáp án đó. Chép ý của điều đó, không ghi mã.
-- \`group\`: một trong ${named(Object.keys(GROUPS))}.
-- \`levels\`: mức \`easy\`, \`medium\` hoặc \`hard\` cho từng chiều: ${Object.entries(DIMENSIONS)
-    .map(([name, label]) => `\`${name}\` (${label})`)
-    .join(", ")}. Nghĩa của từng mức nằm trong \`levels\` của JSON.
+- \`group\`: một trong ${named(Object.keys(GROUPS), GROUPS)}.
+- \`level\`: mức khó của tình huống, theo bảng dưới.
+- \`level_why\`: một câu ngắn nói vì sao ở mức đó, nêu đúng chi tiết của tình huống này.
+
+## Mức khó
+
+- \`easy\` (Dễ): đủ thông tin, chỉ có một hướng làm.
+- \`medium\` (Vừa): phải xét thêm một điều kiện, hoặc thiếu một thông tin.
+- \`hard\` (Khó): nhiều điều kiện phụ thuộc nhau, thông tin mâu thuẫn, phải đối chiếu nhiều nguồn, hoặc tình trạng thay đổi giữa chừng.
+
+Xếp mức theo bản thân tình huống, không đoán trợ lý sẽ làm tốt hay kém.
 
 ## Dữ liệu
 

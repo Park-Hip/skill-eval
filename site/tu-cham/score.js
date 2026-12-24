@@ -1,3 +1,5 @@
+import { LEVELS } from "./project.js";
+
 const POINTS = { pass: 2, partial: 1, fail: 0 };
 const WEIGHT = { required: 2, nice: 1, forbidden: 0 };
 const NO_SKILL = "none";
@@ -298,6 +300,7 @@ function trustOf(project, situations) {
   return {
     written: writtenItems(project.written),
     missingGroups: GROUPS.filter((group) => !tried.has(group)),
+    missingLevels: Object.keys(LEVELS).filter((level) => !situations.some((one) => one.level === level)),
   };
 }
 
@@ -326,6 +329,7 @@ export function scoreRun(run, trials) {
     id: situation.id,
     title: situation.title,
     group: situation.group,
+    level: situation.level,
     ending: situation.ending,
     ways: byWay((way, cells) => ({
       ...countsOf(cells[i], repeats),
