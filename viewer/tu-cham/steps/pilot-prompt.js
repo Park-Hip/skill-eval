@@ -1,15 +1,11 @@
+import { object, text } from "../schema.js";
+
 const NAMES = { pass: "Đạt khi", partial: "Đạt một phần khi", fail: "Trượt khi" };
 
-const object = (properties) => ({
-  type: "object",
-  properties,
-  required: Object.keys(properties),
-  additionalProperties: false,
-});
 
 export function rewritePrompt(criterion, cases) {
   const levels = Object.keys(NAMES).filter((level) => criterion.levels[level] !== null);
-  const schema = object(Object.fromEntries(levels.map((level) => [level, { type: "string" }])));
+  const schema = object(Object.fromEntries(levels.map((level) => [level, text])));
   const payload = {
     criterion: {
       name: criterion.name,

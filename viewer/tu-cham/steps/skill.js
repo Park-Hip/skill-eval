@@ -1,14 +1,10 @@
 import { askJson } from "../ask.js";
 import { errorLine } from "../frame.js";
+import { MODELS } from "../project.js";
 import { kindPrompt } from "./skill-prompt.js";
 
-export const MAX_SKILL_BYTES = 200 * 1024;
+const MAX_SKILL_BYTES = 200 * 1024;
 
-export const MODELS = {
-  "claude-haiku-5-5": "Haiku 5.5",
-  "claude-sonnet-5-6": "Sonnet 5.6",
-  "claude-opus-5-6": "Opus 5.6",
-};
 const SCRIPT_FILE =
   /\.(py|pyc|sh|bash|zsh|fish|js|mjs|cjs|jsx|ts|tsx|ps1|psm1|bat|cmd|rb|pl|php|lua|go|rs|java|jar|cs|c|cpp|swift|kt|r|vbs|exe|dll|so|bin|ipynb)$/i;
 const SCRIPT_FOLDER = /(^|\/)scripts\//i;
@@ -100,7 +96,7 @@ function tooLarge(total) {
   };
 }
 
-export function clashOf(skill, other) {
+function clashOf(skill, other) {
   if (!other) return null;
   const whole = (one) => JSON.stringify([one.body, one.files.map((file) => [file.path, file.text]).sort()]);
   if (whole(skill) === whole(other)) return "Hai skill giống hệt nhau. Hãy đưa một skill khác để so.";
@@ -134,8 +130,24 @@ export const refusalLine = (answer) => `${REFUSED[answer.kind]} Câu trong skill
 
 const slotOf = ({ project, view }) => (project.skills.length ? (view.open ?? null) : "a");
 
-function forget(view) {
+function forget({ view, project, save }) {
   for (const key of ["draft", "files", "left", "problem", "doubt"]) delete view[key];
+  if (!project.pasting) return;
+  delete project.pasting;
+  save();
+}
+
+function hold(ctx) {
+  const { view, project } = ctx;
+  project.pasting = { slot: slotOf(ctx), text: view.draft ?? "", files: view.files ?? [] };
+  ctx.save();
+}
+
+function recall({ view, project }) {
+  if (view.draft !== undefined || !project.pasting) return;
+  view.draft = project.pasting.text;
+  view.files = project.pasting.files;
+  view.open = project.pasting.slot;
 }
 
 async function apply(ctx, slot, skill, kind) {
@@ -148,7 +160,7 @@ async function apply(ctx, slot, skill, kind) {
     project.makes_files = project.skills.some((other) => other.kind === "text_files");
   });
   if (!done) return;
-  forget(ctx.view);
+  forget(ctx);
   ctx.view.open = null;
   ctx.view.skipped = { ...ctx.view.skipped, [slot]: left };
   ctx.redraw();
@@ -240,19 +252,21 @@ export async function readSkillFiles(chosen) {
 
 async function picked(ctx, chosen) {
   const { view } = ctx;
-  forget(view);
+  forget(ctx);
   const found = await readSkillFiles(chosen);
   if (found.problem) return refuse(ctx, found.problem);
   view.draft = found.text;
   view.files = found.files;
   view.left = found.left;
+  hold(ctx);
   ctx.redraw();
   await submit(ctx);
 }
 
 export function skippedLine(left = []) {
   if (!left.length) return "";
-  const reasons = Map.groupBy(left, (one) => one.why);
+  const reasons = new Map();
+  for (const one of left) reasons.set(one.why, [...(reasons.get(one.why) ?? []), one]);
   const parts = [...reasons].map(([why, list]) => `${shortList(list.map((one) => one.path))} (${why})`);
   return `<p class="small skill-skipped">Đã bỏ qua: ${esc(parts.join("; "))}</p>`;
 }
@@ -271,14 +285,14 @@ function intake(ctx, slot) {
       <div class="row"><button type="button" class="btn" data-act="keep" data-v="text">Vẫn dùng, skill trả lời bằng chữ</button><button type="button" class="btn" data-act="keep" data-v="text_files">Vẫn dùng, skill tạo file chữ</button><button type="button" class="btn" data-act="drop">Không dùng</button></div></div>`
     : "";
   const picker = (id, label, extra) =>
-    `<label class="btn skill-pick"${off ? " aria-disabled=\"true\"" : ""}>${label}<input type="file" id="${id}" ${extra}${off}></label>`;
+    `<label class="btn skill-pick"${off ? " aria-disabled=\"true\"" : ""}>${label}<input type="file" id="${id}" data-ai ${extra}${off}></label>`;
   return `<div class="skill-intake">${title ? `<h2>${title}</h2>` : ""}
     ${second ? '<p class="soft">Hai skill phải khác tên và cùng làm một việc.</p>' : ""}
     <p class="small soft">Bỏ tên thật và dữ liệu khách hàng trước. Skill được lưu trong trình duyệt này và gửi tới Claude bằng tài khoản của bạn.</p>
     <label class="skill-label" for="skill-text">Dán nội dung file SKILL.md</label>
     <textarea id="skill-text" rows="8" spellcheck="false">\n${esc(view.draft ?? "")}</textarea>${files}
     ${view.problem ? errorLine(view.problem) : ""}${doubt}${ctx.status("read")}
-    <div class="row"><button type="button" class="run" data-act="use"${off || !view.draft?.trim() ? " disabled" : ""}>Dùng nội dung này</button>
+    <div class="row"><button type="button" class="run" data-act="use" data-ai${off || !view.draft?.trim() ? " disabled" : ""}>Dùng nội dung này</button>
       <span class="soft">hoặc</span>${picker("skill-files", "Chọn file", "multiple")}${picker("skill-folder", "Chọn cả thư mục", "webkitdirectory")}
       ${project.skills.length ? `<button type="button" class="btn skill-cancel" data-act="cancel"${busy ? " disabled" : ""}>Thôi</button>` : ""}</div></div>`;
 }
@@ -307,6 +321,7 @@ export default {
   started: (project) => project.skills.length > 0,
   missing: ({ project }) => (project.skills.length ? [] : ["skill"]),
   draw(ctx) {
+    recall(ctx);
     const { skills } = ctx.project;
     const slot = slotOf(ctx);
     if (!skills.length) return intake(ctx, "a");
@@ -324,6 +339,7 @@ export default {
   input(ctx, element) {
     if (element.id !== "skill-text") return;
     ctx.view.draft = element.value;
+    hold(ctx);
     const button = element.closest(".skill-intake").querySelector('[data-act="use"]');
     button.disabled = !element.value.trim() || !ctx.canAsk || ctx.running("read");
   },
@@ -342,17 +358,17 @@ export default {
       ctx.redraw();
     },
     replace(ctx, id) {
-      forget(ctx.view);
+      forget(ctx);
       ctx.view.open = id;
       ctx.redraw();
     },
     second(ctx) {
-      forget(ctx.view);
+      forget(ctx);
       ctx.view.open = "b";
       ctx.redraw();
     },
     cancel(ctx) {
-      forget(ctx.view);
+      forget(ctx);
       ctx.view.open = null;
       ctx.redraw();
     },

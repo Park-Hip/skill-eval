@@ -17,13 +17,15 @@ const PAGES = [
   { route: "tu-cham-skill", name: "Skill của bạn", intro: "Đưa lên skill bạn muốn chấm.", steps: [skill] },
   { route: "tu-cham-buoc-1", name: "Đặc tả nghiệp vụ", intro: "Ghi công việc này đòi hỏi gì, để chấm theo đó.", part: "contract", steps: [contract] },
   { route: "tu-cham-buoc-2", name: "Độ phức tạp", intro: "Xem công việc này khó ở đâu.", steps: [complexity] },
-  { route: "tu-cham-buoc-3", name: "Milestone và trách nhiệm", intro: "Chốt những mốc phải đạt và cách chấm từng mốc.", part: "milestones", steps: [milestones, criteria] },
+  { route: "tu-cham-buoc-3", name: "Milestone và trách nhiệm", intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
   { route: "tu-cham-buoc-4", name: "Tình huống", intro: "Chốt tình huống thử và đáp án trước khi chạy.", part: "situations", steps: [situations] },
   { route: "tu-cham-buoc-5", name: "Bằng chứng và năm lớp", intro: "Chấm thử, khóa thước đo rồi chạy thật.", part: "ruler", steps: [pilot, run] },
   { route: "tu-cham-buoc-6", name: "Kết luận và cải tiến", intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
 ];
 const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-6])(?:-(.*))?)?$/i;
 const PAUSE = 300;
+const NO_AI = "Trang này chưa gọi được AI.";
+const SAY = { rate_limited: "Tài khoản của bạn đang chạm giới hạn sử dụng. Chờ một lúc rồi bấm lại." };
 const BROKEN = '<p class="flag" role="alert">Phần này không hiện được. Bài chấm của bạn vẫn còn, không mất gì. Hãy tải lại trang.</p>';
 const CURRENT = "skill-eval-tu-cham";
 
@@ -128,7 +130,7 @@ async function task(project, key, label, work) {
     return value ?? null;
   } catch (error) {
     if (!controller.signal.aborted) {
-      const code = Object.hasOwn(ERRORS, error?.code) ? ERRORS[error.code] : null;
+      const code = SAY[error?.code] ?? (Object.hasOwn(ERRORS, error?.code) ? ERRORS[error.code] : null);
       tasks.set(name, { error: error?.say ?? code ?? "AI chưa làm được việc này. Thử lại nhé." });
     }
     return undefined;
@@ -226,7 +228,7 @@ function notes() {
   const line = (text) => `<p class="flag">${text}</p>`;
   return (
     (saved ? "" : line("Trình duyệt đang chặn lưu. Đóng tab này thì bài chấm sẽ mất.")) +
-    (canAsk !== false ? "" : line("Trang này chưa gọi được AI. Muốn AI soạn và chấm, hãy mở trang trên claude.ai. Bạn vẫn đọc và sửa được bài chấm."))
+    (canAsk !== false ? "" : `<p class="flag" id="no-ai">${NO_AI} Muốn AI soạn và chấm, hãy mở trang trên claude.ai. Bạn vẫn đọc và sửa được bài chấm.</p>`)
   );
 }
 
@@ -254,14 +256,34 @@ function stepPage() {
 }
 
 const KEPT = ["field", "act"];
+const FOCUSABLE = "a[href], button, input, select, textarea, summary";
 
 function selectorOf(element) {
   if (!element || element === document.body) return null;
   if (element.id) return `#${CSS.escape(element.id)}`;
+  if (element.matches("summary") && element.parentElement.id) return `#${CSS.escape(element.parentElement.id)} > summary`;
+  if (element.matches("a[href]")) return `a[href="${CSS.escape(element.getAttribute("href"))}"]`;
   const name = KEPT.find((one) => element.dataset[one] !== undefined);
   if (!name) return null;
   const value = element.dataset.v === undefined ? "" : `[data-v="${CSS.escape(element.dataset.v)}"]`;
   return `[data-${name}="${CSS.escape(element.dataset[name])}"]${value}`;
+}
+
+const folded = (element) => Boolean(element.closest("details:not([open]) > :not(summary)"));
+
+const reachable = (root, also) =>
+  [...root.querySelectorAll(FOCUSABLE)].filter(
+    (one) => one === also || (!one.disabled && !folded(one) && one.getClientRects().length),
+  );
+
+function explain(main) {
+  if (canAsk !== false) return;
+  for (const one of main.querySelectorAll("[data-ai]")) {
+    const seen = one.closest("label") ?? one;
+    seen.title = NO_AI;
+    one.title = NO_AI;
+    one.setAttribute("aria-describedby", "no-ai");
+  }
 }
 
 function paint() {
@@ -273,6 +295,7 @@ function paint() {
   const main = $("main");
   const focused = main.contains(document.activeElement) ? document.activeElement : null;
   const selector = selectorOf(focused);
+  const place = focused ? reachable(main, focused).indexOf(focused) : -1;
   const range = focused && typeof focused.selectionStart === "number" ? [focused.selectionStart, focused.selectionEnd] : null;
   const value = range ? focused.value : null;
   const unfolded = [...main.querySelectorAll("details[id]")].map((one) => [one.id, one.open]);
@@ -286,15 +309,20 @@ function paint() {
       const context = contextsOf(shown.project, shown.page, shown.rest)[index];
       orElse(null, () => shown.page.steps[index].drawn?.(context, section));
     });
+    explain(main);
   } else main.innerHTML = listPage();
   for (const [id, state] of unfolded) if ($(id)) $(id).open = state;
   $("app").scrollTop = at[0];
   scrollTo(0, at[1]);
   const again = selector && main.querySelector(selector);
-  if (!again) return;
-  if (range && !again.dataset.field) again.value = value;
-  again.focus({ preventScroll: true });
-  if (range) again.setSelectionRange(...range);
+  if (again && !again.disabled && !folded(again)) {
+    if (range && !again.dataset.field) again.value = value;
+    again.focus({ preventScroll: true });
+    if (range) again.setSelectionRange(...range);
+  } else if (place >= 0) {
+    const near = reachable(main);
+    (near[Math.min(place, near.length - 1)] ?? main.querySelector("h1"))?.focus({ preventScroll: true });
+  }
 }
 
 function redraw() {
@@ -348,6 +376,20 @@ async function show() {
   $("app").scrollTop = 0;
   scrollTo(0, 0);
   $("main").querySelector("h1")?.focus({ preventScroll: true });
+}
+
+async function synced(id) {
+  const mine = projects.get(id);
+  const fresh = await store.readProject(id);
+  if (!fresh) {
+    deleted.add(id);
+    dirty.delete(mine);
+    projects.delete(id);
+  } else if (mine && !dirty.has(mine)) {
+    for (const key of Object.keys(mine)) delete mine[key];
+    Object.assign(mine, fresh);
+  }
+  if (shown && (!shown.project || shown.project.id === id)) await show();
 }
 
 const ACTIONS = {
@@ -489,6 +531,7 @@ document.addEventListener("compositionend", () => {
 document.addEventListener("visibilitychange", flush);
 addEventListener("pagehide", flush);
 addEventListener("hashchange", show);
+store.onOtherTab(synced);
 show();
 availability().then((found) => {
   canAsk = Boolean(found);

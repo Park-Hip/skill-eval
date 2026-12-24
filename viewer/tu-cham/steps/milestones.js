@@ -143,7 +143,7 @@ function item(ctx, milestone) {
 function endingRows(ctx) {
   const { endings } = ctx.project;
   const row = (one) =>
-    `<li>${field(ctx, `endings.${one.id}.name`, "Cách kết thúc", { single: true })}<button type="button" class="btn" data-act="drop-ending" data-v="${one.id}" aria-label="Bỏ cách kết thúc ${esc(one.name)}"${endings.length > 1 ? "" : " disabled"}>Bỏ</button></li>`;
+    `<li>${field(ctx, `endings.${one.id}.name`, `Cách kết thúc ${endings.indexOf(one) + 1}`, { single: true })}<button type="button" class="btn" data-act="drop-ending" data-v="${one.id}" aria-label="Bỏ cách kết thúc ${esc(one.name)}"${endings.length > 1 ? "" : " disabled"}>Bỏ</button></li>`;
   return endings.length ? `<ul class="milestones-endings">${each(endings, row)}</ul>` : nothing("Chưa có cách kết thúc nào.");
 }
 

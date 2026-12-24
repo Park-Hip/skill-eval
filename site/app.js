@@ -27,8 +27,10 @@ const loaded = new Map();
 const dataset = () => P.sets[current()] ?? null;
 const hasPage = (name) => Object.hasOwn(PAGES, name) && (name !== "chay" || Boolean(P.own?.live));
 
+const selfGraded = () => /^#tu-cham(-|$)/i.test(location.hash);
+
 function address() {
-  const hash = location.hash.slice(1).toLowerCase().replaceAll("_", "-");
+  const hash = selfGraded() ? "" : location.hash.slice(1).toLowerCase().replaceAll("_", "-");
   const [first, ...rest] = hash.split("/");
   if (!hash) return {};
   if (packs.some((one) => one.id === first)) return { pack: first, rest: rest.join("/") };
@@ -186,6 +188,11 @@ async function enter() {
 async function onHash() {
   const top = $("app").scrollTop;
   const held = document.activeElement?.id === "which" ? "#which" : ".ways [aria-current], .picker [aria-current]";
+  if (selfGraded()) {
+    P = null;
+    last = null;
+    return;
+  }
   try {
     if (!(await enter())) return;
   } catch (error) {
@@ -213,14 +220,16 @@ async function boot() {
     packs = await readJson("packs");
     await enter();
   } catch (error) {
-    failure(error);
+    if (!selfGraded()) failure(error);
+    else addEventListener("hashchange", () => selfGraded() || location.reload());
     return;
   }
-  last = shownPage();
+  last = selfGraded() ? null : shownPage();
   document.addEventListener("click", onClick);
   document.addEventListener("input", ({ target }) => P?.own?.input?.(target));
   document.addEventListener("change", onChange);
   addEventListener("hashchange", onHash);
+  if (selfGraded()) return;
   draw();
   reveal();
   P?.own?.connect?.();

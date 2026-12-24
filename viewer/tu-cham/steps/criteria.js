@@ -16,9 +16,9 @@ const CHECKS = {
   contains_none: "Không được có cụm chữ nào",
 };
 
-export const VAGUE = ["tốt", "phù hợp", "hợp lý", "hợp lí", "ổn", "chuyên nghiệp", "chấp nhận được"];
+const VAGUE = ["tốt", "phù hợp", "hợp lý", "hợp lí", "ổn", "chuyên nghiệp", "chấp nhận được"];
 
-export function vagueWords(text) {
+function vagueWords(text) {
   const all = String(text ?? "").normalize("NFC").toLowerCase();
   return VAGUE.filter((word) => new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, "u").test(all));
 }
@@ -26,7 +26,7 @@ export function vagueWords(text) {
 const COUNTED = /\d|(?<![\p{L}])(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?![\p{L}])/iu;
 const blank = (text) => !String(text ?? "").trim();
 const whole = (value) => Number.isInteger(value) && value >= 0;
-export const graderName = (criterion) => (criterion.grade_by === "code" ? "Code đếm" : "AI đọc và chấm");
+const graderName = (criterion) => (criterion.grade_by === "code" ? "Trang tự đếm" : "AI đọc và chấm");
 export const named = (one, fallback) => (blank(one.name) ? fallback : one.name.trim());
 
 export const folded = (text) => plain(text).toLowerCase();
@@ -44,7 +44,7 @@ export function relink(project, before, items) {
   }
 }
 
-export function checkProblem(check) {
+function checkProblem(check) {
   if (!check || !Object.hasOwn(CHECKS, check.name)) return "phép kiểm";
   if (!COUNT.includes(check.name))
     return Array.isArray(check.value) && check.value.some((word) => !blank(word)) ? null : "cụm chữ cần tìm";
@@ -55,7 +55,7 @@ export function checkProblem(check) {
   return within === null || within === undefined || whole(within) ? null : "số được lệch là số nguyên";
 }
 
-export function criterionProblems(criterion) {
+function criterionProblems(criterion) {
   const { levels, check, kind, grade_by: by } = criterion;
   const found = [];
   if (blank(criterion.name)) found.push("tên");
@@ -133,7 +133,7 @@ function checkFields(ctx, criterion) {
     ? `<div class="criteria-row">${box("low", "Ít nhất", check.value?.[0])}${box("high", "Nhiều nhất", check.value?.[1])}${criterion.levels.partial !== null ? box("within", "Một phần nếu lệch không quá", check.partial_within) : ""}</div>`
     : `<div class="field"><div class="field-head"><label for="criteria-${id}-words">Các cụm chữ, mỗi dòng một cụm</label></div><textarea id="criteria-${id}-words" data-check="words" rows="3">\n${esc((check?.value ?? []).join("\n"))}</textarea></div>`;
   const text = ctx.view[`try.${id}`] ?? "";
-  return `${select(`criteria-${id}-check`, "Code đếm gì", "check", CHECKS, check?.name)}${values}
+  return `${select(`criteria-${id}-check`, "Trang đếm gì", "check", CHECKS, check?.name)}${values}
     <div class="criteria-try"><div class="field-head"><label for="criteria-${id}-try">Thử phép kiểm</label></div><textarea id="criteria-${id}-try" data-try rows="2" placeholder="Dán một câu trả lời vào đây">\n${esc(text)}</textarea><p class="small" data-tried role="status">${tried(criterion, text)}</p></div>`;
 }
 
@@ -167,7 +167,7 @@ export function criterionEditor(ctx, id, { part = "milestones" } = {}) {
     ${field(ctx, `${path}.name`, "Tên tiêu chí", { single: true, part })}
     <div class="criteria-row">
       ${select(`criteria-${id}-kind`, "Loại", "kind", KIND, criterion.kind)}
-      ${select(`criteria-${id}-grade`, "Ai chấm", "grade", { ai: "AI đọc và chấm", code: "Code đếm" }, code ? "code" : "ai")}
+      ${select(`criteria-${id}-grade`, "Ai chấm", "grade", { ai: "AI đọc và chấm", code: "Trang tự đếm" }, code ? "code" : "ai")}
       ${select(`criteria-${id}-layer`, "Nhóm", "layer", LAYERS, criterion.layer, forbidden)}
     </div>
     ${code ? checkFields(ctx, criterion) : seenFields(criterion)}
@@ -378,7 +378,7 @@ function draftedCheck(raw) {
   return checkProblem(check) ? null : check;
 }
 
-export function applyCriteria(project, answer, keep) {
+function applyCriteria(project, answer, keep) {
   const before = [...project.criteria];
   const kept = keep ? before.filter((one) => touchedByMentor(project, `criteria.${one.id}`)) : [];
   for (const one of before.filter((own) => !kept.includes(own))) removeItem(project, "criteria", one.id);
@@ -470,7 +470,7 @@ export const busy = (ctx) => ctx.running("draft") || ctx.running("criteria");
 
 export const draftButton = (ctx, act, label, primary = false) => {
   const off = !ctx.canAsk || !ctx.project.approved.contract || busy(ctx);
-  return `<button type="button" class="${primary ? "run" : "btn"}" data-act="${act}"${off ? " disabled" : ""}>${label}</button>`;
+  return `<button type="button" class="${primary ? "run" : "btn"}" data-act="${act}" data-ai${off ? " disabled" : ""}>${label}</button>`;
 };
 
 export const statusBox = (ctx, key) => `<div class="criteria-status">${ctx.status(key)}</div>`;

@@ -30,6 +30,11 @@ const opening = new Promise((resolve) => {
   }
 });
 
+const others = typeof BroadcastChannel === "function" ? new BroadcastChannel(NAME) : null;
+const announce = (id) => db && others?.postMessage(id);
+
+export const onOtherTab = (listen) => others?.addEventListener("message", ({ data }) => listen(data));
+
 const opened = (work) => (db === undefined ? opening.then(work) : work());
 
 function transact(names, mode, work) {
@@ -68,7 +73,7 @@ export async function listProjects() {
 }
 
 export const readProject = (id) => get("projects", id);
-export const writeProject = (project) => put("projects", project);
+export const writeProject = (project) => put("projects", project).then(() => announce(project.id));
 
 export async function deleteProject(id) {
   const runs = await listRuns(id);
@@ -80,6 +85,7 @@ export async function deleteProject(id) {
         store("trials").delete(IDBKeyRange.bound([run.id], [run.id, []]));
       }
     });
+    announce(id);
     return;
   }
   memory.projects.delete(JSON.stringify([id]));

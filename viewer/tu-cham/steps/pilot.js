@@ -1,6 +1,7 @@
 import { KIND } from "../answer.js";
 import { availability } from "../ask.js";
 import { empty } from "../frame.js";
+import { modelName } from "../project.js";
 import {
   acceptLevels,
   agreement,
@@ -24,8 +25,6 @@ import {
 } from "../pilot.js";
 import {
   BUSY_ELSEWHERE,
-  NO_CLAUDE,
-  NO_TOOLS,
   activity,
   continueRun,
   estimate,
@@ -35,7 +34,7 @@ import {
   readProgress,
   startRun,
 } from "../run.js";
-import { STOPS, modelName } from "./run.js";
+import { STOPS, blocker, flag } from "./run.js";
 
 const KEY = "pilot";
 const POLL = 1500;
@@ -77,11 +76,9 @@ function watch(ctx) {
   });
 }
 
-const flag = (...lines) => `<div class="pilot-flag">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
 
 const off = (view) => (view.tools === true ? "" : " disabled");
 
-const blocker = (view) => (view.tools === null ? flag(NO_CLAUDE) : view.tools === false ? flag(NO_TOOLS) : "");
 
 const lead =
   '<p class="pilot-lead">Bạn chấm sáu câu trả lời trước, để chắc AI chấm giống bạn. Trang giấu câu nào dùng skill và giấu điểm của AI cho tới khi bạn chấm xong.</p>';
@@ -92,7 +89,7 @@ function startView(ctx) {
   const { calls } = estimate(project, { kind: "pilot" });
   return `${lead}${reason ? flag(`<b>${STALE[reason]}</b>`, "Bạn cần chấm thử lại. Điểm đã chấm lần trước không được dùng lại.") : ""}
     <p class="pilot-count">Khoảng <b>${calls}</b> lần gọi Claude, trừ vào gói Claude của bạn. Giữ tab này mở cho tới khi xong.</p>
-    ${blocker(view)}<div class="pilot-acts"><button type="button" class="run" data-act="start"${off(view)}>${reason ? "Tạo lại sáu câu để chấm thử" : "Tạo sáu câu để chấm thử"}</button></div>`;
+    ${blocker(view)}<div class="pilot-acts"><button type="button" class="run" data-act="start" data-ai${off(view)}>${reason ? "Tạo lại sáu câu để chấm thử" : "Tạo sáu câu để chấm thử"}</button></div>`;
 }
 
 function runView(ctx) {
@@ -102,7 +99,7 @@ function runView(ctx) {
   const faults = faultsOf(trials).length;
   if (run.finished_at) {
     return `${lead}${flag(`<b>${faults} câu thiếu kết quả vì lỗi kỹ thuật.</b>`, "Chạy lại chỉ làm phần bị lỗi.")}${blocker(view)}
-      <div class="pilot-acts"><button type="button" class="run" data-act="again"${off(view)}>Chạy lại phần lỗi</button></div>`;
+      <div class="pilot-acts"><button type="button" class="run" data-act="again" data-ai${off(view)}>Chạy lại phần lỗi</button></div>`;
   }
   const [cause, next] =
     run.stopped === "model"
@@ -112,7 +109,7 @@ function runView(ctx) {
         ]
       : (STOPS[run.stopped] ?? ["Việc tạo sáu câu đang tạm dừng.", "Bấm Chạy tiếp để làm nốt."]);
   return `${lead}${flag(`<b>${cause}</b>`, `Đã xong ${trials.filter(isDone).length}/${trials.length} câu.`, next)}${blocker(view)}
-    <div class="pilot-acts"><button type="button" class="run" data-act="goOn"${off(view)}>Chạy tiếp</button></div>`;
+    <div class="pilot-acts"><button type="button" class="run" data-act="goOn" data-ai${off(view)}>Chạy tiếp</button></div>`;
 }
 
 const current = (ctx) => {
@@ -123,7 +120,7 @@ const current = (ctx) => {
 };
 
 const fileList = (trial) =>
-  each(trial.files ?? [], (file) => `<div class="pilot-file"><p class="pilot-label">Tệp ${esc(file.path)}</p><pre>${esc(file.text)}</pre></div>`);
+  each(trial.files ?? [], (file) => `<div class="pilot-file"><p class="pilot-label">File ${esc(file.path)}</p><pre>${esc(file.text)}</pre></div>`);
 
 const answerBody = (trial) =>
   `${trial.answer?.trim() ? `<div class="pilot-text">${markdown(trial.answer)}</div>` : trial.files?.length ? "" : '<p class="soft">Không có câu trả lời.</p>'}${fileList(trial)}`;
@@ -200,15 +197,17 @@ function difference(ctx, criterion, id) {
     ${theirs.quote ? `<p class="pilot-quote">AI dựa vào câu: <q>${esc(theirs.quote)}</q></p>` : ""}<p class="small soft">${esc(theirs.said)}</p>${answer}</li>`;
 }
 
+const drafts = (ctx) => ctx.project.pilot?.drafts ?? {};
+
 function draftForm(ctx, criterion) {
   const { id } = criterion;
-  const draft = ctx.view[`draft.${id}`];
+  const draft = drafts(ctx)[id];
   const levels = Object.keys(LEVEL_NAMES).filter((level) => draft.drafted[level] !== null);
   const row = (level) =>
     `<div class="pilot-level"><div><p class="pilot-label">${LEVEL_NAMES[level]}, mô tả cũ</p><p>${esc(criterion.levels[level])}</p></div>
       <div><label class="pilot-label" for="pilot-new-${id}-${level}">${LEVEL_NAMES[level]}, mô tả mới</label><textarea id="pilot-new-${id}-${level}" rows="3" data-draft="${id}" data-level="${level}">\n${esc(draft.edited[level])}</textarea></div></div>`;
   const blank = levels.some((level) => !draft.edited[level].trim());
-  return `<div class="pilot-draft">${each(levels, row)}<div class="pilot-acts"><button type="button" class="run" data-act="accept" data-v="${id}"${blank || !ctx.canAsk ? " disabled" : ""}>Dùng mô tả mới và chấm lại</button><button type="button" class="btn" data-act="discard" data-v="${id}">Giữ mô tả cũ</button></div></div>`;
+  return `<div class="pilot-draft">${each(levels, row)}<div class="pilot-acts"><button type="button" class="run" data-act="accept" data-ai data-v="${id}"${blank || !ctx.canAsk ? " disabled" : ""}>Dùng mô tả mới và chấm lại</button><button type="button" class="btn" data-act="discard" data-v="${id}">Giữ mô tả cũ</button></div></div>`;
 }
 
 function remedy(ctx, criterion, differs) {
@@ -227,15 +226,15 @@ function remedy(ctx, criterion, differs) {
     const left = foundOf(ctx) ? pendingOf(project, foundOf(ctx), id).length : 0;
     const goOn =
       left && !ctx.running(`regrade-${id}`)
-        ? `<p class="pilot-left">Còn ${left} câu chưa chấm lại.</p><div class="pilot-acts"><button type="button" class="run" data-act="regrade" data-v="${id}"${ctx.canAsk ? "" : " disabled"}>Chấm tiếp</button></div>`
+        ? `<p class="pilot-left">Còn ${left} câu chưa chấm lại.</p><div class="pilot-acts"><button type="button" class="run" data-act="regrade" data-ai data-v="${id}"${ctx.canAsk ? "" : " disabled"}>Chấm tiếp</button></div>`
         : "";
     return `${grading}${goOn}<p class="pilot-once small soft">Đã viết lại một lần. Muốn đổi nữa thì sửa ở <a href="#tu-cham-buoc-3">bước 3</a> rồi chấm thử lại.</p>`;
   }
   if (!differs || !foundOf(ctx)) return "";
-  if (ctx.view[`draft.${id}`]) return draftForm(ctx, criterion);
+  if (drafts(ctx)[id]) return draftForm(ctx, criterion);
   const button = ctx.running(`rewrite-${id}`)
     ? ""
-    : `<div class="pilot-acts"><button type="button" class="btn" data-act="rewrite" data-v="${id}"${ctx.canAsk ? "" : " disabled"}>AI viết lại mô tả theo cách bạn chấm</button></div>`;
+    : `<div class="pilot-acts"><button type="button" class="btn" data-act="rewrite" data-ai data-v="${id}"${ctx.canAsk ? "" : " disabled"}>AI viết lại mô tả theo cách bạn chấm</button></div>`;
   return `${rewriting}${button}`;
 }
 
@@ -378,8 +377,9 @@ export default {
   input(ctx, element) {
     const { project } = ctx;
     if (element.dataset.draft) {
-      const draft = ctx.view[`draft.${element.dataset.draft}`];
+      const draft = drafts(ctx)[element.dataset.draft];
       draft.edited[element.dataset.level] = element.value;
+      ctx.save();
       const accept = element.closest(".pilot-draft").querySelector('[data-act="accept"]');
       accept.disabled = !ctx.canAsk || Object.values(draft.edited).some((text) => text !== null && !text.trim());
       return;
@@ -424,17 +424,19 @@ export default {
         draftLevels(ctx.project, foundOf(ctx), criterion, { signal }),
       );
       if (!drafted) return;
-      ctx.view[`draft.${id}`] = { drafted, edited: { ...drafted } };
+      ctx.project.pilot.drafts = { ...drafts(ctx), [id]: { drafted, edited: { ...drafted } } };
+      ctx.save();
       ctx.redraw();
     },
     discard(ctx, id) {
-      delete ctx.view[`draft.${id}`];
+      delete drafts(ctx)[id];
+      ctx.save();
       ctx.redraw();
     },
     async accept(ctx, id) {
-      const draft = ctx.view[`draft.${id}`];
+      const draft = drafts(ctx)[id];
       if (!draft) return;
-      delete ctx.view[`draft.${id}`];
+      delete drafts(ctx)[id];
       const done = await ctx.change("ruler", (project) => acceptLevels(project, foundOf(ctx), id, draft.drafted, draft.edited));
       if (done) await gradeAgain(ctx, id);
     },

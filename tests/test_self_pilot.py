@@ -149,9 +149,19 @@ def test_the_mentor_marks_blind_rewrites_one_criterion_and_locks(mentor, page):
     new = card(page, ENDING).get_by_label("Đạt khi, mô tả mới")
     expect(new).to_have_value("MOITA dat")
     new.fill("MOITA dat, da sua")
+    page.reload()
+    page.evaluate(
+        "rules => { fake.clear(); fake.on(...rules); }",
+        [
+            rule([JUDGE, "MOITA", "bản số 1."], value={**PASSED, "verdict": "FAIL"}),
+            rule([JUDGE, "MOITA", "bản số 2."], value={**PASSED, "verdict": "FAIL"}),
+            rule([JUDGE, "MOITA"], value=PASSED),
+        ],
+    )
+    expect(new).to_have_value("MOITA dat, da sua")
     card(page, ENDING).get_by_role("button", name="Dùng mô tả mới và chấm lại").click()
     expect(card(page, ENDING)).to_contain_text("Đã khớp sau khi sửa")
-    made = calls(page)[1:]
+    made = calls(page)
     assert len(made) == 6
     assert all(
         f"Tiêu chí: {ENDING}" in one["prompt"] and "MOITA dat, da sua" in one["prompt"] for one in made
@@ -235,7 +245,7 @@ def test_an_edit_after_locking_or_a_new_model_asks_for_a_new_pilot(mentor, page)
     page.goto(f"{mentor.url}#tu-cham-buoc-4")
     page.get_by_role("button", name="Duyệt tình huống").click()
     page.goto(f"{mentor.url}#{PLACE}")
-    expect(page.locator(".pilot-flag")).to_contain_text("Bạn cần chấm thử lại")
+    expect(page.locator(".run-flag")).to_contain_text("Bạn cần chấm thử lại")
     expect(bar(page)).to_contain_text("chấm thử lại sáu câu")
     expect(page.locator(".pilot-row")).to_have_count(0)
 
@@ -253,7 +263,7 @@ def test_an_edit_after_locking_or_a_new_model_asks_for_a_new_pilot(mentor, page)
         }"""
     )
     page.reload()
-    expect(page.locator(".pilot-flag")).to_contain_text("Skill hoặc model đã đổi")
+    expect(page.locator(".run-flag")).to_contain_text("Skill hoặc model đã đổi")
 
 
 def test_six_answers_can_be_marked_with_the_keyboard_on_a_phone(mentor, page):
@@ -286,11 +296,11 @@ def test_a_stop_and_a_technical_fault_are_gone_on_with(mentor, page):
     broken = rule([JUDGE, "bản số 3."], error="upstream_error")
     opened(mentor, page, limited, *answers(), broken, *GRADES)
     page.get_by_role("button", name="Tạo sáu câu để chấm thử").click()
-    expect(page.locator(".pilot-flag")).to_contain_text("chạm giới hạn")
+    expect(page.locator(".run-flag")).to_contain_text("chạm giới hạn")
     expect(bar(page)).to_contain_text("tạo xong sáu câu trả lời")
     run = stored(page)["pilot"]["run"]
     page.get_by_role("button", name="Chạy tiếp").click()
-    expect(page.locator(".pilot-flag")).to_contain_text("lỗi kỹ thuật")
+    expect(page.locator(".run-flag")).to_contain_text("lỗi kỹ thuật")
     expect(page.locator(".pilot-row")).to_have_count(0)
     page.evaluate("rules => { fake.clear(); fake.on(...rules); }", list(GRADES))
     page.get_by_role("button", name="Chạy lại phần lỗi").click()

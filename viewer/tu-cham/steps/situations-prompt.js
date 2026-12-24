@@ -1,4 +1,5 @@
 import { DIMENSION as DIMENSIONS, LEVEL as LEVELS } from "./complexity-prompt.js";
+import { object, oneOf, text } from "../schema.js";
 
 export { DIMENSIONS, LEVELS };
 export const GROUPS = {
@@ -10,14 +11,6 @@ export const GROUPS = {
 };
 export const DATA_LIMIT = 30000;
 
-const object = (properties) => ({
-  type: "object",
-  properties,
-  required: Object.keys(properties),
-  additionalProperties: false,
-});
-const text = { type: "string" };
-const oneOf = (values) => ({ type: "string", enum: values });
 
 export const ACCEPT = {
   type: "object",

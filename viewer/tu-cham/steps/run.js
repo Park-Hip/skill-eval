@@ -1,6 +1,6 @@
 import { availability } from "../ask.js";
 import { empty } from "../frame.js";
-import { approvedAll } from "../project.js";
+import { approvedAll, modelName } from "../project.js";
 import {
   BUSY_ELSEWHERE,
   NO_CLAUDE,
@@ -35,11 +35,6 @@ export const STOPS = {
   capability_removed: OFF,
   not_declared: OFF,
   failures: ["Ba lượt liền nhau bị lỗi kỹ thuật.", "Đợi vài phút rồi bấm Chạy tiếp. Các lượt bị lỗi sẽ được thử lại một lần."],
-};
-
-export const modelName = (id) => {
-  const [family, ...version] = String(id).replace(/^claude-/, "").split("-");
-  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version.join(".")}`.trim();
 };
 
 const wayName = (project, way) =>
@@ -77,7 +72,7 @@ function watch(ctx) {
 export const flag = (...lines) => `<div class="run-flag">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
 
 const startButton = (ctx, label) => {
-  return `<button type="button" class="run" data-act="start"${ctx.view.tools === true ? "" : " disabled"}>${label}</button>`;
+  return `<button type="button" class="run" data-act="start" data-ai${ctx.view.tools === true ? "" : " disabled"}>${label}</button>`;
 };
 
 export const blocker = (view) => (view.tools === null ? flag(NO_CLAUDE) : view.tools === false ? flag(NO_TOOLS) : "");
@@ -113,7 +108,7 @@ const changedNote = (ctx, run) =>
   inputsOf(ctx.project) === inputsOf(run.frozen)
     ? ""
     : `<div class="run-changed"><p>Bạn đã đổi skill hoặc model sau khi lần chạy này bắt đầu. Lần chạy này vẫn dùng bản cũ.</p>
-      <button type="button" class="btn" data-act="start"${ctx.view.tools === true ? "" : " disabled"}>Chạy lại từ đầu</button></div>`;
+      <button type="button" class="btn" data-act="start" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy lại từ đầu</button></div>`;
 
 function running(ctx, { run, trials }) {
   return `<p class="run-time">Đã chạy <span data-elapsed>${duration(elapsedOf(run))}</span>. Giữ tab này mở.</p>${progress(run, trials)}`;
@@ -136,7 +131,7 @@ function paused(ctx, { run, trials }) {
   const otherModel =
     'Chọn model khác ở trang <a href="#tu-cham-skill">Skill của bạn</a> rồi chạy lại từ đầu. Nếu model cũ dùng lại được thì bấm Chạy tiếp.';
   return `${stopped(run, trials, otherModel)}${blocker(ctx.view)}
-    <div class="run-acts"><button type="button" class="run" data-act="goOn"${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>
+    <div class="run-acts"><button type="button" class="run" data-act="goOn" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>
     ${changedNote(ctx, run)}${progress(run, trials)}`;
 }
 
@@ -146,7 +141,7 @@ function finished(ctx, { run, trials }) {
   const lost = refused ? `<p>${refused} lượt không có kết quả vì Claude không trả lời được.</p>` : "";
   const again = faults.length
     ? `${flag(`<b>${faults.length} lượt thiếu kết quả vì lỗi kỹ thuật.</b>`, "Chạy lại chỉ làm phần bị lỗi, không hỏi lại câu đã chấm.")}${blocker(ctx.view)}
-      <div class="run-acts"><button type="button" class="run" data-act="again"${ctx.view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
+      <div class="run-acts"><button type="button" class="run" data-act="again" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
   return `<div class="run-done">${icon("p")}<div><p><b>Đã chạy xong ${trials.length} lượt.</b></p>${lost}<p><a href="#tu-cham-buoc-6">Đọc kết luận ở bước 6</a></p></div></div>
     ${again}${changedNote(ctx, run)}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;

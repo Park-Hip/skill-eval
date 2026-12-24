@@ -39,6 +39,10 @@
   max-width: 880px;
   padding-bottom: 72px;
 }
+.self #toast {
+  z-index: 4;
+  bottom: 120px;
+}
 .self .step {
   flex: 1;
   width: 100%;
@@ -139,6 +143,9 @@
   gap: 8px;
   margin-right: auto;
   font-weight: 600;
+}
+.bar > a.run {
+  margin-left: auto;
 }
 .self #side nav a {
   display: flex;
@@ -351,16 +358,21 @@
 }
 .situations-item > summary::after,
 .situations-again > summary::after {
-  content: "";
   grid-column: 3;
   grid-row: 1 / span 2;
+  margin-bottom: 4px;
+}
+.criteria-list summary::after,
+.situations-item > summary::after,
+.situations-again > summary::after {
+  content: "";
   width: 8px;
   height: 8px;
-  margin-bottom: 4px;
   border: solid var(--soft);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
+.criteria-list details[open] > summary::after,
 .situations-item[open] > summary::after,
 .situations-again[open] > summary::after {
   margin-bottom: -4px;
@@ -796,18 +808,8 @@
   background: var(--rail);
 }
 .criteria-list summary::after {
-  content: "";
   flex: none;
-  width: 8px;
-  height: 8px;
   margin: 0 6px 4px auto;
-  border: solid var(--soft);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.criteria-list details[open] > summary::after {
-  margin-bottom: -4px;
-  transform: rotate(225deg);
 }
 .criteria-head {
   display: grid;
@@ -992,6 +994,9 @@
 .bc > * + *,
 .bc-answer > * + * {
   margin-top: 16px;
+}
+.bc > .fold + .fold {
+  margin-top: 0;
 }
 .bc-head {
   padding: 14px 18px;
@@ -1403,16 +1408,6 @@
   gap: 8px;
   margin-top: 12px;
 }
-.pilot-flag {
-  margin-top: 12px;
-  padding: 14px 18px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--am);
-  border-radius: 6px;
-}
-.pilot-flag p + p {
-  margin-top: 6px;
-}
 .pilot-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1774,7 +1769,7 @@
   margin-top: 6px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: var(--rail);
+  background: var(--y2);
   font-size: 14px;
 }
 .fix-side .inside {

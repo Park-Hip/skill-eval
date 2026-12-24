@@ -1,30 +1,4 @@
 "use strict";
-const STOP = new Set([
-  "not_granted",
-  "sampling_disabled",
-  "not_declared",
-  "capability_disabled",
-  "capability_removed",
-  "tools_unavailable",
-  "rate_limited",
-  "session_expired",
-  "cancelled",
-]);
-const TIER = { "claude-haiku-5-5": "quick" };
-
-function fits(value, schema) {
-  if (schema.enum && !schema.enum.includes(value)) return false;
-  if (schema.type === "array") return Array.isArray(value) && value.every((item) => fits(item, schema.items));
-  if (schema.type === "object") {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-    return (
-      schema.required.every((name) => name in value) &&
-      Object.entries(schema.properties).every(([name, part]) => fits(value[name], part))
-    );
-  }
-  return typeof value === schema.type;
-}
-
 const settings = (who) => ({ model: who.model, modelTier: TIER[who.model] ?? "default", effort: who.effort });
 
 async function readAnswer(sample, reader, input, signal) {

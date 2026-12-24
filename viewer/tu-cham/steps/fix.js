@@ -161,7 +161,7 @@ function differences({ base, draft, skill }) {
   const files = paths
     .filter((path) => before.get(path) !== after.get(path))
     .map((path, index) => {
-      const what = !before.has(path) ? "Tệp thêm mới" : !after.has(path) ? "Tệp bị bỏ" : "Tệp bị sửa";
+      const what = !before.has(path) ? "File thêm mới" : !after.has(path) ? "File bị bỏ" : "File bị sửa";
       return `<h4>${what}: ${esc(path)}</h4>${diffOf(`file${index}`, before.get(path) ?? "", after.get(path) ?? "")}`;
     })
     .join("");
@@ -186,23 +186,23 @@ function runBar(ctx, found) {
     <p class="small soft">Khoảng ${count.calls} lần gọi Claude, thêm một lần để đọc bản mới. Số này trừ vào gói Claude của bạn. Thước đo, tình huống và model giữ như lần chạy thật.</p>
     ${ctx.view.problem ? errorLine(ctx.view.problem) : ""}${asked}${ctx.status(READ)}${blocker(ctx.view)}
     <p class="fix-same-note"${same ? "" : " hidden"}>Bản mới giống hệt bản cũ. Sửa ít nhất một chỗ thì mới chạy được.</p>
-    <div class="row"><button type="button" class="run" data-act="go"${off}>Chạy bản cũ và bản mới</button><button type="button" class="btn" data-act="close">Thôi</button></div></div>`;
+    <div class="row"><button type="button" class="run" data-act="go" data-ai${off}>Chạy bản cũ và bản mới</button><button type="button" class="btn" data-act="close">Thôi</button></div></div>`;
 }
 
 function editor(ctx, found) {
   const { draft, skill } = found;
   const busy = ctx.running(READ);
   const attached = skill.files.length
-    ? `Tệp đính kèm: ${esc(skill.files.map((file) => file.path).join(", "))}. ${draft.files ? "Lấy từ lần chọn lại." : "Giữ nguyên từ bản cũ."}`
-    : "Bản này không có tệp đính kèm.";
+    ? `File kèm theo: ${esc(skill.files.map((file) => file.path).join(", "))}. ${draft.files ? "Lấy từ lần chọn lại." : "Giữ nguyên từ bản cũ."}`
+    : "Bản này không có file kèm theo.";
   const picker = (id, label, extra) =>
-    `<label class="btn skill-pick"${busy ? ' aria-disabled="true"' : ""}>${label}<input type="file" id="${id}" data-fix="files" ${extra}${busy ? " disabled" : ""}></label>`;
+    `<label class="btn skill-pick"${busy ? ' aria-disabled="true"' : ""}>${label}<input type="file" id="${id}" data-ai data-fix="files" ${extra}${busy ? " disabled" : ""}></label>`;
   return `<div class="fix-editor">${choices(ctx, found)}
     <div class="fix-columns"><div class="fix-main">
       <label class="fix-label" for="fix-text">Nội dung SKILL.md của bản mới</label>
       <textarea id="fix-text" rows="18" spellcheck="false"${busy ? " readonly" : ""}>\n${esc(draft.text)}</textarea>
-      <p class="small soft">${attached} Muốn đổi tệp thì chọn lại cả skill đã sửa, gồm SKILL.md.</p>
-      <div class="row">${picker("fix-folder", "Chọn cả thư mục", "webkitdirectory")}${picker("fix-files", "Chọn file", "multiple")}</div>
+      <p class="small soft">${attached} Muốn đổi file thì chọn lại cả skill đã sửa, gồm SKILL.md.</p>
+      <div class="row">${picker("fix-files", "Chọn file", "multiple")}${picker("fix-folder", "Chọn cả thư mục", "webkitdirectory")}</div>
       ${skippedLine(ctx.view.left)}
     </div>${mistakes(ctx, found)}</div>
     <div id="fix-changes">${differences(found)}</div>
@@ -210,7 +210,7 @@ function editor(ctx, found) {
 }
 
 const goOnButton = (ctx, run) =>
-  `<div class="run-acts"><button type="button" class="run" data-act="goOn" data-v="${run.id}"${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>`;
+  `<div class="run-acts"><button type="button" class="run" data-act="goOn" data-ai data-v="${run.id}"${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>`;
 
 const fold = (run, trials) =>
   `<details class="run-detail" id="fix-progress"><summary>Số lượt theo tình huống</summary>${progress(run, trials, (way) => NAMES[way])}</details>`;
@@ -234,7 +234,7 @@ function work(ctx, found) {
   const faults = shown.kind === "fix" && shown.finished_at ? faultsOf(view.data.get(shown.id).trials).length : 0;
   const again = faults
     ? `${flag(`<b>${faults} lượt thiếu kết quả vì lỗi kỹ thuật.</b>`, "Chạy lại chỉ làm phần bị lỗi, không hỏi lại câu đã chấm.")}${blocker(view)}
-      <div class="run-acts"><button type="button" class="run" data-act="again" data-v="${shown.id}"${view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
+      <div class="run-acts"><button type="button" class="run" data-act="again" data-ai data-v="${shown.id}"${view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
   if (!line) return `${paused}${empty("Sửa skill được khi lần chạy đang xem đã chạy xong.")}`;
   if (found.draft) return `${paused}${again}${editor(ctx, found)}`;

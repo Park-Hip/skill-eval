@@ -1,10 +1,4 @@
-const string = { type: "string" };
-const object = (properties) => ({
-  type: "object",
-  properties,
-  required: Object.keys(properties),
-  additionalProperties: false,
-});
+import { object, oneOf, text } from "../schema.js";
 
 export const UNKNOWN = "Chưa rõ, mentor điền";
 export const KINDS = ["forbidden", "required", "flexible"];
@@ -43,13 +37,13 @@ Mục nào JSON không nói tới thì ghi đúng câu "${UNKNOWN}".
 JSON:
 ${JSON.stringify(payload, null, 2)}`;
   const schema = object({
-    goal: string,
-    input: string,
-    output: string,
-    requirements: { type: "array", items: object({ text: string, kind: { type: "string", enum: KINDS } }) },
-    exceptions: string,
-    duties: string,
-    evidence: string,
+    goal: text,
+    input: text,
+    output: text,
+    requirements: { type: "array", items: object({ text, kind: oneOf(KINDS) }) },
+    exceptions: text,
+    duties: text,
+    evidence: text,
   });
   return { prompt, schema };
 }

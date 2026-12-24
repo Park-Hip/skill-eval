@@ -1,12 +1,8 @@
+import { object, text } from "./schema.js";
+
 const PASSAGES = 6;
 
-const text = { type: "string" };
-export const SUGGESTION = {
-  type: "object",
-  properties: { why: text, fix: text },
-  required: ["why", "fix"],
-  additionalProperties: false,
-};
+export const SUGGESTION = object({ why: text, fix: text });
 
 export function suggestionPrompt(skill, criterion, faults) {
   const seen = new Set();
