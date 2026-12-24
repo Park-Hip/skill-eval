@@ -25,7 +25,7 @@ let ticker;
 let poller;
 
 const OFF = ["Trang này hiện không được dùng Claude.", "Kiểm tra cài đặt của tài khoản hoặc tổ chức, rồi bấm Chạy tiếp."];
-const STOPS = {
+export const STOPS = {
   rate_limited: ["Tài khoản của bạn đã chạm giới hạn sử dụng Claude.", "Chờ một lúc cho hạn mức mở lại, rồi bấm Chạy tiếp."],
   session_expired: ["Phiên đăng nhập đã hết hạn.", "Đăng nhập lại claude.ai, tải lại trang rồi bấm Chạy tiếp."],
   not_granted: ["Bạn chưa cho phép trang này dùng Claude.", "Tải lại trang, bấm Chạy tiếp rồi chọn cho phép."],
@@ -37,7 +37,7 @@ const STOPS = {
   failures: ["Ba lượt liền nhau bị lỗi kỹ thuật.", "Đợi vài phút rồi bấm Chạy tiếp. Các lượt bị lỗi sẽ được thử lại một lần."],
 };
 
-const modelName = (id) => {
+export const modelName = (id) => {
   const [family, ...version] = String(id).replace(/^claude-/, "").split("-");
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version.join(".")}`.trim();
 };
