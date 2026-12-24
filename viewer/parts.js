@@ -20,6 +20,7 @@ const WORD = {
   u: "Chưa rõ",
   n: "Chưa đủ bằng chứng",
   "-": "Không phát sinh",
+  m: "Một phần",
 };
 const SHAPE = {
   p: '<circle cx="13" cy="13" r="11.5" fill="#0a6b42"/>',
@@ -28,6 +29,7 @@ const SHAPE = {
   u: '<circle cx="13" cy="13" r="11.5" fill="#6d6c80"/>',
   n: '<circle cx="13" cy="13" r="10.5" fill="none" stroke="#8b8a9c" stroke-width="2" stroke-dasharray="4 3"/>',
   "-": '<circle cx="13" cy="13" r="10.5" fill="none" stroke="#d0cfdb" stroke-width="2"/>',
+  m: '<circle cx="13" cy="13" r="10.5" fill="none" stroke="#0a6b42" stroke-width="2.5"/><path d="M13 2.5a10.5 10.5 0 0 0 0 21z" fill="#0a6b42"/>',
 };
 const LINE = {
   p: "M7.5 13.5l4 4 7-8.5",
@@ -36,6 +38,7 @@ const LINE = {
   u: "M9.5 10.2a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1-1.5 2M13 18.6v.6",
   n: "",
   "-": "M8.5 13h9",
+  m: "",
 };
 function icon(v, big) {
   const stroke = v === "-" ? "#a5a4b4" : "#fff";

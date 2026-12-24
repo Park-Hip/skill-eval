@@ -104,7 +104,7 @@ _Avoid_: Log, transcript
 
 **Tiêu chí**:
 Một điều được chấm riêng cho từng trial, có cách chấm, mức ảnh hưởng và các milestone mà nó xác nhận.
-_Avoid_: Metric, rule, điểm
+_Avoid_: Metric, rule, điểm (là con số tính từ các tiêu chí, không phải bản thân tiêu chí)
 
 **Cách chấm**:
 Ai chấm một tiêu chí: `code`, `fact`, `judge`, hoặc `own` là phần chấm riêng của gói.
@@ -146,8 +146,47 @@ _Avoid_: Trial, case, đáp án chuẩn
 
 **Verdict**:
 Kết quả cuối của một trial: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
-_Avoid_: Score, điểm
+_Avoid_: Score, điểm (Verdict là một trong bốn mức, không phải con số)
 
 **Kết luận**:
 Nhận định duy nhất cho một skill sau cả batch: Chưa nên dùng, Cần sửa, Chưa kết luận được hoặc Phù hợp trong phạm vi đã thử.
-_Avoid_: Verdict, xếp hạng, điểm tổng
+_Avoid_: Verdict, xếp hạng, điểm tổng (v0.3 không có điểm; điểm của v0.4 đứng cạnh Kết luận và không thay nó)
+
+## Tự chấm (v0.4)
+
+Phần này là của trang mentor tự chấm.
+Gói của v0.2 và v0.3 không có điểm, không có mức Một phần và không có chấm thử.
+
+**Bài chấm**:
+Mọi thứ của một lần mentor tự đánh giá một công việc: skill, contract, milestone, tình huống, tiêu chí và các lần chạy.
+_Avoid_: Dự án, project, gói
+
+**Thước đo**:
+Contract, milestone, tiêu chí và tình huống mà mentor đã duyệt, dùng để chấm mọi lượt.
+_Avoid_: Rubric, bộ đề
+
+**Điểm**:
+Con số từ 0 đến 100 do code tính từ các mức đã chấm, luôn đứng cạnh Kết luận và không làm đổi Kết luận.
+_Avoid_: Verdict, xếp hạng
+
+**Một phần**:
+Mức giữa đạt và trượt, chỉ có khi tiêu chí đếm được, đáng nửa số điểm.
+Tiêu chí bắt buộc mới đạt một phần thì lượt vẫn chưa đạt.
+_Avoid_: Gần đạt, PARTIAL
+
+**Nên có**:
+Mức ảnh hưởng mà trượt thì mất điểm nhưng lượt vẫn có thể đạt.
+_Avoid_: Chỉ theo dõi, tùy chọn
+
+**Chấm thử**:
+Mentor chấm sáu câu trả lời mà không biết AI chấm gì và câu nào dùng skill, để sửa thước đo trước khi chạy thật.
+_Avoid_: Chạy thử (Try), pilot
+
+**Khóa thước đo**:
+Chữ duyệt cuối cùng, sau đó mới được chạy thật.
+Sửa thước đo sau khi khóa thì phải chấm thử và chạy lại từ đầu.
+_Avoid_: Đóng băng, chốt
+
+**Skill A và B**:
+Hai skill cùng làm một việc được so trên cùng một thước đo, không bao giờ ở chung một lượt.
+_Avoid_: Skill 1 và 2, config
