@@ -236,7 +236,10 @@ function comparisonOf(left, right, report) {
       total: scores("score", summary(left).score, summary(right).score),
     },
     milestones: {
-      rows: report.milestones.map((one) => scores(one.id, one.ways[left].score, one.ways[right].score)),
+      rows: report.milestones.map(({ id, ways }) => {
+        const same = ways[left].total === ways[right].total;
+        return row(id, same ? ways[left].passed : null, same ? ways[right].passed : null);
+      }),
       total: scores("milestones", report.layers.process[left], report.layers.process[right]),
     },
     layers: { rows: layers, total: row("layers_won", ...won) },

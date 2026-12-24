@@ -341,6 +341,10 @@ def test_the_saved_full_skill_beats_the_cut_one(saved):
     assert (total["left"], total["right"], total["ahead"]) == (2, 0, "a")
     faulty = comparison["errors"]["total"]
     assert (faulty["ahead"], faulty["by"]) == ("a", 3)
+    milestones = [(one["ahead"], one["by"]) for one in comparison["milestones"]["rows"]]
+    assert milestones == [("a", 1), (None, 0), (None, 0), ("a", 3)]
+    total = comparison["milestones"]["total"]
+    assert (total["ahead"], total["by"]) == ("a", 13)
     assert [saved["ways"][way]["conclusion"] for way in ("a", "b", "none")] == ["fix", "fix", "do_not_use"]
 
 
