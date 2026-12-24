@@ -1,4 +1,5 @@
-import { APPROVAL, STATE, approveBar, askText, closeDialog, confirmBox, errorLine, waitingLine, writtenLabel } from "./frame.js";
+import { availability, resume } from "./ask.js";
+import { APPROVAL, STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenLabel } from "./frame.js";
 import { PARTS, approve, editByMentor, emptyProject, markChanged, valueAt } from "./project.js";
 import report from "./report.js";
 import * as store from "./store.js";
@@ -111,6 +112,7 @@ async function task(project, key, label, work) {
   const controller = new AbortController();
   const entry = { controller, label };
   tasks.set(name, entry);
+  resume();
   redraw();
   const say = (text) => {
     entry.label = text;
@@ -347,7 +349,7 @@ const ACTIONS = {
   open: (id) => remember(id),
   async rename(id) {
     const project = await projectFor(id);
-    const name = await askText({ title: "Đổi tên bài chấm", value: project.name, yes: "Lưu" });
+    const name = await inputBox({ title: "Đổi tên bài chấm", value: project.name, yes: "Lưu" });
     if (!name) return;
     project.name = name;
     save(project, true);
@@ -473,13 +475,7 @@ document.addEventListener("visibilitychange", flush);
 addEventListener("pagehide", flush);
 addEventListener("hashchange", show);
 show();
-window.claude
-  ?.use?.("sample")
-  .then((sample) => {
-    canAsk = Boolean(sample);
-    redraw();
-  })
-  .catch(() => {
-    canAsk = false;
-    redraw();
-  });
+availability().then((found) => {
+  canAsk = Boolean(found);
+  redraw();
+});

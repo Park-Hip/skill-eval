@@ -83,5 +83,5 @@ function dialog({ title, text = "", yes = "Đồng ý", no = "Thôi", value }) {
 }
 
 export const confirmBox = (options) => dialog(options);
-export const askText = (options) => dialog({ value: "", ...options });
+export const inputBox = (options) => dialog({ value: "", ...options });
 export const closeDialog = () => open?.close("no");

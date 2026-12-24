@@ -20,7 +20,7 @@ export function emptyProject(name) {
     model: "claude-haiku-5-5",
     makes_files: false,
     skills: [],
-    interview: { good: "", mistakes: "", never: "" },
+    interview: { job: "", good: "", mistakes: "", never: "" },
     contract: { goal: "", input: "", output: "", requirements: [], exceptions: "", duties: "", evidence: "" },
     dimensions: [],
     endings: [],

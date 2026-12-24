@@ -26,6 +26,7 @@ CONTRACT = {
     "evidence": "Câu trả lời và dữ liệu đi kèm.",
 }
 INTERVIEW = {
+    "job": "Soạn đơn xin nghỉ cho nhân viên gửi quản lý.",
     "good": "Đơn đủ ngày, lý do, người bàn giao, đọc là duyệt được.",
     "mistakes": "Hay quên người bàn giao, hay đoán số ngày phép.",
     "never": "Không được nói là đơn đã duyệt, không được bịa số ngày phép.",
@@ -300,7 +301,7 @@ def new_project(name: str = "Đơn xin nghỉ") -> dict[str, Any]:
         "model": "claude-haiku-5-5",
         "makes_files": False,
         "skills": [],
-        "interview": {"good": "", "mistakes": "", "never": ""},
+        "interview": {"job": "", "good": "", "mistakes": "", "never": ""},
         "contract": {name: "" for name in CONTRACT} | {"requirements": []},
         "dimensions": [],
         "endings": [],
@@ -368,12 +369,17 @@ def situations_approved(two_skills: bool = False) -> dict[str, Any]:
 def ruler_locked(two_skills: bool = False) -> dict[str, Any]:
     project = situations_approved(two_skills)
     order = ["S2/none/1", "S1/a/1", "S3/a/1", "S1/none/1", "S2/a/1", "S3/none/1"]
-    marks = {trial: {one["id"]: "pass" for one in CRITERIA if one["grade_by"] != "code"} for trial in order}
+    graded = [one["id"] for one in CRITERIA if one["grade_by"] != "code"]
+    marks = {
+        trial: {name: {"mark": "pass", "said": "Đạt.", "quote": None} for name in graded} for trial in order
+    }
     project["pilot"] = {
+        "run": "chay-thu-mau",
         "order": order,
-        "mentor": marks,
-        "ai_first": _copy(marks),
+        "mentor": {trial: dict.fromkeys(graded, "pass") for trial in order},
+        "ai_first": marks,
         "ai_now": _copy(marks),
+        "rewritten": [],
         "unclear": [],
     }
     project["approved"]["ruler"] = STAMP
