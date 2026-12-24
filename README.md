@@ -14,14 +14,83 @@ Skill C và "skill cắt bớt" là hai skill **cố ý viết thiếu**, để 
 
 Mỗi gói có 6 case để kết luận, mỗi case chạy 3 lượt với mỗi cách.
 Mỗi trial nhận một verdict: PASS, FAIL, HARD FAIL hoặc UNKNOWN.
-Mỗi skill nhận đúng một kết luận bằng lời, không có điểm tổng.
+Ở các gói này, mỗi skill nhận đúng một kết luận bằng lời, không có điểm tổng.
+Phần mentor tự chấm skill của mình (v0.4) thì có thêm điểm số, xem mục ngay dưới.
 
 - Trang kết quả: https://park-hip.github.io/skill-eval/.
 - Thuật ngữ: [GLOSSARY.md](GLOSSARY.md).
 - Đề bài và tiêu chí nghiệm thu: [issue #20](https://github.com/Park-Hip/skill-eval/issues/20) cho v0.3, [issue #18](https://github.com/Park-Hip/skill-eval/issues/18) cho v0.2.
 - Lý do của các quyết định lớn: [docs/adr/](docs/adr/).
 
-## Cách chấm
+## Mentor tự chấm skill
+
+Đây là phần của v0.4: bạn đưa skill của mình lên, duyệt thước đo, chạy, rồi đọc báo cáo ngay trên trang.
+Trang đi theo sáu bước: đặc tả nghiệp vụ, độ phức tạp, milestone và trách nhiệm, tình huống, bằng chứng và năm lớp, kết luận và cải tiến.
+AI soạn nháp, còn bạn đọc, sửa và duyệt bốn phần: đặc tả, milestone, tình huống và thước đo.
+Thiếu một phần duyệt thì không chạy thật được.
+Trước khi khóa thước đo, bạn tự chấm sáu câu trả lời để xem AI chấm có giống bạn không.
+Sau báo cáo, bạn sửa skill rồi chạy bản cũ và bản mới cạnh nhau.
+Bạn cũng có thể đưa lên hai skill làm cùng một việc để so với nhau.
+
+### Mở ở đâu
+
+Trang cần chạy bên trong claude.ai thì mới gọi được AI.
+Bản trên claude.ai được cập nhật bằng tay và hiện **chưa có v0.4**.
+Trên GitHub Pages (https://park-hip.github.io/skill-eval/#tu-cham, có sau khi nhánh v0.4 vào `main`) bạn đọc và sửa được mọi thứ, nhưng các nút cần AI bị tắt.
+
+### Tốn bao nhiêu lượt gọi
+
+Mọi lần gọi dùng tài khoản Claude của chính bạn và trừ vào hạn mức của bạn.
+Số dưới đây lấy từ phép ước tính `estimate()` trong `viewer/tu-cham/run.js`, với bộ mẫu có tám tiêu chí, trong đó sáu tiêu chí do AI chấm.
+
+| Việc | Một skill | Hai skill |
+|-|-|-|
+| Đọc skill và soạn nháp các bước 1 đến 4 | khoảng 6 | khoảng 7 |
+| Chấm thử sáu câu | khoảng 42 | khoảng 42 |
+| Chạy thật | 36 lượt, khoảng 252 | 54 lượt, khoảng 378 |
+| Sửa skill rồi chạy lại | 36 lượt, khoảng 252 | 36 lượt, khoảng 252 |
+
+Nhiều tiêu chí hơn thì tốn nhiều lần gọi chấm hơn.
+Số thật có thể cao hơn, vì một lượt trả lời có thể gọi công cụ nhiều vòng, và nhờ AI viết lại, chấm lại hay gợi ý cách sửa cũng gọi thêm.
+Trang hiện số ước tính của đúng bài chấm của bạn trước khi chạy.
+
+### Dữ liệu nằm ở đâu
+
+Bài chấm, lần chạy và câu trả lời được lưu trong trình duyệt của bạn (IndexedDB).
+Chúng không tự sang máy khác hay trình duyệt khác, và mất khi bạn xóa dữ liệu trình duyệt.
+Muốn giữ kết quả thì dùng nút "Chép báo cáo".
+Nội dung skill, tình huống và câu trả lời được gửi tới Claude để soạn, trả lời và chấm, nên hãy bỏ tên thật và dữ liệu khách hàng trước khi dán.
+
+### Cách chấm ở v0.4
+
+Khác với các gói v0.3, ở đây có điểm số đứng cạnh kết luận, và điểm không làm đổi kết luận.
+Mỗi tiêu chí được chấm Đạt hoặc Trượt, và chỉ tiêu chí đếm được mới có thêm mức Một phần.
+Điểm một lượt là số điểm đạt được trên số điểm tối đa, tính theo thang 100, tiêu chí bắt buộc nhân đôi.
+Phạm điều cấm thì lượt đó 0 điểm.
+Tiêu chí Chưa rõ không tính vào điểm, nhưng lượt đó chưa được coi là đạt.
+Điểm tình huống là trung bình ba lượt, điểm skill là trung bình sáu tình huống, và luôn hiện kèm tình huống thấp nhất.
+Mỗi tiêu chí cần AI được chấm bằng một lần gọi riêng, và AI chấm không biết câu trả lời nào có dùng skill.
+
+### Trang không chấm được gì
+
+- Skill cần chạy chương trình, gọi hệ thống khác, hoặc trò chuyện nhiều lượt.
+- File không phải chữ.
+- Việc skill có được gọi đúng lúc trong công việc thật hay không.
+- Tình huống nằm ngoài bộ đã thử, và những chênh lệch nhỏ hơn mức dao động giữa ba lượt.
+- Đặc tả hay đáp án sai mà bạn đã duyệt.
+
+Trang mô phỏng việc nạp skill, nên kết quả ở Claude Code hoặc nơi khác có thể khác.
+
+### Xem trước khi phát triển
+
+```
+uv run python tests/preview.py
+```
+
+Mở địa chỉ lệnh in ra, thêm `#tu-cham` vào cuối.
+Ở đây không có AI, nên để đi hết sáu bước hãy dùng test: `uv run pytest tests/test_self_whole.py` chạy cả hành trình với một Claude giả.
+
+## Cách chấm các gói (v0.3)
 
 Agent đọc dữ liệu bằng tool rồi trả lời bằng lời tự nhiên.
 Nó chỉ nhận vai trò, câu hỏi và skill (nếu có), không nhận contract hay đáp án.
@@ -58,6 +127,7 @@ Lớp hiệu quả (thời gian, số lần gọi tool) chỉ được ghi lại
 | `src/skill_eval/` | Engine, và khung prompt cho `fact` và `judge` |
 | `artifacts/<gói>/` | Kết quả thật: `tries/`, `gold.json`, `batches/`, `reviews.json` |
 | `viewer/` | Trang kết quả, là HTML, CSS và JavaScript thuần, không có bước build |
+| `viewer/tu-cham/` | Phần mentor tự chấm skill, gồm các ES module, không có bước build |
 | `viewer/bao-gia/` | Phần duy nhất của trang viết riêng cho một gói: chạy thử skill và sửa case |
 | `samples/<gói>/` | Dữ liệu mẫu do một CLI giả sinh ra, không phải kết quả |
 | `site/` | Thư mục được deploy, do lệnh `publish` dựng |
