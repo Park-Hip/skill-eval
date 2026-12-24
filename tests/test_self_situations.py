@@ -179,6 +179,7 @@ def test_the_skill_never_reaches_the_prompt(mentor):
     assert len(asked) == 2
     for call in asked:
         assert "BI-MAT" not in call["prompt"].upper()
+        assert '"medium": "Thêm một điều phải xét."' in call["prompt"]
         assert "Không nói đơn đã được duyệt." in call["prompt"]
         assert "Soạn đơn hoàn chỉnh" in call["prompt"]
 

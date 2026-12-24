@@ -64,6 +64,7 @@ export function situationsPrompt(project, { requests, fresh, groups, group, take
       evidence: contract.evidence,
     },
     endings: project.endings.map(({ id, name }) => ({ id, name })),
+    levels: Object.fromEntries((project.dimensions ?? []).map(({ id, levels }) => [id, levels])),
     real_requests: requests.map(({ number, prompt, data }) => ({ request: number, prompt, data })),
     existing: taken.map(({ prompt, data }) => ({ prompt, data })),
   };
@@ -98,7 +99,7 @@ ${asked.join("\n")}
 - \`group\`: một trong ${named(Object.keys(GROUPS))}.
 - \`levels\`: mức \`easy\`, \`medium\` hoặc \`hard\` cho từng chiều: ${Object.entries(DIMENSIONS)
     .map(([name, label]) => `\`${name}\` (${label})`)
-    .join(", ")}.
+    .join(", ")}. Nghĩa của từng mức nằm trong \`levels\` của JSON.
 
 ## Dữ liệu
 
