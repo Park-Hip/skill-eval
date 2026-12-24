@@ -146,7 +146,7 @@ function body(ctx) {
   const locked = approvedAll(project);
   const driven = activeRun(project.id);
   if (found && driven === found.run.id) return running(ctx, found);
-  if (driven) return empty("Đang chạy phần chấm thử. Chờ xong rồi chạy thật.");
+  if (driven) return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi chạy thật.");
   if (ctx.running(KEY)) return "";
   const current = found && locked && found.run.frozen.approved.ruler === project.approved.ruler;
   if (active === "elsewhere") return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;

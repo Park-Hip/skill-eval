@@ -338,6 +338,7 @@
   border-bottom: 1px solid var(--line);
   text-align: center;
   vertical-align: middle;
+  white-space: normal;
   font-size: 14px;
 }
 .run-table th:first-child {
@@ -382,4 +383,14 @@
   min-height: 32px;
   cursor: pointer;
   font-weight: 600;
+}
+@media (max-width: 480px) {
+  .run-table th,
+  .run-table td {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+  .run-table th:first-child {
+    width: 34%;
+  }
 }
