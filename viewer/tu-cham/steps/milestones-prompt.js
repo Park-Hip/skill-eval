@@ -1,12 +1,5 @@
-const object = (properties) => ({
-  type: "object",
-  properties,
-  required: Object.keys(properties),
-  additionalProperties: false,
-});
-const text = { type: "string" };
-const list = (items) => ({ type: "array", items });
-const choice = (values) => ({ type: "string", enum: values });
+import { list, object, oneOf, text } from "../schema.js";
+
 const loose = (name) => ({ type: "object", required: [name], properties: { [name]: list({ type: "object" }) } });
 
 const SECTIONS = ["goal", "input", "output", "exceptions", "duties", "evidence"];
@@ -90,18 +83,18 @@ ${attached({
     criteria: list(
       object({
         name: text,
-        kind: choice(["forbidden", "required", "nice"]),
-        layer: choice(["compliance", "outcome", "quality"]),
-        grade_by: choice(["code", "fact", "judge"]),
+        kind: oneOf(["forbidden", "required", "nice"]),
+        layer: oneOf(["compliance", "outcome", "quality"]),
+        grade_by: oneOf(["code", "fact", "judge"]),
         pass: text,
         fail: text,
         check: object({
-          name: choice(["", "questions_between", "items_between", "words_between", "contains_all", "contains_none"]),
+          name: oneOf(["", "questions_between", "items_between", "words_between", "contains_all", "contains_none"]),
           words: list(text),
           low: { type: "integer" },
           high: { type: "integer" },
         }),
-        sees: list(choice(["data", "answer_key", "ending"])),
+        sees: list(oneOf(["data", "answer_key", "ending"])),
         milestones: list(text),
         endings: list(text),
         requirement: { type: "integer" },

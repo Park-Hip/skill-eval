@@ -1,3 +1,5 @@
+import { object, text } from "./schema.js";
+
 const FIELDS = {
   question: "câu mà người dùng đã hỏi trợ lý.",
   answer: "câu trả lời của trợ lý, gồm cả nội dung các tệp trợ lý đã tạo nếu có.",
@@ -6,13 +8,6 @@ const FIELDS = {
   ending: "cách kết thúc đúng của tình huống này.",
 };
 
-const object = (properties) => ({
-  type: "object",
-  properties,
-  required: Object.keys(properties),
-  additionalProperties: false,
-});
-const text = { type: "string" };
 
 const boxes = (pairs) =>
   pairs
