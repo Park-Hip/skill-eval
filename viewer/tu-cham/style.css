@@ -279,3 +279,107 @@
   min-height: 46px;
   padding-inline: 18px;
 }
+.run-offer p + p {
+  margin-top: 6px;
+}
+.run-count {
+  font-size: 19px;
+}
+.run-acts {
+  margin-top: 16px;
+}
+.run-flag {
+  margin-top: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--am);
+  border-radius: 6px;
+}
+.run-flag p + p {
+  margin-top: 6px;
+}
+.run-time {
+  margin-top: 12px;
+  color: var(--soft);
+}
+.run-total {
+  margin-top: 20px;
+}
+.run-meter {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--line);
+  appearance: none;
+}
+.run-meter::-webkit-progress-bar {
+  background: var(--line);
+}
+.run-meter::-webkit-progress-value {
+  background: var(--y);
+}
+.run-meter::-moz-progress-bar {
+  background: var(--y);
+}
+.run-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+.run-table th,
+.run-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  vertical-align: middle;
+  font-size: 14px;
+}
+.run-table th:first-child {
+  width: 40%;
+  padding-left: 0;
+  text-align: left;
+}
+.run-table tbody th {
+  font-weight: 400;
+}
+.run-table thead th {
+  vertical-align: bottom;
+}
+.run-table td {
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.run-table td[data-full="true"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.run-done {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 4px;
+}
+.run-done .i {
+  flex: none;
+  margin-top: 1px;
+}
+.run-changed {
+  margin-top: 16px;
+}
+.run-changed .btn {
+  margin-top: 8px;
+}
+.run-detail {
+  margin-top: 20px;
+}
+.run-detail summary {
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 600;
+}
