@@ -458,6 +458,8 @@
   }
   .situations-hint {
     text-align: left;
+  }
+}
 .run-offer p + p {
   margin-top: 6px;
 }
