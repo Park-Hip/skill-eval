@@ -209,7 +209,7 @@ def test_every_check_has_its_values_and_can_be_tried(mentor):
     one.get_by_label("Nhiều nhất").fill("-2")
     expect(one.locator(".criteria-need")).to_contain_text("hai số nguyên không âm")
 
-    one.get_by_label("Code đếm gì").select_option("contains_none")
+    one.get_by_label("Trang đếm gì").select_option("contains_none")
     expect(one.locator(".criteria-need")).to_contain_text("cụm chữ cần tìm")
     expect(one.locator(".criteria-said")).to_contain_text("mức Một phần đã tắt")
     one.get_by_label("Các cụm chữ").fill("đã duyệt\n<b>ok</b>")
@@ -256,7 +256,7 @@ def test_an_ending_that_goes_leaves_nothing_without_an_ending(mentor):
     page = mentor("tu-cham-buoc-3", self_project.milestones_approved())
     page.get_by_role("button", name="Bỏ cách kết thúc Soạn đơn hoàn chỉnh").click()
     page.locator("dialog").get_by_role("button", name="Bỏ").click()
-    expect(page.get_by_label("Cách kết thúc", exact=True)).to_have_count(3)
+    expect(page.get_by_label(re.compile(r"^Cách kết thúc \d+$"))).to_have_count(3)
     project = stored(page)
     assert project["milestones"][2]["endings"] == ["K2", "K3", "K4"]
     assert project["criteria"][4]["endings"] == ["K2", "K3", "K4"]
@@ -264,7 +264,7 @@ def test_an_ending_that_goes_leaves_nothing_without_an_ending(mentor):
     assert project["milestones"][1]["endings"] == ["K3", "K4"]
 
     page.get_by_role("button", name="Thêm cách kết thúc").click()
-    expect(page.get_by_label("Cách kết thúc", exact=True)).to_have_count(4)
+    expect(page.get_by_label(re.compile(r"^Cách kết thúc \d+$"))).to_have_count(4)
     project = stored(page)
     assert project["criteria"][0]["endings"] == ["K2", "K3", "K4", "K5"]
     assert project["milestones"][1]["endings"] == ["K3", "K4"]

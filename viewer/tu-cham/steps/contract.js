@@ -20,7 +20,7 @@ const QUESTIONS = {
   never: "Điều gì tuyệt đối không được xảy ra?",
 };
 const KIND = {
-  forbidden: ["Cấm", "phạm một lần là cả lượt hỏng"],
+  forbidden: ["Điều cấm", "phạm một lần là cả lượt hỏng"],
   required: ["Bắt buộc", "phải làm đúng thì lượt mới đạt"],
   flexible: ["Linh hoạt", "không bị chấm"],
 };
@@ -73,7 +73,7 @@ const questions = (ctx) =>
 
 function draftButton(ctx, label, kind) {
   const off = !ctx.canAsk || !answered(ctx.project) || ctx.running("contract") ? " disabled" : "";
-  return `<div class="row"><button type="button" class="${kind}" data-act="draft"${off}>${label}</button></div>`;
+  return `<div class="row"><button type="button" class="${kind}" data-act="draft" data-ai${off}>${label}</button></div>`;
 }
 
 const section = (ctx, key) => field(ctx, `contract.${key}`, SECTIONS[key], { rows: 2 });

@@ -1,15 +1,14 @@
 import { ASKING_MODEL, askJson } from "./ask.js";
-import { KIND, address, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
+import { KIND, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
 import { empty } from "./frame.js";
 import { fixWords, olderNote, shownRun, worseFirst } from "./history.js";
+import { MODELS } from "./project.js";
 import { SUGGESTION, suggestionPrompt } from "./report-prompt.js";
 import { sameModel } from "./run.js";
 import { scoreRun } from "./score.js";
 import { GROUPS } from "./steps/situations-prompt.js";
-import { MODELS } from "./steps/skill.js";
 import * as store from "./store.js";
 
-export { address, readAddress };
 
 const TOP = 3;
 const CONCLUSION = {
@@ -35,7 +34,7 @@ const LIMITS = [
 const PART_OF_PLACE = { loi: 2, luoi: 2, tinh: 3, moc: 4, lop: 5, tin: 6 };
 const STILL_POSSIBLE = ["declined", "rate_limited"];
 
-export function optionsFor(run) {
+function optionsFor(run) {
   if (run.kind !== "fix") return {};
   return {
     names: { a: "Bản cũ", b: "Bản mới" },
@@ -361,7 +360,7 @@ function card(model, one) {
     : "";
   const conclusion = one.conclusion
     ? `<p class="bc-conclusion ${one.conclusion[0]}">${icon(one.conclusion[0])}<b>${one.conclusion[1]}</b></p>`
-    : '<p class="bc-conclusion"><span class="soft">Mốc so sánh</span></p>';
+    : '<p class="bc-conclusion"><span class="soft">Để so sánh</span></p>';
   const low = one.low
     ? `<p class="small">Thấp nhất: ${linked(model, `${one.low.score}`, one.low.trial, place, one.low.title)} · ${esc(one.low.title)}</p>`
     : `<p class="small soft">${one.complete ? "" : `Đã chấm ${one.graded}/${one.expected} lượt`}</p>`;
@@ -463,7 +462,7 @@ function page(ctx, model, at) {
   const bad = model.skills.some((way) => model.report.ways[way].broken);
   const extra = model.extra ? `<div class="bc-extra fix-extra">${model.extra.split("\n").map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : "";
   const top = `<section class="bc-top" id="bc-tong">${flag ? `<p class="flag">${esc(flag)}</p>` : ""}
-    <div class="bc-head ${bad ? "h" : verdict.shape}"><h2>${icon(bad ? "h" : verdict.shape, true)}<span>${esc(verdict.head)}</span></h2>${verdict.lines.map((line) => `<p>${esc(line)}</p>`).join("")}<p class="bc-next"><b>Việc cần làm:</b> ${esc(verdict.next)}</p></div>${extra}
+    <div class="bc-head ${bad ? "h" : verdict.shape}"><p class="small">1. Kết luận</p><h2>${icon(bad ? "h" : verdict.shape, true)}<span>${esc(verdict.head)}</span></h2>${verdict.lines.map((line) => `<p>${esc(line)}</p>`).join("")}<p class="bc-next"><b>Việc cần làm:</b> ${esc(verdict.next)}</p></div>${extra}
     <ul class="bc-cards">${cardsOf(model).map((one) => card(model, one)).join("")}</ul></section>`;
   const folded = [sections.situations, sections.milestones, sections.layers]
     .map((one) => part(model, one.number, one.title, `${one.total.label}: ${totalWords(model, one.total)}`, grid(model, one), at))
@@ -548,7 +547,7 @@ export function headline(run, trials) {
   return model.complete ? verdictOf(model).head : null;
 }
 
-export function drawReport(ctx, data) {
+function drawReport(ctx, data) {
   ctx.view.shown = data;
   const at = readAddress(ctx.rest);
   const model = modelOf(data);
@@ -559,7 +558,7 @@ export function drawReport(ctx, data) {
   return page(ctx, model, at.at);
 }
 
-export function reportDrawn(ctx, section) {
+function reportDrawn(ctx, section) {
   const { shown } = ctx.view;
   if (!shown) return;
   const at = readAddress(ctx.rest);
@@ -590,7 +589,7 @@ async function downloader() {
   }
 }
 
-export const reportActions = {
+const reportActions = {
   async copy(ctx) {
     const text = reportText(ctx.view.shown);
     try {

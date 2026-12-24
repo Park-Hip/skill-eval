@@ -1,6 +1,6 @@
 import { askText } from "./ask.js";
 
-export const FILE_LIMITS = { count: 20, size: 100_000 };
+const FILE_LIMITS = { count: 20, size: 100_000 };
 
 const ROLE = "Bạn là trợ lý. Hãy làm việc người dùng nhờ dưới đây.";
 const NOTHING = { type: "object", properties: {}, additionalProperties: false };

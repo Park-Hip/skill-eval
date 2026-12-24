@@ -17,7 +17,7 @@ function merge(project, made, overwrite) {
 
 function button(ctx, label, kind) {
   const off = !ctx.canAsk || !ctx.project.approved.contract || ctx.running("complexity") ? " disabled" : "";
-  return `${ctx.status("complexity")}<div class="row complexity-row"><button type="button" class="${kind}" data-act="draft"${off}>${label}</button></div>`;
+  return `${ctx.status("complexity")}<div class="row complexity-row"><button type="button" class="${kind}" data-act="draft" data-ai${off}>${label}</button></div>`;
 }
 
 const waiting = 'Cần <a href="#tu-cham-buoc-1">duyệt đặc tả</a> trước khi AI soạn.';

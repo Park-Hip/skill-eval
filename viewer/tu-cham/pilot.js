@@ -11,7 +11,7 @@ const skillOf = (project) => project.skills.find((skill) => skill.id === "a");
 const inputsOf = (project) => JSON.stringify([project.model, project.makes_files, skillOf(project)]);
 const stamp = () => new Date().toISOString();
 
-export const readyForPilot = (project) => BEFORE.every((part) => Boolean(project.approved[part]));
+const readyForPilot = (project) => BEFORE.every((part) => Boolean(project.approved[part]));
 
 function shuffled(list) {
   const out = [...list];
@@ -27,7 +27,7 @@ export function newPilot(run) {
   return { run: run.id, order, mentor: {}, ai_first: {}, ai_now: {}, rewritten: [], unclear: [] };
 }
 
-export const isCompared = (pilot) => Object.keys(pilot.ai_first).length > 0;
+const isCompared = (pilot) => Object.keys(pilot.ai_first).length > 0;
 
 export function staleReason(project, found) {
   const { pilot, approved } = project;

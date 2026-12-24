@@ -116,7 +116,7 @@ function worstFirst(trials, ...measures) {
     .map((trial) => trial.id);
 }
 
-export function conclusionOf({ broken, failed, unclear, complete }) {
+function conclusionOf({ broken, failed, unclear, complete }) {
   if (broken) return "do_not_use";
   if (failed) return "fix";
   return unclear || !complete ? "inconclusive" : "suitable";
@@ -198,7 +198,7 @@ function errorsOf(criteria, situations, cells, repeats) {
     .sort(firstWorst);
 }
 
-export function verdictBetween(left, right) {
+function verdictBetween(left, right) {
   const verdict = (code, winner = null, by = null) => ({ code, winner: winner?.way ?? null, by });
   if (!left.complete || !right.complete) return verdict("incomplete");
   if (left.broken && right.broken) return verdict("neither");
@@ -274,7 +274,7 @@ function kindOfItem(item) {
   return { contract: "contract", milestones: "milestone", criteria: "criterion", situations: "situation" }[root];
 }
 
-export function writtenItems(written) {
+function writtenItems(written) {
   const items = new Map();
   for (const [path, author] of Object.entries(written ?? {})) {
     const item = itemOf(path);
@@ -295,7 +295,7 @@ export function writtenItems(written) {
   return { total, byKind };
 }
 
-export function agreementOf(pilot) {
+function agreementOf(pilot) {
   if (!pilot?.mentor) return null;
   const against = (marks) => {
     let same = 0;

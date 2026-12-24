@@ -376,14 +376,14 @@ def test_an_address_is_read_back_as_it_was_made(mentor):
     page = mentor()
     made = page.evaluate(
         """async () => {
-          const report = await import(new URL("tu-cham/report.js", document.baseURI));
+          const answers = await import(new URL("tu-cham/answer.js", document.baseURI));
           const wheres = [
             { trial: "S4/a/2", at: "loi-a-T3", run: "1b2c-9f" },
             { trial: "S4/none/1", at: null, run: null },
             { trial: null, at: "tinh-S4", run: "1b2c-9f" },
             { trial: null, at: null, run: null },
           ];
-          const { address, readAddress } = report;
+          const { address, readAddress } = answers;
           return wheres.map((where) => [where, address(where), readAddress(address(where))]);
         }"""
     )

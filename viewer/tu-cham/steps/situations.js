@@ -258,7 +258,7 @@ function requestBoxes(ctx) {
   const ready = requestsOf(boxes) && ctx.canAsk && !running;
   const more = boxes.length < 3 ? '<button type="button" class="btn" data-act="third">Thêm yêu cầu thứ ba</button>' : "";
   const label = ctx.project.situations.length ? "Soạn lại cả chín tình huống" : "Soạn chín tình huống";
-  return `${boxes.map(box).join("")}<div class="situations-go">${more}<button type="button" class="run" data-act="draft"${ready ? "" : " disabled"}>${label}</button></div>
+  return `${boxes.map(box).join("")}<div class="situations-go">${more}<button type="button" class="run" data-act="draft" data-ai${ready ? "" : " disabled"}>${label}</button></div>
     <p class="small soft situations-hint">Cần ít nhất hai yêu cầu. Hãy bỏ tên thật và dữ liệu khách hàng trước khi dán.</p>${ctx.status("draft")}`;
 }
 
@@ -311,7 +311,7 @@ function item(ctx, one) {
       ${select(`situations-${id}-group`, "Nhóm", `data-group="${id}"`, Object.entries(GROUPS), one.group)}
       <details class="situations-levels" id="situations-${id}-levels"><summary id="situations-${id}-levels-head">Mức khó: ${LEVELS[level]}. Xem và sửa năm chiều</summary><div>${levels}</div></details>
       ${swap}
-      <div class="situations-go"><button type="button" class="btn" data-act="redraft" data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button></div>
+      <div class="situations-go"><button type="button" class="btn" data-act="redraft" data-ai data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button></div>
       ${ctx.status(`redo-${id}`)}
     </div></details>`;
 }

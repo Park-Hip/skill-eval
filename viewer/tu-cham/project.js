@@ -1,6 +1,18 @@
 export const PARTS = ["contract", "milestones", "situations", "ruler"];
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
 
+export const MODELS = {
+  "claude-haiku-5-5": "Haiku 5.5",
+  "claude-sonnet-5-6": "Sonnet 5.6",
+  "claude-opus-5-6": "Opus 5.6",
+};
+
+export function modelName(id) {
+  if (MODELS[id]) return MODELS[id];
+  const [family, ...version] = String(id).replace(/^claude-/, "").split("-");
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version.join(".")}`.trim();
+}
+
 const PART_OF = {
   contract: "contract",
   endings: "milestones",

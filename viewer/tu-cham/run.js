@@ -4,7 +4,7 @@ import { criteriaFor, grade } from "./grade.js";
 import { approvedAll } from "./project.js";
 import * as store from "./store.js";
 
-export const REPEATS = 3;
+const REPEATS = 3;
 const WORKERS = 2;
 const FAILURES = 3;
 const DONE = new Set(["graded", "failed"]);

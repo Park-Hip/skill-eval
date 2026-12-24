@@ -4,14 +4,14 @@ const CONTEXT = 3;
 const EDITS = 2000;
 
 export const concluding = (runs) => runs.filter((run) => run.kind === "full" || run.kind === "fix");
-export const newestRun = (runs) => runs.filter((run) => run.kind === "full" || (run.kind === "fix" && run.finished_at)).at(-1) ?? null;
+const newestRun = (runs) => runs.filter((run) => run.kind === "full" || (run.kind === "fix" && run.finished_at)).at(-1) ?? null;
 export const shownRun = (runs, id) => (id ? (runs.find((run) => run.id === id) ?? null) : newestRun(runs));
 export const lineOf = (run) => run.frozen.fix?.line ?? run.id;
 
-export const fixesOf = (runs, line, slot) =>
+const fixesOf = (runs, line, slot) =>
   runs.filter((run) => run.kind === "fix" && run.frozen.fix?.line === line && run.frozen.fix.skill === slot);
 
-export const numberOf = (runs, run) => fixesOf(runs, lineOf(run), run.frozen.fix?.skill).indexOf(runs.find((one) => one.id === run.id)) + 1;
+const numberOf = (runs, run) => fixesOf(runs, lineOf(run), run.frozen.fix?.skill).indexOf(runs.find((one) => one.id === run.id)) + 1;
 
 export function versionsOf(runs, full, slot) {
   const fixed = fixesOf(runs, full.id, slot)
@@ -37,7 +37,7 @@ export const sameSkill = (one, other) => {
   return whole(one) === whole(other);
 };
 
-export function changesOf(report) {
+function changesOf(report) {
   const forbidden = new Set(report.criteria.filter((one) => one.kind === "forbidden").map((one) => one.id));
   const broke = (trials) =>
     new Set(

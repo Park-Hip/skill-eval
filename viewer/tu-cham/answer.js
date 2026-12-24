@@ -9,7 +9,7 @@ const RESULT = {
   error: ["n", "Bị lỗi, chưa có câu trả lời"],
   pending: ["n", "Chưa chấm xong"],
 };
-const MARK = { pass: ["p", "Đạt"], partial: ["m", "Một phần"], fail: ["f", "Không đạt"], unclear: ["u", "Chưa rõ"] };
+const MARK = { pass: ["p", "Đạt"], partial: ["m", "Một phần"], fail: ["f", "Trượt"], unclear: ["u", "Chưa rõ"] };
 export const KIND = { forbidden: "Điều cấm", required: "Bắt buộc", nice: "Nên có" };
 const LOST = ["fail", "partial"];
 
@@ -38,8 +38,8 @@ export function labelsOf(run, names) {
   return { two, short, full, both, inside };
 }
 
-export const resultIcon = (result) => icon(RESULT[result][0]);
-export const resultWord = (result) => RESULT[result][1];
+const resultIcon = (result) => icon(RESULT[result][0]);
+const resultWord = (result) => RESULT[result][1];
 
 export function answerChip({ id, result }, label, href, here) {
   const current = here ? ' aria-current="true"' : "";
@@ -94,8 +94,8 @@ export function drawAnswer({ run, trials, report, labels, at }) {
     <ul class="bc-others" aria-label="Câu trả lời khác của tình huống này">${others}</ul>
     ${block("Người dùng hỏi", `<p class="bc-pre">${esc(situation.prompt)}</p>`)}
     ${situation.data?.trim() ? `<details class="fold bc-data" id="bc-data"><summary><b>Dữ liệu đi kèm</b></summary><div class="inside bc-pre">${esc(situation.data)}</div></details>` : ""}
-    ${block("AI trả lời", `${cut}<div class="bc-text" data-answer>${text}</div>`)}
-    ${block("Tệp trợ lý tạo", files && `<div data-answer>${files}</div>`)}
+    ${block("Câu trả lời", `${cut}<div class="bc-text" data-answer>${text}</div>`)}
+    ${block("File trợ lý tạo", files && `<div data-answer>${files}</div>`)}
     ${block("Từng tiêu chí", `<ul class="bc-marks">${sorted.map((one) => criterionLine(one, scored.marks[one.id])).join("")}</ul>`)}
     ${block("Đáp án đúng", `<p class="bc-pre">${esc(situation.answer)}</p>`)}
     ${block("Cách kết thúc đúng", ending ? `<p>${esc(ending.name)}</p>` : "")}
