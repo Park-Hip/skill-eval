@@ -4,6 +4,10 @@ const NO_SKILL = "none";
 const SCORED_LAYERS = ["outcome", "quality"];
 const RESULTS = ["passed", "failed", "broken", "unclear", "error", "pending"];
 const MILESTONE_COUNTS = { pass: "passed", fail: "failed", broken: "broken", not_proven: "notProven", unclear: "unclear" };
+const RESULT_ORDER = ["broken", "failed", "error", "pending", "unclear", "passed"];
+const MILESTONE_ORDER = ["broken", "fail", "unclear", "not_proven", "pass"];
+const GROUPS = ["normal", "boundary", "violation", "missing", "no_valid"];
+const CONTRACT_REQUIREMENTS = "contract.requirements.";
 
 export function shown(exact) {
   return exact === null ? null : { exact, shown: Math.round(exact + 1e-9) };
@@ -99,7 +103,17 @@ function countsOf(trials, expected) {
   const counts = Object.fromEntries(RESULTS.map((result) => [result, 0]));
   for (const trial of trials) counts[trial.result]++;
   const graded = trials.filter((trial) => trial.state === "graded").length;
-  return { ...counts, expected, complete: expected > 0 && graded === expected };
+  return { ...counts, graded, expected, complete: expected > 0 && graded === expected };
+}
+
+const last = (value) => value ?? Number.POSITIVE_INFINITY;
+const severity = (trial) => RESULT_ORDER.indexOf(trial.result);
+
+function worstFirst(trials, ...measures) {
+  const by = measures.length ? measures : [severity, (trial) => last(trial.score?.exact)];
+  return [...trials]
+    .sort((a, b) => by.reduce((found, of) => found || Math.sign(of(a) - of(b)) || 0, 0))
+    .map((trial) => trial.id);
 }
 
 export function conclusionOf({ broken, failed, unclear, complete }) {
@@ -130,7 +144,11 @@ function summaryOf(way, situations, cells, repeats, raw) {
     faulty: counts.broken + counts.failed,
     conclusion: conclusionOf(counts),
     unclearMarks: sum(graded.map((trial) => Object.values(trial.marks).filter((one) => one.mark === "unclear").length)),
+    trials: worstFirst(trials),
+    unclearIn: worstFirst(graded.filter((trial) => Object.values(trial.marks).some((one) => one.mark === "unclear"))),
     opened: graded.filter((trial) => raw.get(trial.id).opened === true).length,
+    openKnown: graded.filter((trial) => typeof raw.get(trial.id).opened === "boolean").length,
+    notOpened: graded.filter((trial) => raw.get(trial.id).opened === false).map((trial) => trial.id),
     cutShort: graded.filter((trial) => raw.get(trial.id).cut_short).length,
     median: medianOf(
       graded.filter((trial) => !trial.noAnswer && raw.get(trial.id).ms != null).map((trial) => raw.get(trial.id).ms),
@@ -142,7 +160,9 @@ function milestoneOf(milestone, trials) {
   const counts = Object.fromEntries(Object.values(MILESTONE_COUNTS).map((name) => [name, 0]));
   const marks = trials.map((trial) => trial.milestones[milestone.id]).filter(Boolean);
   for (const mark of marks) counts[MILESTONE_COUNTS[mark]]++;
-  return { ...counts, total: marks.length, score: percent(counts.passed, marks.length) };
+  const applicable = trials.filter((trial) => trial.milestones[milestone.id]);
+  const worst = worstFirst(applicable, (trial) => MILESTONE_ORDER.indexOf(trial.milestones[milestone.id]), severity);
+  return { ...counts, total: marks.length, score: percent(counts.passed, marks.length), trials: worst };
 }
 
 const milestoneShare = (trial) => {
@@ -246,14 +266,60 @@ function comparisonOf(left, right, report) {
   };
 }
 
+const itemOf = (path) => path.split(".").slice(0, path.startsWith(CONTRACT_REQUIREMENTS) ? 3 : 2).join(".");
+
+function kindOfItem(item) {
+  if (item.startsWith(CONTRACT_REQUIREMENTS)) return "requirement";
+  const [root] = item.split(".");
+  return { contract: "contract", milestones: "milestone", criteria: "criterion", situations: "situation" }[root];
+}
+
+export function writtenItems(written) {
+  const items = new Map();
+  for (const [path, author] of Object.entries(written ?? {})) {
+    const item = itemOf(path);
+    if (!kindOfItem(item)) continue;
+    items.set(item, (items.get(item) ?? new Set()).add(author));
+  }
+  const none = () => ({ ai: 0, ai_edited: 0, mentor: 0 });
+  const total = none();
+  const byKind = Object.fromEntries(
+    ["contract", "requirement", "milestone", "criterion", "situation"].map((kind) => [kind, none()]),
+  );
+  for (const [item, authors] of items) {
+    const [only] = authors;
+    const author = authors.size === 1 ? only : "ai_edited";
+    total[author]++;
+    byKind[kindOfItem(item)][author]++;
+  }
+  return { total, byKind };
+}
+
+export function agreementOf(pilot) {
+  if (!pilot?.mentor) return null;
+  const against = (marks) => {
+    let same = 0;
+    let total = 0;
+    for (const [trial, mine] of Object.entries(pilot.mentor)) {
+      for (const [criterion, mark] of Object.entries(mine)) {
+        const theirs = marks?.[trial]?.[criterion]?.mark;
+        if (mark === "unsure" || !theirs) continue;
+        total++;
+        if (theirs === mark) same++;
+      }
+    }
+    return { same, total };
+  };
+  return { first: against(pilot.ai_first), now: against(pilot.ai_now) };
+}
+
 function trustOf(project, concluding) {
-  const written = { ai: 0, ai_edited: 0, mentor: 0 };
-  for (const author of Object.values(project.written ?? {})) written[author]++;
   const tried = new Set(concluding.map((one) => one.group));
   return {
-    written,
+    written: writtenItems(project.written),
+    agreement: agreementOf(project.pilot),
     unclearCriteria: [...(project.pilot?.unclear ?? [])],
-    missingGroups: ["normal", "boundary", "violation", "missing", "no_valid"].filter((group) => !tried.has(group)),
+    missingGroups: GROUPS.filter((group) => !tried.has(group)),
   };
 }
 
@@ -287,6 +353,7 @@ export function scoreRun(run, trials) {
       ...countsOf(cells[i], repeats),
       score: averaged([cells[i]], (trial) => trial.score?.exact ?? null),
       trials: cells[i].map((trial) => trial.id),
+      worst: worstFirst(cells[i]),
     })),
   }));
 
@@ -314,6 +381,23 @@ export function scoreRun(run, trials) {
     quality: byWay((way, cells) => averaged(cells, (trial) => trial.layers.quality?.exact ?? null)),
     efficiency: byWay((way) => report.ways[way].median),
   };
+
+  const layerWorst = (valueOf) =>
+    byWay((way, cells) =>
+      worstFirst(
+        cells.flat().filter((trial) => trial.state === "graded"),
+        (trial) => last(valueOf(trial)),
+        severity,
+      ),
+    );
+  report.worst = {
+    outcome: layerWorst((trial) => trial.layers.outcome?.exact),
+    process: layerWorst(milestoneShare),
+    quality: layerWorst((trial) => trial.layers.quality?.exact),
+  };
+  const skills = run.ways.filter((way) => way !== NO_SKILL);
+  const lowestOf = (one) => Math.min(...skills.map((way) => last(one.ways[way].score?.exact)));
+  report.weakest = [...situations].sort((a, b) => Math.sign(lowestOf(a) - lowestOf(b)) || 0).map((one) => one.id);
 
   const other = run.ways.includes("b") ? "b" : NO_SKILL;
   report.comparison = run.ways.includes("a") && run.ways.includes(other) ? comparisonOf("a", other, report) : null;
