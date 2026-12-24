@@ -114,7 +114,8 @@ const settings = (model, effort, signal) => ({
 
 export function askText(input, { model = ASKING_MODEL, effort = "medium", tools, signal } = {}) {
   return queued(signal, ["upstream_error"], async (sample, own) => {
-    const options = { ...settings(model, effort, own), ...(tools?.length ? { tools } : {}) };
+    const given = typeof tools === "function" ? tools() : tools;
+    const options = { ...settings(model, effort, own), ...(given?.length ? { tools: given } : {}) };
     const reply = await sample(input, options);
     return { text: reply.text, truncated: Boolean(reply.truncated), modelApplied: reply.modelApplied ?? null };
   });
