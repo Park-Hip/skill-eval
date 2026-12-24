@@ -279,3 +279,252 @@
   min-height: 46px;
   padding-inline: 18px;
 }
+.milestones-first {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-bottom: 28px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.milestones-title {
+  margin-top: 32px;
+}
+.milestones-endings li {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.milestones-endings .field {
+  flex: 1;
+  margin: 0;
+}
+.milestones-endings .btn {
+  flex: none;
+  min-height: 42px;
+}
+.milestones-duty {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+}
+.criteria-list {
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.criteria-list > li {
+  border-top: 1px solid var(--line);
+}
+.criteria-list summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.criteria-list summary::-webkit-details-marker {
+  display: none;
+}
+.criteria-list summary:hover {
+  background: var(--rail);
+}
+.criteria-list summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 4px auto;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.criteria-list details[open] > summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+.criteria-head {
+  display: grid;
+  gap: 2px;
+}
+.criteria-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.criteria-chips em,
+.criteria-need {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--am);
+}
+.criteria-chips em[hidden] {
+  display: none;
+}
+.criteria-kind {
+  font-weight: 600;
+  color: var(--ink);
+}
+.criteria-kind[data-kind="forbidden"] {
+  color: var(--red);
+}
+.criteria-inside {
+  padding: 8px 4px 24px;
+}
+.criteria-inside .field {
+  margin-top: 16px;
+}
+.criteria-need,
+.criteria-hint {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.criteria-hint {
+  color: var(--am);
+}
+.criteria-said {
+  margin: 12px 0 20px;
+}
+.criteria-status:not(:empty) {
+  margin: 12px 0 20px;
+}
+.criteria-status .wait {
+  margin-top: 0;
+}
+.criteria-none,
+.criteria-only {
+  margin-top: 12px;
+}
+.criteria-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 12px;
+}
+.criteria-pick,
+.criteria-number {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+}
+.criteria-row > .criteria-pick {
+  flex: 1 1 180px;
+}
+.criteria-pick label,
+.criteria-number label,
+.criteria-checks legend {
+  font-weight: 600;
+  font-size: 14px;
+}
+.criteria-pick select {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid #c5c3d3;
+  border-radius: 6px;
+  background: #fff;
+}
+.criteria-pick select:disabled {
+  background: var(--rail);
+  color: var(--soft);
+}
+.criteria-number input {
+  width: 140px;
+}
+.criteria-try {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--rail);
+}
+.criteria-try textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+}
+.criteria-try p {
+  margin-top: 8px;
+}
+.criteria-seen {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.criteria-seen summary {
+  display: list-item;
+  min-height: 0;
+  padding: 4px 0;
+  list-style: disclosure-closed inside;
+}
+.criteria-seen[open] summary {
+  list-style-type: disclosure-open;
+}
+.criteria-list .criteria-seen summary::after {
+  content: none;
+}
+.criteria-checks {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.criteria-checks legend {
+  padding: 0;
+}
+.criteria-checks label,
+.criteria-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+}
+.criteria-toggle {
+  margin-top: 16px;
+}
+.criteria-checks input,
+.criteria-toggle input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+}
+.criteria-source {
+  margin-top: 16px;
+}
+.criteria-source + .criteria-pick {
+  margin-top: 8px;
+}
+.criteria-drop {
+  margin-top: 20px;
+  color: var(--red);
+}
+.criteria-bare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--y2);
+  font-size: 14px;
+}
+.criteria-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.self #main .btn:disabled,
+.self .btn:disabled:hover {
+  color: var(--na);
+  background: #fff;
+  cursor: not-allowed;
+}
