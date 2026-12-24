@@ -1,6 +1,6 @@
 import { askJson } from "../ask.js";
 import { errorLine } from "../frame.js";
-import { MODELS } from "../project.js";
+import { MODELS, RUN } from "../project.js";
 import { kindPrompt } from "./skill-prompt.js";
 
 const MAX_SKILL_BYTES = 200 * 1024;
@@ -152,7 +152,7 @@ function recall({ view, project }) {
 
 async function apply(ctx, slot, skill, kind) {
   const left = ctx.view.left ?? [];
-  const done = await ctx.change("ruler", (project) => {
+  const done = await ctx.change(RUN, (project) => {
     const one = { id: slot, ...skill, kind };
     const at = project.skills.findIndex((other) => other.id === slot);
     if (at < 0) project.skills.push(one);
@@ -347,7 +347,7 @@ export default {
     if (element.type === "file" && element.files.length) await picked(ctx, [...element.files]);
     else if (element.id === "skill-model") {
       const model = element.value;
-      if (!(await ctx.change("ruler", (project) => (project.model = model)))) ctx.redraw();
+      if (!(await ctx.change(RUN, (project) => (project.model = model)))) ctx.redraw();
     }
   },
   actions: {
@@ -375,7 +375,7 @@ export default {
     async remove(ctx) {
       const sure = await ctx.confirm({ title: "Bỏ skill thứ hai?", yes: "Bỏ" });
       if (!sure) return;
-      await ctx.change("ruler", (project) => {
+      await ctx.change(RUN, (project) => {
         project.skills = project.skills.filter((one) => one.id !== "b");
         project.makes_files = project.skills.some((one) => one.kind === "text_files");
       });

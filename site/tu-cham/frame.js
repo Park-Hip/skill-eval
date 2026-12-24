@@ -4,7 +4,6 @@ export const APPROVAL = {
   contract: { button: "Duyệt đặc tả", first: "duyệt đặc tả nghiệp vụ" },
   milestones: { button: "Duyệt milestone", first: "duyệt milestone" },
   situations: { button: "Duyệt tình huống", first: "duyệt tình huống" },
-  ruler: { button: "Khóa thước đo", first: "khóa thước đo", done: "Đã khóa" },
 };
 
 export const STATE = { todo: "Chưa làm", doing: "Đang làm", approved: "Đã duyệt", review: "Cần xem lại", done: "Đã xong" };
@@ -13,10 +12,10 @@ export function writtenLabel(project, path) {
   return WRITTEN[project.written[path]] ?? "";
 }
 
-export function field(ctx, path, label, { rows = 3, single = false, part = partOf(path) } = {}) {
+export function field(ctx, path, label, { rows = 3, single = false } = {}) {
   const id = `field-${path.replaceAll(".", "-")}`;
   const value = esc(valueAt(ctx.project, path) ?? "");
-  const attributes = `id="${esc(id)}" data-field="${esc(path)}" data-part="${part ?? ""}"`;
+  const attributes = `id="${esc(id)}" data-field="${esc(path)}" data-part="${partOf(path) ?? ""}"`;
   const box = single
     ? `<input type="text" ${attributes} value="${value}">`
     : `<textarea ${attributes} rows="${rows}">\n${value}</textarea>`;
@@ -34,8 +33,7 @@ export const waitingLine = (label, key) =>
 export function approveBar(project, part, missing, next) {
   const onward = next ? `<a class="run" href="#${next.route}">Sang bước sau</a>` : "";
   if (part && project.approved[part]) {
-    const word = APPROVAL[part].done ?? "Đã duyệt";
-    return `<p class="bar-done">${icon("p")}<span>${word} ngày ${day(project.approved[part])}</span></p>${onward}`;
+    return `<p class="bar-done">${icon("p")}<span>Đã duyệt ngày ${day(project.approved[part])}</span></p>${onward}`;
   }
   const before = part ? PARTS.slice(0, PARTS.indexOf(part)).find((one) => !project.approved[one]) : null;
   const wanted = before ? [APPROVAL[before].first, ...missing] : missing;

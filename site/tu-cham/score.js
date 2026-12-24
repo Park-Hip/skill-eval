@@ -19,8 +19,7 @@ const percent = (part, whole) => shown(whole ? (part / whole) * 100 : null);
 export const appliesTo = (one, ending) => !one.endings || one.endings.includes(ending);
 export const isBlank = (trial) => !trial.answer?.trim() && !(trial.files ?? []).some((file) => file.text?.trim());
 
-function markOf(criterion, trial, noAnswer, unclear) {
-  if (unclear.includes(criterion.id)) return { mark: "unclear" };
+function markOf(criterion, trial, noAnswer) {
   if (noAnswer) return { mark: criterion.kind === "forbidden" ? "pass" : "fail" };
   const found = trial.marks?.[criterion.id];
   const known = found && Object.hasOwn(POINTS, found.mark) && !(criterion.kind === "forbidden" && found.mark === "partial");
@@ -65,8 +64,7 @@ export function scoreTrial(project, trial) {
   const { ending } = project.situations.find((one) => one.id === trial.situation);
   const criteria = project.criteria.filter((one) => appliesTo(one, ending));
   const noAnswer = isBlank(trial);
-  const unclear = project.pilot?.unclear ?? [];
-  const marks = Object.fromEntries(criteria.map((one) => [one.id, markOf(one, trial, noAnswer, unclear)]));
+  const marks = Object.fromEntries(criteria.map((one) => [one.id, markOf(one, trial, noAnswer)]));
   const milestones = Object.fromEntries(
     project.milestones
       .filter((milestone) => appliesTo(milestone, ending))
@@ -295,30 +293,10 @@ function writtenItems(written) {
   return { total, byKind };
 }
 
-function agreementOf(pilot) {
-  if (!pilot?.mentor) return null;
-  const against = (marks) => {
-    let same = 0;
-    let total = 0;
-    for (const [trial, mine] of Object.entries(pilot.mentor)) {
-      for (const [criterion, mark] of Object.entries(mine)) {
-        const theirs = marks?.[trial]?.[criterion]?.mark;
-        if (mark === "unsure" || !theirs) continue;
-        total++;
-        if (theirs === mark) same++;
-      }
-    }
-    return { same, total };
-  };
-  return { first: against(pilot.ai_first), now: against(pilot.ai_now) };
-}
-
-function trustOf(project, concluding) {
-  const tried = new Set(concluding.map((one) => one.group));
+function trustOf(project, situations) {
+  const tried = new Set(situations.map((one) => one.group));
   return {
     written: writtenItems(project.written),
-    agreement: agreementOf(project.pilot),
-    unclearCriteria: [...(project.pilot?.unclear ?? [])],
     missingGroups: GROUPS.filter((group) => !tried.has(group)),
   };
 }
@@ -326,8 +304,8 @@ function trustOf(project, concluding) {
 export function scoreRun(run, trials) {
   const project = run.frozen;
   const { repeats } = run;
-  const concluding = project.situations.filter((one) => one.use === "conclude");
-  const counted = new Set(concluding.map((one) => one.id));
+  const tried = project.situations.filter((one) => run.situations.includes(one.id));
+  const counted = new Set(tried.map((one) => one.id));
   const raw = new Map(
     trials.filter((one) => counted.has(one.situation) && run.ways.includes(one.way)).map((one) => [one.id, one]),
   );
@@ -335,7 +313,7 @@ export function scoreRun(run, trials) {
   const cellsOf = Object.fromEntries(
     run.ways.map((way) => [
       way,
-      concluding.map((situation) =>
+      tried.map((situation) =>
         scored
           .filter((trial) => trial.way === way && trial.situation === situation.id)
           .sort((a, b) => a.repeat - b.repeat),
@@ -344,7 +322,7 @@ export function scoreRun(run, trials) {
   );
   const byWay = (make) => Object.fromEntries(run.ways.map((way) => [way, make(way, cellsOf[way])]));
 
-  const situations = concluding.map((situation, i) => ({
+  const situations = tried.map((situation, i) => ({
     id: situation.id,
     title: situation.title,
     group: situation.group,
@@ -369,7 +347,7 @@ export function scoreRun(run, trials) {
       ways: byWay((way, cells) => milestoneOf(milestone, cells.flat())),
     })),
     errors: byWay((way, cells) => errorsOf(project.criteria, situations, cells, repeats)),
-    trust: trustOf(project, concluding),
+    trust: trustOf(project, tried),
   };
   report.layers = {
     compliance: byWay((way) => {

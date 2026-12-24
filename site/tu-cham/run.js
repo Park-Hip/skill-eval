@@ -1,7 +1,7 @@
 import { answerTrial } from "./agent.js";
 import { availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
-import { approvedAll } from "./project.js";
+import { approvedAll, lock } from "./project.js";
 import * as store from "./store.js";
 
 const REPEATS = 3;
@@ -10,17 +10,15 @@ const FAILURES = 3;
 const PATIENCE = 500;
 const DONE = new Set(["graded", "failed"]);
 const PASSING = new Set(["upstream_error", "invalid_json", "transform_error", "queue_overflow"]);
-const KINDS = {
-  pilot: { use: "tune", ways: () => ["a", "none"], repeats: 1 },
-  full: { use: "conclude", ways: (project) => waysOf(project), repeats: REPEATS },
-  fix: { use: "conclude", ways: () => ["a", "b"], repeats: REPEATS },
-};
+const WAYS = { full: (project) => waysOf(project), fix: () => ["a", "b"] };
 
 const BUSY_HERE = "Bài chấm này đang có một lần chạy. Chờ xong hoặc dừng nó đã.";
 export const BUSY_ELSEWHERE = "Bài chấm này đang chạy ở một tab khác. Theo dõi hoặc dừng ở tab đó.";
 export const NO_CLAUDE = "Trang này chưa gọi được AI. Hãy mở trang trên claude.ai.";
 export const NO_TOOLS =
   "Nơi bạn đang mở trang chưa cho AI gọi công cụ, nên trang không biết skill có được mở hay không. Hãy mở trang trên claude.ai.";
+
+export const NOT_APPROVED = "Duyệt đủ đặc tả, milestone và tình huống rồi mới chạy được.";
 
 const sessions = new Map();
 const holding = new Set();
@@ -47,15 +45,14 @@ export function plan(situations, ways, repeats) {
   return found;
 }
 
-function chosen(project, { kind = "full", ways, situations, repeats }) {
-  const usual = KINDS[kind];
-  if (!usual) throw new Error(`unknown kind ${kind}`);
+function chosen(project, { kind = "full", ways, situations, repeats = REPEATS }) {
+  if (!WAYS[kind]) throw new Error(`unknown kind ${kind}`);
   const wanted = situations?.map((one) => one.id ?? one);
   return {
     kind,
-    ways: ways ?? usual.ways(project),
-    situations: project.situations.filter((one) => (wanted ? wanted.includes(one.id) : one.use === usual.use)),
-    repeats: repeats ?? usual.repeats,
+    ways: ways ?? WAYS[kind](project),
+    situations: project.situations.filter((one) => !wanted || wanted.includes(one.id)),
+    repeats,
   };
 }
 
@@ -151,7 +148,7 @@ const blank = (run, one) => ({
 
 export async function startRun(project, options = {}) {
   const { kind, ways, situations, repeats } = chosen(project, options);
-  if (kind !== "pilot" && !approvedAll(project)) throw no("Duyệt đủ bốn phần và khóa thước đo rồi mới chạy được.");
+  if (!approvedAll(project)) throw no(NOT_APPROVED);
   const frozen = structuredClone(project);
   if (options.skills) frozen.skills = options.skills.map((skill, index) => ({ ...structuredClone(skill), id: "ab"[index] }));
   if (!situations.length) throw no("Chưa có tình huống nào để chạy.");
@@ -171,6 +168,7 @@ export async function startRun(project, options = {}) {
   });
   const trials = plan(run.situations, ways, repeats).map((one) => blank(run.id, one));
   await Promise.all(trials.map(store.writeTrial));
+  if (kind === "full") lock(project, run.id);
   tell(run, trials);
   return run;
 }

@@ -1,8 +1,9 @@
 import { availability } from "../ask.js";
-import { empty } from "../frame.js";
-import { approvedAll, modelName } from "../project.js";
+import { APPROVAL, empty } from "../frame.js";
+import { PARTS, approvedAll, modelName } from "../project.js";
 import {
   BUSY_ELSEWHERE,
+  NOT_APPROVED,
   NO_CLAUDE,
   NO_TOOLS,
   activeRun,
@@ -46,11 +47,19 @@ export const duration = (ms) => {
   return minutes ? `${minutes} phút ${seconds % 60} giây` : `${seconds} giây`;
 };
 
-const inputsOf = (project) => JSON.stringify([project.model, project.makes_files, project.skills]);
+const isCurrent = (project, found) => Boolean(found) && found.run.id === project.locked;
 
-async function refresh(view, project) {
-  view.found = await latestRun(project);
-  view.active = await activity(project);
+function noteDone({ view, project, save }) {
+  if (!isCurrent(project, view.found) || !view.found.run.finished_at || project.ran === project.locked) return;
+  project.ran = project.locked;
+  save();
+}
+
+async function refresh(ctx) {
+  const { view, project } = ctx;
+  view.found = await latestRun(project.id);
+  view.active = await activity(project.id);
+  noteDone(ctx);
 }
 
 function watch(ctx) {
@@ -65,6 +74,7 @@ function watch(ctx) {
     if (event.project !== project.id) return;
     view.active = event.active ? "here" : null;
     if (event.run.kind === "full") view.found = { run: event.run, trials: event.trials };
+    noteDone(ctx);
     redraw();
   });
 }
@@ -104,12 +114,6 @@ export function progress(run, trials, name = (way) => wayName(run.frozen, way)) 
     <table class="run-table"><thead><tr><th scope="col">Tình huống</th>${each(run.ways, (way) => `<th scope="col">${esc(name(way))}</th>`)}</tr></thead><tbody>${each(run.situations, row)}</tbody></table>`;
 }
 
-const changedNote = (ctx, run) =>
-  inputsOf(ctx.project) === inputsOf(run.frozen)
-    ? ""
-    : `<div class="run-changed"><p>Bạn đã đổi skill hoặc model sau khi lần chạy này bắt đầu. Lần chạy này vẫn dùng bản cũ.</p>
-      <button type="button" class="btn" data-act="start" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy lại từ đầu</button></div>`;
-
 function running(ctx, { run, trials }) {
   return `<p class="run-time">Đã chạy <span data-elapsed>${duration(elapsedOf(run))}</span>. Giữ tab này mở.</p>${progress(run, trials)}`;
 }
@@ -132,7 +136,7 @@ function paused(ctx, { run, trials }) {
     'Chọn model khác ở trang <a href="#tu-cham-skill">Skill của bạn</a> rồi chạy lại từ đầu. Nếu model cũ dùng lại được thì bấm Chạy tiếp.';
   return `${stopped(run, trials, otherModel)}${blocker(ctx.view)}
     <div class="run-acts"><button type="button" class="run" data-act="goOn" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>
-    ${changedNote(ctx, run)}${progress(run, trials)}`;
+    ${progress(run, trials)}`;
 }
 
 function finished(ctx, { run, trials }) {
@@ -144,27 +148,27 @@ function finished(ctx, { run, trials }) {
       <div class="run-acts"><button type="button" class="run" data-act="again" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
   return `<div class="run-done">${icon("p")}<div><p><b>Đã chạy xong ${trials.length} lượt.</b></p>${lost}<p><a href="#tu-cham-buoc-6">Đọc kết luận ở bước 6</a></p></div></div>
-    ${again}${changedNote(ctx, run)}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
+    ${again}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
 }
 
 function body(ctx) {
   const { project, view } = ctx;
   const { found, active } = view;
-  const locked = approvedAll(project);
+  const approved = approvedAll(project);
   const driven = activeRun(project.id);
   if (found && driven === found.run.id) return running(ctx, found);
-  if (driven && locked) return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi chạy thật.");
+  if (driven && approved) return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi chạy thật.");
   if (ctx.running(KEY)) return "";
-  const current = found && locked && found.run.frozen.approved.ruler === project.approved.ruler;
-  if (active === "elsewhere" && locked) return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;
+  const current = isCurrent(project, found);
+  if (active === "elsewhere" && approved) return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;
   if (current) return found.run.finished_at ? finished(ctx, found) : paused(ctx, found);
-  const old = found ? '<p class="small soft">Thước đo đã đổi sau lần chạy trước, nên phải chạy lại từ đầu. Lần chạy cũ vẫn được giữ.</p>' : "";
-  return locked ? `${old}${offer(ctx)}` : `${old}${empty("Khóa thước đo xong thì chạy thật được.")}`;
+  const old = found ? '<p class="small soft run-old">Bài chấm đã đổi sau lần chạy trước, nên phải chạy lại từ đầu. Lần chạy cũ vẫn được giữ.</p>' : "";
+  return `${old}${approved ? offer(ctx) : empty(NOT_APPROVED)}`;
 }
 
 async function drive(ctx, work) {
   await ctx.task(KEY, "Đang chạy", work);
-  await refresh(ctx.view, ctx.project.id);
+  await refresh(ctx);
   ctx.redraw();
 }
 
@@ -181,11 +185,14 @@ export function keepClock(section, { run, elsewhere, again }) {
 }
 
 export default {
-  started: () => false,
-  missing: () => [],
+  started: (project) => Boolean(project.locked),
+  missing({ project }) {
+    const unapproved = PARTS.filter((part) => !project.approved[part]).map((part) => APPROVAL[part].first);
+    return project.locked && project.ran === project.locked ? unapproved : [...unapproved, "chạy thật cho xong"];
+  },
   async load(ctx) {
     watch(ctx);
-    await refresh(ctx.view, ctx.project.id);
+    await refresh(ctx);
   },
   draw: (ctx) => `<h2>Chạy thật</h2>${ctx.status(KEY)}${body(ctx)}`,
   drawn: (ctx, section) =>
@@ -193,7 +200,7 @@ export default {
       run: ctx.view.found?.run,
       elsewhere: ctx.view.active === "elsewhere",
       again: async () => {
-        await refresh(ctx.view, ctx.project.id);
+        await refresh(ctx);
         ctx.redraw();
       },
     }),
@@ -201,6 +208,7 @@ export default {
     start: (ctx) =>
       drive(ctx, async (signal, say) => {
         const run = await startRun(ctx.project, { kind: "full" });
+        ctx.save();
         return continueRun(run.id, { signal, say });
       }),
     goOn: (ctx) => drive(ctx, (signal, say) => continueRun(ctx.view.found.run.id, { signal, say })),
