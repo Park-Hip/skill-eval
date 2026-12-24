@@ -152,10 +152,10 @@ function body(ctx) {
   const locked = approvedAll(project);
   const driven = activeRun(project.id);
   if (found && driven === found.run.id) return running(ctx, found);
-  if (driven) return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi chạy thật.");
+  if (driven && locked) return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi chạy thật.");
   if (ctx.running(KEY)) return "";
   const current = found && locked && found.run.frozen.approved.ruler === project.approved.ruler;
-  if (active === "elsewhere") return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;
+  if (active === "elsewhere" && locked) return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;
   if (current) return found.run.finished_at ? finished(ctx, found) : paused(ctx, found);
   const old = found ? '<p class="small soft">Thước đo đã đổi sau lần chạy trước, nên phải chạy lại từ đầu. Lần chạy cũ vẫn được giữ.</p>' : "";
   return locked ? `${old}${offer(ctx)}` : `${old}${empty("Khóa thước đo xong thì chạy thật được.")}`;

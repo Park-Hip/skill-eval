@@ -1,3 +1,4 @@
+import { KIND } from "../answer.js";
 import { availability } from "../ask.js";
 import { empty } from "../frame.js";
 import {
@@ -38,7 +39,6 @@ import { STOPS, modelName } from "./run.js";
 
 const KEY = "pilot";
 const POLL = 1500;
-const KINDS = { forbidden: "Điều cấm", required: "Bắt buộc", nice: "Nên có" };
 const LEVEL_NAMES = { pass: "Đạt khi", partial: "Một phần khi", fail: "Trượt khi" };
 const STALE = {
   unlocked: "Thước đo đã sửa sau khi khóa.",
@@ -137,7 +137,7 @@ function markRow(ctx, id, number, criterion) {
     const about = mark === "unsure" ? "Chỗ này không tính là lệch." : criterion.levels[mark];
     return `<label class="pilot-choice"><input type="radio" id="${name}-${mark}" name="${name}" value="${mark}" data-criterion="${criterion.id}"${chosen === mark ? " checked" : ""}><span><b>${mark === "unsure" ? "Tôi không chắc" : word(mark, forbidden)}</b><span>${esc(about)}</span></span></label>`;
   };
-  return `<fieldset class="pilot-row"><legend><b>${esc(criterion.name)}</b><span class="pilot-kind" data-kind="${criterion.kind}">${KINDS[criterion.kind]}</span></legend>${each(choices, choice)}</fieldset>`;
+  return `<fieldset class="pilot-row"><legend><b>${esc(criterion.name)}</b><span class="pilot-kind" data-kind="${criterion.kind}">${KIND[criterion.kind]}</span></legend>${each(choices, choice)}</fieldset>`;
 }
 
 function markView(ctx) {
@@ -249,7 +249,7 @@ function card(ctx, criterion, locked) {
     : sides.off.length
     ? `<span class="pilot-off">Lệch ${sides.off.length}/${sides.counted} câu</span>`
     : `<span class="pilot-same">${rewritten ? "Đã khớp sau khi sửa" : "Khớp"}</span>`;
-  return `<li class="pilot-card"><h3>${esc(criterion.name)}</h3><p class="pilot-tags"><span class="pilot-kind" data-kind="${criterion.kind}">${KINDS[criterion.kind]}</span>${state}${sides.unsure ? `<span class="soft">Bạn không chắc ${sides.unsure} câu, không tính</span>` : ""}</p>
+  return `<li class="pilot-card"><h3>${esc(criterion.name)}</h3><p class="pilot-tags"><span class="pilot-kind" data-kind="${criterion.kind}">${KIND[criterion.kind]}</span>${state}${sides.unsure ? `<span class="soft">Bạn không chắc ${sides.unsure} câu, không tính</span>` : ""}</p>
     ${sides.off.length ? `<ul class="pilot-diffs">${each(sides.off, (id) => difference(ctx, criterion, id))}</ul>` : ""}
     ${locked ? "" : remedy(ctx, criterion, sides.off.length)}</li>`;
 }

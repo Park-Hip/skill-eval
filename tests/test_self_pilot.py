@@ -296,3 +296,32 @@ def test_a_stop_and_a_technical_fault_are_gone_on_with(mentor, page):
     page.get_by_role("button", name="Chạy lại phần lỗi").click()
     expect(page.locator(".pilot-answer h3")).to_have_text("Câu 1/6")
     assert stored(page)["pilot"]["run"] == run
+
+
+def test_part_marks_count_and_a_second_skill_adds_no_answer(mentor, page):
+    project = self_project.situations_approved(two_skills=True)
+    counted = next(one for one in project["criteria"] if one["id"] == "T4")
+    counted["levels"]["partial"] = "Thiếu đúng một điều trong đáp án."
+    partly = rule([JUDGE, KEY, "bản số 1."], value={**PASSED, "verdict": "PARTIAL"})
+    also = rule([JUDGE, KEY, "bản số 2."], value={**PASSED, "verdict": "PARTIAL"})
+    opened(mentor, page, *answers(), partly, also, *GRADES, project=project)
+    generate(page)
+    expect(page.locator(".pilot-tabs button")).to_have_count(6)
+    assert {one.split("/")[1] for one in stored(page)["pilot"]["order"]} == {"a", "none"}
+    expect(page.locator('input[value="partial"]')).to_have_count(1)
+    expect(page.locator(".pilot-row").filter(has_text=KEY)).to_contain_text("Thiếu đúng một điều")
+    mark_all(page, {("T4", 1): "partial", ("T4", 2): "fail"})
+    compare(page)
+    expect(page.locator(".pilot-count")).to_contain_text("khớp 35/36 chỗ")
+    expect(card(page, KEY)).to_contain_text("Bạn: Trượt")
+    expect(card(page, KEY)).to_contain_text("AI: Một phần")
+
+
+def test_the_real_run_waits_for_the_lock_while_the_six_answers_are_made(mentor, page):
+    slow = rule(ANSWER, text=text(1), wait=400)
+    opened(mentor, page, slow, *GRADES)
+    page.get_by_role("button", name="Tạo sáu câu để chấm thử").click()
+    expect(page.locator("main")).to_contain_text("Đang tạo sáu câu trả lời")
+    expect(page.locator("main")).to_contain_text("Khóa thước đo xong thì chạy thật được.")
+    expect(page.locator("main")).not_to_contain_text("lần chạy khác")
+    expect(page.locator(".pilot-answer h3")).to_be_visible()

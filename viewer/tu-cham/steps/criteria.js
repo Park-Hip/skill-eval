@@ -1,10 +1,10 @@
+import { KIND } from "../answer.js";
 import { askJson } from "../ask.js";
 import { empty, field } from "../frame.js";
 import { runCheck } from "../grade.js";
 import { markChanged, nextId, removeItem, touchedByMentor } from "../project.js";
 import { criteriaPrompt } from "./milestones-prompt.js";
 
-const KINDS = { forbidden: "Điều cấm", required: "Bắt buộc", nice: "Nên có" };
 const LAYERS = { compliance: "Tuân thủ", outcome: "Kết quả", quality: "Chất lượng" };
 const SEES = { data: "dữ liệu", answer_key: "đáp án", ending: "cách kết thúc đúng" };
 const COUNT = ["questions_between", "items_between", "words_between"];
@@ -166,7 +166,7 @@ export function criterionEditor(ctx, id, { part = "milestones" } = {}) {
     <div data-notes>${notes(criterion)}</div>
     ${field(ctx, `${path}.name`, "Tên tiêu chí", { single: true, part })}
     <div class="criteria-row">
-      ${select(`criteria-${id}-kind`, "Loại", "kind", KINDS, criterion.kind)}
+      ${select(`criteria-${id}-kind`, "Loại", "kind", KIND, criterion.kind)}
       ${select(`criteria-${id}-grade`, "Ai chấm", "grade", { ai: "AI đọc và chấm", code: "Code đếm" }, code ? "code" : "ai")}
       ${select(`criteria-${id}-layer`, "Nhóm", "layer", LAYERS, criterion.layer, forbidden)}
     </div>
@@ -392,7 +392,7 @@ export function applyCriteria(project, answer, keep) {
       continue;
     }
     const requirement = project.contract.requirements[Number(raw.requirement) - 1] ?? null;
-    let kind = Object.hasOwn(KINDS, raw.kind) ? raw.kind : "required";
+    let kind = Object.hasOwn(KIND, raw.kind) ? raw.kind : "required";
     if (requirement?.kind === "forbidden" && kind !== "forbidden") {
       kind = "forbidden";
       count.grader++;
@@ -484,7 +484,7 @@ function item(ctx, criterion) {
   const { project, view } = ctx;
   const proved = project.milestones.filter((one) => criterion.milestones.includes(one.id));
   const chips = [
-    `<span class="criteria-kind" data-kind="${criterion.kind}">${KINDS[criterion.kind]}</span>`,
+    `<span class="criteria-kind" data-kind="${criterion.kind}">${KIND[criterion.kind]}</span>`,
     `<span>${graderName(criterion)}</span>`,
     `<span>${esc(proved.length ? proved.map((one) => named(one, "Milestone chưa có tên")).join(", ") : "Chưa gắn milestone")}</span>`,
   ];
