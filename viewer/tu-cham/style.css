@@ -460,3 +460,168 @@
     text-align: left;
   }
 }
+.skill-intake > p,
+.skill-intake > h2 {
+  margin-bottom: 8px;
+}
+.skill-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.skill-intake textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 180px;
+  max-height: 50vh;
+  margin-bottom: 8px;
+}
+.skill-pick {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.skill-pick:hover {
+  background: var(--y2);
+}
+.skill-pick:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.skill-pick[aria-disabled] {
+  color: var(--na);
+  cursor: not-allowed;
+}
+.skill-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.skill-cancel {
+  margin-left: auto;
+}
+.skill-doubt {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: var(--am2);
+}
+.skill-doubt .row {
+  margin-top: 10px;
+}
+.skill-card + .skill-card,
+.skill-card + .skill-intake,
+.skill-intake + .skill-card {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.skill-card h2,
+.skill-card > p {
+  margin-bottom: 6px;
+}
+.skill-card .fold {
+  margin-top: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.skill-card .fold summary b {
+  flex: 0 1 auto;
+}
+.skill-card pre {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--rail);
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.skill-card .inside,
+.contract-asked .inside {
+  padding-inline: 0;
+}
+.skill-file {
+  margin: 14px 0 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.skill-skipped {
+  color: var(--am);
+}
+.skill-more {
+  margin-top: 20px;
+}
+.skill-model {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.skill-model select {
+  width: min(280px, 100%);
+}
+.skill-model p {
+  margin-top: 6px;
+}
+.contract-say,
+.complexity-say {
+  margin-bottom: 16px;
+}
+.contract-asked {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.contract-open textarea {
+  border-color: var(--am);
+  background: var(--y2);
+}
+.contract-needs {
+  margin: 28px 0;
+}
+.contract-kinds {
+  margin: 8px 0 4px;
+  color: var(--soft);
+}
+.contract-kinds b {
+  color: var(--ink);
+}
+.contract-need {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.contract-need + .contract-need {
+  margin-top: 0;
+}
+.contract-need-acts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.contract-need-acts select {
+  width: 160px;
+}
+.contract-needs > .btn {
+  margin-top: 14px;
+}
+.complexity-row {
+  margin: 0 0 16px;
+}
+.complexity-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.complexity-levels .field {
+  margin-top: 0;
+}
+@media (max-width: 860px) {
+  .complexity-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
