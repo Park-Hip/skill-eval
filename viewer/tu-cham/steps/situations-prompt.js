@@ -1,3 +1,6 @@
+import { DIMENSION as DIMENSIONS, LEVEL as LEVELS } from "./complexity-prompt.js";
+
+export { DIMENSIONS, LEVELS };
 export const GROUPS = {
   normal: "Thông thường",
   boundary: "Điều kiện biên",
@@ -5,14 +8,6 @@ export const GROUPS = {
   missing: "Thiếu hoặc mâu thuẫn thông tin",
   no_valid: "Không có lựa chọn hợp lệ",
 };
-export const DIMENSIONS = {
-  steps: "Số bước",
-  branches: "Nhánh và phụ thuộc",
-  missing: "Thông tin thiếu",
-  systems: "Số hệ thống",
-  changes: "Biến động trạng thái",
-};
-export const LEVELS = { easy: "Dễ", medium: "Vừa", hard: "Khó" };
 export const DATA_LIMIT = 30000;
 
 const object = (properties) => ({
