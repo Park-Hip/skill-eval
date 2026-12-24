@@ -24,6 +24,7 @@ const PAGES = [
 ];
 const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-6])(?:-(.*))?)?$/i;
 const PAUSE = 300;
+const BROKEN = '<p class="flag" role="alert">Phần này không hiện được. Bài chấm của bạn vẫn còn, không mất gì. Hãy tải lại trang.</p>';
 const CURRENT = "skill-eval-tu-cham";
 
 const projects = new Map();
@@ -164,9 +165,19 @@ function contextFor(project, page, index, rest) {
   };
 }
 
+function orElse(instead, work) {
+  try {
+    return work();
+  } catch (error) {
+    reportError(error);
+    return instead;
+  }
+}
+
 const contextsOf = (project, page, rest = "") => page.steps.map((step, index) => contextFor(project, page, index, rest));
 
-const missingOf = (page, contexts) => page.steps.flatMap((step, index) => step.missing(contexts[index]));
+const missingOf = (page, contexts) =>
+  page.steps.flatMap((step, index) => orElse(["phần không hiện được"], () => step.missing(contexts[index])));
 
 function stateOf(project, page) {
   const { part } = page;
@@ -233,7 +244,7 @@ function stepPage() {
   const contexts = contextsOf(project, page, rest);
   const number = PAGES.indexOf(page);
   const sections = page.steps.map((step, index) => {
-    const html = step.draw(contexts[index]);
+    const html = orElse(BROKEN, () => step.draw(contexts[index]));
     return html ? `<section class="part" data-step="${index}">${html}</section>` : "";
   });
   return `<div class="step">${number ? `<p class="small soft">Bước ${number}/${PAGES.length - 1}</p>` : ""}${head(page.name, page.intro)}${notes()}${sections.join("")}</div><footer class="bar" id="bar" hidden></footer>`;
@@ -269,7 +280,8 @@ function paint() {
     drawBar();
     main.querySelectorAll("[data-step]").forEach((section) => {
       const index = Number(section.dataset.step);
-      shown.page.steps[index].drawn?.(contextsOf(shown.project, shown.page, shown.rest)[index], section);
+      const context = contextsOf(shown.project, shown.page, shown.rest)[index];
+      orElse(null, () => shown.page.steps[index].drawn?.(context, section));
     });
   } else main.innerHTML = listPage();
   for (const [id, state] of unfolded) if ($(id)) $(id).open = state;

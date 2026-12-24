@@ -31,7 +31,7 @@ export const waysOf = (project) => [...project.skills.map((skill) => skill.id), 
 export const isDone = (trial) => DONE.has(trial.state);
 const faulty = (one) => PASSING.has(one.error);
 export const faultsOf = (trials) => trials.filter((trial) => faulty(trial) || Object.values(trial.marks).some(faulty));
-const sameModel = (applied, wanted) => applied === wanted || applied.startsWith(`${wanted}-`);
+export const sameModel = (applied, wanted) => applied === wanted || applied.startsWith(`${wanted}-`);
 
 export function plan(situations, ways, repeats) {
   const ids = situations.map((one) => one.id ?? one);

@@ -437,3 +437,16 @@ def test_the_bottom_button_ends_where_the_content_ends(mentor):
         """[".step", ".bar .run"].map((one) => document.querySelector(one).getBoundingClientRect().right)"""
     )
     assert ends[0] == ends[1]
+
+
+def test_a_part_that_cannot_be_drawn_says_so_and_leaves_the_rest_of_the_page(self_url, page):
+    failures = []
+    page.on("pageerror", lambda error: failures.append(str(error)))
+    project = self_project.milestones_approved()
+    counted = next(one for one in project["criteria"] if one["check"])
+    counted["check"] = {"name": "contains_all", "value": {"words": 3}, "partial_within": None}
+    self_project.open_at(page, self_url, project, "tu-cham-buoc-3")
+    expect(page.locator("main [role=alert]")).to_contain_text("Phần này không hiện được.")
+    expect(page.locator(".milestones-item")).not_to_have_count(0)
+    expect(page.locator("#side nav a")).to_have_count(7)
+    assert failures

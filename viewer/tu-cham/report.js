@@ -1,8 +1,11 @@
-import { askJson } from "./ask.js";
+import { ASKING_MODEL, askJson } from "./ask.js";
 import { KIND, address, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
 import { empty } from "./frame.js";
 import { SUGGESTION, suggestionPrompt } from "./report-prompt.js";
+import { sameModel } from "./run.js";
 import { scoreRun } from "./score.js";
+import { GROUPS } from "./steps/situations-prompt.js";
+import { MODELS } from "./steps/skill.js";
 import * as store from "./store.js";
 
 export { address, readAddress };
@@ -14,15 +17,8 @@ const CONCLUSION = {
   inconclusive: ["u", "Chưa kết luận được"],
   suitable: ["p", "Phù hợp trong phạm vi đã thử"],
 };
-const GROUP = {
-  normal: "Thông thường",
-  boundary: "Điều kiện biên",
-  violation: "Vi phạm quy định",
-  missing: "Thiếu thông tin",
-  no_valid: "Không có lựa chọn hợp lệ",
-};
 const ITEM = {
-  contract: "Mục của contract",
+  contract: "Mục đặc tả",
   requirement: "Yêu cầu",
   milestone: "Milestone",
   criterion: "Tiêu chí",
@@ -36,14 +32,7 @@ const LIMITS = [
   "Trang này mô phỏng việc nạp skill. Ở Claude Code hoặc nơi khác, kết quả có thể khác.",
 ];
 const PART_OF_PLACE = { loi: 2, luoi: 2, tinh: 3, moc: 4, lop: 5, tin: 6 };
-const MODELS = {
-  "claude-haiku-5-5": "Claude Haiku 5.5",
-  "claude-sonnet-5-6": "Claude Sonnet 5.6",
-  "claude-opus-5-6": "Claude Opus 5.6",
-  "claude-fable-5-2": "Claude Fable 5.2",
-};
-
-const withRuns = new Set();
+const STILL_POSSIBLE = ["declined", "rate_limited"];
 
 export function optionsFor(run) {
   return run.kind === "fix" ? { names: { a: "Bản cũ", b: "Bản mới" } } : {};
@@ -221,7 +210,7 @@ function sectionsOf(model) {
       return {
         place: `tinh-${id}`,
         label: situation.title,
-        sub: GROUP[situation.group],
+        sub: GROUPS[situation.group],
         cells: cells((way) => {
           const own = situation.ways[way];
           return cell(way, scoreWord(model, way, own.score), own.worst[0], own.broken ? "Phạm điều cấm" : "");
@@ -328,18 +317,18 @@ function trustOf(model) {
     if (own.cutShort) items.push({ text: `${own.cutShort} câu trả lời bị cắt giữa chừng` });
     return { way, name: labels.both(way), items };
   };
-  const name = (id) => MODELS[id] ?? id;
+  const name = (id) => (MODELS[id] ? `Claude ${MODELS[id]}` : id);
   return {
     summary: agreement?.now.total ? `Bạn và AI chấm khớp ${agreement.now.same}/${agreement.now.total} chỗ` : "Chưa chấm thử",
     agree,
     written,
     unclear: unclearCriteria.map((id) => report.criteria.find((one) => one.id === id)?.name ?? id),
-    missing: missingGroups.map((group) => GROUP[group]),
+    missing: missingGroups.map((group) => GROUPS[group]),
     ways: columns.map(per),
     models: [
       `Model chạy skill: ${name(chosen)}.`,
-      ...(used.some((one) => one !== chosen) ? [`Model trả lời thật sự: ${used.map(name).join(", ")}.`] : []),
-      `AI chấm: ${name("claude-sonnet-5-6")}.`,
+      ...(used.some((one) => !sameModel(one, chosen)) ? [`Model trả lời thật sự: ${used.map(name).join(", ")}.`] : []),
+      `AI chấm: ${name(ASKING_MODEL)}.`,
     ],
     limits: LIMITS,
   };
@@ -603,9 +592,13 @@ export const reportActions = {
   async download(ctx) {
     try {
       const downloads = await downloader();
-      await downloads.save({ filename: "bao-cao-cham-skill.txt", text: reportText(ctx.view.shown) });
+      await downloads.save({ filename: "bao-cao-cham-skill.txt", data: reportText(ctx.view.shown) });
       toast("Đã tải báo cáo");
-    } catch {
+    } catch (error) {
+      if (STILL_POSSIBLE.includes(error?.code)) {
+        toast("Chưa tải báo cáo.");
+        return;
+      }
       ctx.view.downloads = false;
       toast("Không tải được. Hãy dùng nút Chép báo cáo.");
       ctx.redraw();
@@ -640,13 +633,16 @@ export const reportActions = {
 };
 
 export default {
-  started: (project) => withRuns.has(project.id),
+  started: (project) => Boolean(project.read),
   missing: () => [],
   async load(ctx) {
     const at = readAddress(ctx.rest);
     const runs = await store.listRuns(ctx.project.id);
-    if (runs.some((one) => one.kind === "full")) withRuns.add(ctx.project.id);
     const run = at.run ? runs.find((one) => one.id === at.run) : runs.filter((one) => one.kind === "full").at(-1);
+    if (run?.kind === "full" && run.finished_at && ctx.project.read !== run.id) {
+      ctx.project.read = run.id;
+      ctx.save();
+    }
     const writing = ctx.running("suggest") && run?.id === ctx.view.run?.id;
     if (!writing) ctx.view.run = run ?? null;
     ctx.view.trials = run ? await store.readTrials(run.id) : [];

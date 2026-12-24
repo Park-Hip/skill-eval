@@ -232,6 +232,14 @@ def test_a_project_without_a_run_says_there_is_none(mentor):
     expect(page.locator(".step .empty")).to_have_text("Chưa có lần chạy nào.")
 
 
+def test_a_report_once_read_stays_done_in_the_list_of_steps(mentor, saved):
+    status = saved.locator('#side a[href="#tu-cham-buoc-6"] small')
+    expect(status).to_have_text("Đã xong")
+    saved.goto("about:blank")
+    saved.goto(f"{mentor.url}#tu-cham-buoc-1")
+    expect(status).to_have_text("Đã xong")
+
+
 def test_what_the_ai_wrote_and_where_it_agreed_are_counted_as_items(mentor):
     run = small()
     frozen = run["frozen"]
@@ -273,7 +281,7 @@ def test_what_the_ai_wrote_and_where_it_agreed_are_counted_as_items(mentor):
         for one in part.locator("tbody tr").all()
     }
     assert counted == {
-        "Mục của contract": ["5", "1", "0"],
+        "Mục đặc tả": ["5", "1", "0"],
         "Yêu cầu": ["0", "0", "1"],
         "Milestone": ["1", "0", "0"],
         "Tiêu chí": ["0", "2", "0"],
@@ -344,7 +352,11 @@ def test_download_is_offered_only_where_the_platform_has_it(mentor, page):
     page.add_init_script(
         """window.claude = { use: async (name) => name === "downloads"
           ? { save: async (file) => {
-            if (window.saved) throw new Error("no");
+            const kinds = Object.keys(file).sort().join();
+            if (kinds !== "data,filename") throw { code: "bad_request" };
+            window.times = (window.times ?? 0) + 1;
+            if (window.times === 2) throw { code: "declined" };
+            if (window.times === 3) throw { code: "unavailable" };
             window.saved = file;
           } } : null };"""
     )
@@ -352,7 +364,9 @@ def test_download_is_offered_only_where_the_platform_has_it(mentor, page):
     button = page.get_by_role("button", name="Tải báo cáo")
     button.click()
     expect(page.locator("#toast")).to_have_text("Đã tải báo cáo")
-    assert "1. KẾT LUẬN" in page.evaluate("saved.text")
+    assert "1. KẾT LUẬN" in page.evaluate("saved.data")
+    button.click()
+    expect(page.locator("#toast")).to_have_text("Chưa tải báo cáo.")
     button.click()
     expect(page.locator("#toast")).to_contain_text("Không tải được")
     expect(button).to_have_count(0)

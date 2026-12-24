@@ -4,7 +4,7 @@ import { kindPrompt } from "./skill-prompt.js";
 
 export const MAX_SKILL_BYTES = 200 * 1024;
 
-const MODELS = {
+export const MODELS = {
   "claude-haiku-5-5": "Haiku 5.5",
   "claude-sonnet-5-6": "Sonnet 5.6",
   "claude-opus-5-6": "Opus 5.6",

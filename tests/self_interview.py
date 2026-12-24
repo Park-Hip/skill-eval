@@ -19,6 +19,15 @@ def _saved(name: str) -> Any:
     return json.loads((SAVED / f"{name}.json").read_text(encoding="utf-8"))
 
 
+PAGE_CHECKS = ("questions_between", "items_between", "words_between", "contains_all", "contains_none")
+
+
+def _grader(criterion: dict[str, Any]) -> str:
+    if criterion["check"] and criterion["check"][0] in PAGE_CHECKS:
+        return "code"
+    return "fact" if criterion["effect"] == "forbidden" else "judge"
+
+
 def _requirements(contract: str) -> list[dict[str, str]]:
     lines = contract.split("## Yêu cầu nghiệp vụ")[1].split("\n## ")[0].splitlines()
     found = []
@@ -61,16 +70,14 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
             "name": one["name"],
             "kind": "nice" if one["effect"] == "tracked" else one["effect"],
             "layer": one["layer"],
-            "grade_by": "judge"
-            if one["grade_by"] == "fact" and one["effect"] != "forbidden"
-            else one["grade_by"],
+            "grade_by": _grader(one),
             "levels": {
                 "pass": one["pass_when"] or one["name"],
                 "partial": None,
                 "fail": one["fail_when"] or one["when_failed"] or f"Không đạt: {one['name']}",
             },
             "check": {"name": one["check"][0], "value": one["check"][1], "partial_within": None}
-            if one["check"]
+            if one["check"] and one["check"][0] in PAGE_CHECKS
             else None,
             "sees": [],
             "milestones": one["milestones"]
