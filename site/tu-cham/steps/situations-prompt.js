@@ -11,7 +11,6 @@ export const GROUPS = {
 };
 export const DATA_LIMIT = 30000;
 
-
 export const ACCEPT = {
   type: "object",
   properties: { situations: { type: "array", items: { type: "object" } } },

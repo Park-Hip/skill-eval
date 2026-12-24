@@ -2,7 +2,6 @@ import { object, text } from "../schema.js";
 
 const NAMES = { pass: "Đạt khi", partial: "Đạt một phần khi", fail: "Trượt khi" };
 
-
 export function rewritePrompt(criterion, cases) {
   const levels = Object.keys(NAMES).filter((level) => criterion.levels[level] !== null);
   const schema = object(Object.fromEntries(levels.map((level) => [level, text])));

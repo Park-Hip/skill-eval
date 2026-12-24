@@ -76,9 +76,7 @@ function watch(ctx) {
   });
 }
 
-
 const off = (view) => (view.tools === true ? "" : " disabled");
-
 
 const lead =
   '<p class="pilot-lead">Bạn chấm sáu câu trả lời trước, để chắc AI chấm giống bạn. Trang giấu câu nào dùng skill và giấu điểm của AI cho tới khi bạn chấm xong.</p>';

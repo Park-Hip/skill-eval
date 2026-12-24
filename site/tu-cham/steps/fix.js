@@ -15,7 +15,7 @@ import {
   versionsOf,
   when,
 } from "../history.js";
-import { headline } from "../report.js";
+import { headline, lower } from "../report.js";
 import { BUSY_ELSEWHERE, activeRun, activity, continueRun, elapsedOf, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
 import { scoreRun } from "../score.js";
 import * as store from "../store.js";
@@ -255,7 +255,7 @@ function entry(ctx, run, shown) {
     run,
     shown: run.id === shown.id,
     title: runTitle(runs, run),
-    compared: `So sánh ${listed(run.ways.map((way) => (way === "none" ? "không dùng skill" : name(way))))}`,
+    compared: `So sánh ${listed(run.ways.map((way) => (run.kind === "fix" || way === "none" ? lower(name(way)) : name(way))))}`,
     state: run.finished_at ? "Đã xong" : activeRun(ctx.project.id) === run.id ? `Đang chạy, ${count}/${trials.length} lượt` : `Chưa xong, ${count}/${trials.length} lượt`,
     scores: run.ways
       .filter((way) => report.ways[way].complete && report.ways[way].score)
