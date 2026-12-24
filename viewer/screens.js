@@ -42,6 +42,7 @@ function home() {
     return `<li><a href="#${esc(one.id)}/${page}"><h2>${esc(one.title)}</h2><p>${esc(one.summary)}</p>${one.ways.length ? `<ul>${each(one.ways, line)}</ul>` : ""}<p class="small soft">${state}</p></a></li>`;
   };
   return `${head("Đánh giá skill", "Mỗi nghiệp vụ có thước đo riêng. Xem skill dùng được chưa, AI sai ở đâu và chấm thế nào.")}${packs.some((one) => one.sample) ? SAMPLE : ""}
+    <a class="own-entry" href="#tu-cham"><span><b>Chấm skill của bạn</b>Đưa skill lên, duyệt thước đo, rồi đọc báo cáo.</span><span class="run">Bắt đầu</span></a>
     <ul class="tasks">${each(packs, task)}</ul>`;
 }
 
