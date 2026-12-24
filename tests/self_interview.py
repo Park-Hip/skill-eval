@@ -141,7 +141,7 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
                 "group": case["group"],
                 "use": "conclude" if case["used_for"] == "conclusion" else "tune",
                 "prompt": case["prompt"],
-                "data": case["data"],
+                "data": "\n\n".join(case["data"].values()),
                 "ending": ending_of[case["case_id"]],
                 "answer": case["answer"],
                 "complexity": case["complexity"],
