@@ -37,7 +37,7 @@ const STOPS = {
   failures: ["Ba lượt liền nhau bị lỗi kỹ thuật.", "Đợi vài phút rồi bấm Chạy tiếp. Các lượt bị lỗi sẽ được thử lại một lần."],
 };
 
-const modelName = (id) => {
+export const modelName = (id) => {
   const [family, ...version] = String(id).replace(/^claude-/, "").split("-");
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version.join(".")}`.trim();
 };
@@ -45,7 +45,7 @@ const modelName = (id) => {
 const wayName = (project, way) =>
   way === "none" ? "Không dùng skill" : (project.skills.find((skill) => skill.id === way)?.name ?? `Skill ${way.toUpperCase()}`);
 
-const duration = (ms) => {
+export const duration = (ms) => {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   return minutes ? `${minutes} phút ${seconds % 60} giây` : `${seconds} giây`;
@@ -74,13 +74,13 @@ function watch(ctx) {
   });
 }
 
-const flag = (...lines) => `<div class="run-flag">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
+export const flag = (...lines) => `<div class="run-flag">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
 
 const startButton = (ctx, label) => {
   return `<button type="button" class="run" data-act="start"${ctx.view.tools === true ? "" : " disabled"}>${label}</button>`;
 };
 
-const blocker = (view) => (view.tools === null ? flag(NO_CLAUDE) : view.tools === false ? flag(NO_TOOLS) : "");
+export const blocker = (view) => (view.tools === null ? flag(NO_CLAUDE) : view.tools === false ? flag(NO_TOOLS) : "");
 
 function offer(ctx) {
   const { project } = ctx;
@@ -94,7 +94,7 @@ function offer(ctx) {
     ${blocker(ctx.view)}<div class="run-acts">${startButton(ctx, "Chạy thật")}</div>`;
 }
 
-function progress(run, trials) {
+export function progress(run, trials, name = (way) => wayName(run.frozen, way)) {
   const project = run.frozen;
   const done = trials.filter(isDone).length;
   const cell = (situation, way) => {
@@ -106,7 +106,7 @@ function progress(run, trials) {
     `<tr><th scope="row">${esc(project.situations.find((one) => one.id === id).title)}</th>${each(run.ways, (way) => cell(id, way))}</tr>`;
   return `<p class="run-total"><b>${done}/${trials.length}</b> lượt đã xong</p>
     <progress class="run-meter" max="${trials.length}" value="${done}" aria-label="Số lượt đã xong"></progress>
-    <table class="run-table"><thead><tr><th scope="col">Tình huống</th>${each(run.ways, (way) => `<th scope="col">${esc(wayName(project, way))}</th>`)}</tr></thead><tbody>${each(run.situations, row)}</tbody></table>`;
+    <table class="run-table"><thead><tr><th scope="col">Tình huống</th>${each(run.ways, (way) => `<th scope="col">${esc(name(way))}</th>`)}</tr></thead><tbody>${each(run.situations, row)}</tbody></table>`;
 }
 
 const changedNote = (ctx, run) =>
@@ -119,17 +119,23 @@ function running(ctx, { run, trials }) {
   return `<p class="run-time">Đã chạy <span data-elapsed>${duration(elapsedOf(run))}</span>. Giữ tab này mở.</p>${progress(run, trials)}`;
 }
 
-function paused(ctx, { run, trials }) {
+export function stopped(run, trials, otherModel) {
   const count = trials.filter(isDone).length;
   const [cause, next] =
     run.stopped === "model"
       ? [
           `Claude trả lời bằng ${esc(modelName(run.stopped_model))} thay vì ${esc(modelName(run.frozen.model))}. Câu đó đã bị bỏ, vì một lần chạy không được trộn hai model.`,
-          'Chọn model khác ở trang <a href="#tu-cham-skill">Skill của bạn</a> rồi chạy lại từ đầu. Nếu model cũ dùng lại được thì bấm Chạy tiếp.',
+          otherModel,
         ]
       : (STOPS[run.stopped] ?? ["Lần chạy đang tạm dừng.", "Bấm Chạy tiếp để làm nốt."]);
   const kept = `Đã giữ ${count} lượt xong và mọi câu trả lời đã có. Trang không hỏi lại những câu đó.`;
-  return `${flag(`<b>${cause}</b>`, kept, next)}${blocker(ctx.view)}
+  return flag(`<b>${cause}</b>`, kept, next);
+}
+
+function paused(ctx, { run, trials }) {
+  const otherModel =
+    'Chọn model khác ở trang <a href="#tu-cham-skill">Skill của bạn</a> rồi chạy lại từ đầu. Nếu model cũ dùng lại được thì bấm Chạy tiếp.';
+  return `${stopped(run, trials, otherModel)}${blocker(ctx.view)}
     <div class="run-acts"><button type="button" class="run" data-act="goOn"${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>
     ${changedNote(ctx, run)}${progress(run, trials)}`;
 }
@@ -167,6 +173,18 @@ async function drive(ctx, work) {
   ctx.redraw();
 }
 
+export function keepClock(section, { run, elsewhere, again }) {
+  clearInterval(ticker);
+  clearTimeout(poller);
+  const clock = section.querySelector("[data-elapsed]");
+  if (clock && run) {
+    ticker = setInterval(() => {
+      if (clock.isConnected) clock.textContent = duration(elapsedOf(run));
+    }, 1000);
+  }
+  if (elsewhere) poller = setTimeout(again, POLL);
+}
+
 export default {
   started: () => false,
   missing: () => [],
@@ -175,22 +193,15 @@ export default {
     await refresh(ctx.view, ctx.project.id);
   },
   draw: (ctx) => `<h2>Chạy thật</h2>${ctx.status(KEY)}${body(ctx)}`,
-  drawn(ctx, section) {
-    clearInterval(ticker);
-    clearTimeout(poller);
-    const clock = section.querySelector("[data-elapsed]");
-    if (clock) {
-      ticker = setInterval(() => {
-        if (clock.isConnected && ctx.view.found) clock.textContent = duration(elapsedOf(ctx.view.found.run));
-      }, 1000);
-    }
-    if (ctx.view.active === "elsewhere") {
-      poller = setTimeout(async () => {
+  drawn: (ctx, section) =>
+    keepClock(section, {
+      run: ctx.view.found?.run,
+      elsewhere: ctx.view.active === "elsewhere",
+      again: async () => {
         await refresh(ctx.view, ctx.project.id);
         ctx.redraw();
-      }, POLL);
-    }
-  },
+      },
+    }),
   actions: {
     start: (ctx) =>
       drive(ctx, async (signal, say) => {

@@ -12,7 +12,7 @@ export const MODELS = {
 const SCRIPT_FILE =
   /\.(py|pyc|sh|bash|zsh|fish|js|mjs|cjs|jsx|ts|tsx|ps1|psm1|bat|cmd|rb|pl|php|lua|go|rs|java|jar|cs|c|cpp|swift|kt|r|vbs|exe|dll|so|bin|ipynb)$/i;
 const SCRIPT_FOLDER = /(^|\/)scripts\//i;
-const REFUSED = {
+export const REFUSED = {
   script: "Skill này cần chạy chương trình. Trang chỉ chấm được skill làm việc bằng chữ.",
   external: "Skill này cần gọi một hệ thống khác. Trang không gọi được hệ thống nào.",
   multi_turn: "Skill này cần trò chuyện nhiều lượt. Trang chỉ chạy một câu hỏi và một câu trả lời.",
@@ -130,6 +130,8 @@ export async function classifySkill(skill, { signal } = {}) {
   return answer;
 }
 
+export const refusalLine = (answer) => `${REFUSED[answer.kind]} Câu trong skill: "${plain(answer.quote)}"`;
+
 const slotOf = ({ project, view }) => (project.skills.length ? (view.open ?? null) : "a");
 
 function forget(view) {
@@ -176,12 +178,12 @@ async function submit(ctx) {
   const answer = await ctx.task("read", "AI đang đọc skill", (signal) => classifySkill(skill, { signal }));
   if (answer === undefined) return;
   if (!answer.refused) return apply(ctx, slot, skill, answer.kind);
-  if (answer.proven) return refuse(ctx, `${REFUSED[answer.kind]} Câu trong skill: "${plain(answer.quote)}"`);
+  if (answer.proven) return refuse(ctx, refusalLine(answer));
   view.doubt = { skill, kind: answer.kind };
   ctx.redraw();
 }
 
-function withBlanks(text, fields) {
+export function withBlanks(text, fields) {
   const clean = normalise(text);
   const front = FRONT.exec(clean);
   const blank = (name) => `${name}: `;
@@ -205,15 +207,13 @@ async function textOf(file) {
 
 const depth = (path) => path.split("/").length;
 
-async function picked(ctx, chosen) {
-  const { view } = ctx;
-  forget(view);
+export async function readSkillFiles(chosen) {
   const all = chosen.map((file) => ({ file, path: file.webkitRelativePath || file.name }));
   const named = all.filter((one) => /(^|\/)skill\.md$/i.test(one.path)).sort((a, b) => depth(a.path) - depth(b.path));
   const main = named[0] ?? (all.length === 1 && /\.(md|txt)$/i.test(all[0].path) ? all[0] : null);
-  if (!main) return refuse(ctx, "Không thấy file SKILL.md. Hãy chọn thư mục hoặc các file có SKILL.md.");
+  if (!main) return { problem: "Không thấy file SKILL.md. Hãy chọn thư mục hoặc các file có SKILL.md." };
   if (named[1] && depth(named[1].path) === depth(main.path))
-    return refuse(ctx, "Có nhiều file SKILL.md. Hãy chọn thư mục của một skill.");
+    return { problem: "Có nhiều file SKILL.md. Hãy chọn thư mục của một skill." };
   const root = main.path.slice(0, main.path.lastIndexOf("/") + 1);
   const left = [];
   const inside = [];
@@ -224,25 +224,33 @@ async function picked(ctx, chosen) {
     else inside.push({ file: one.file, path: one.path.slice(root.length) });
   }
   const scripts = scriptsIn(inside.map((one) => one.path));
-  if (scripts.length) return refuse(ctx, checkSkill({ files: [] }, scripts).text);
+  if (scripts.length) return { problem: checkSkill({ files: [] }, scripts).text };
   const head = await textOf(main.file);
-  if (head.large) return refuse(ctx, tooLarge(head.large).text);
-  if (head.why) return refuse(ctx, `SKILL.md ${head.why}. Hãy lưu file dạng UTF-8 rồi chọn lại.`);
+  if (head.large) return { problem: tooLarge(head.large).text };
+  if (head.why) return { problem: `SKILL.md ${head.why}. Hãy lưu file dạng UTF-8 rồi chọn lại.` };
   const files = [];
   for (const one of inside.sort((a, b) => a.path.localeCompare(b.path))) {
     const read = await textOf(one.file);
-    if (read.large) return refuse(ctx, tooLarge(read.large).text);
+    if (read.large) return { problem: tooLarge(read.large).text };
     if (read.why) left.push({ path: one.path, why: read.why });
     else files.push({ path: one.path, text: read.text });
   }
-  view.draft = head.text;
-  view.files = files;
-  view.left = left;
+  return { text: head.text, files, left };
+}
+
+async function picked(ctx, chosen) {
+  const { view } = ctx;
+  forget(view);
+  const found = await readSkillFiles(chosen);
+  if (found.problem) return refuse(ctx, found.problem);
+  view.draft = found.text;
+  view.files = found.files;
+  view.left = found.left;
   ctx.redraw();
   await submit(ctx);
 }
 
-function skippedLine(left = []) {
+export function skippedLine(left = []) {
   if (!left.length) return "";
   const reasons = Map.groupBy(left, (one) => one.why);
   const parts = [...reasons].map(([why, list]) => `${shortList(list.map((one) => one.path))} (${why})`);
