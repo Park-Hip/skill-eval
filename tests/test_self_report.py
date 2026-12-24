@@ -396,7 +396,7 @@ def test_old_and_new_of_a_skill_are_drawn_with_their_own_names(mentor):
     run = copy.deepcopy(small(two_skills=True, kind="fix", id="lan-sua"))
     trials = [one | {"run": "lan-sua"} for one in cells(a=[but(MUST), FINE], b=[FINE, FINE])]
     page = show(mentor, run, trials, f"{PLACE}-r-lan-sua")
-    expect(page.locator(".bc-head h2")).to_contain_text("Bản mới tốt hơn Bản cũ")
+    expect(page.locator(".bc-head h2")).to_contain_text("Bản mới tốt hơn bản cũ")
     expect(page.locator(".bc-card h3")).to_have_text(["Bản cũ", "Bản mới"])
 
 

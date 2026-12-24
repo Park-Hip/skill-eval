@@ -145,6 +145,9 @@ function contextFor(project, page, index, rest) {
     part: page.part ?? null,
     rest,
     view: views.get(key),
+    get isShown() {
+      return shown?.project === project && shown.page === page;
+    },
     get canAsk() {
       return Boolean(canAsk);
     },

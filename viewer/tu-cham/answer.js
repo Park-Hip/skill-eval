@@ -34,7 +34,8 @@ export function labelsOf(run, names) {
   const full = (way) =>
     names?.[way] ?? (way === "none" ? "Không skill" : (run.frozen.skills.find((one) => one.id === way)?.name ?? short(way)));
   const both = (way) => (short(way) === full(way) || way === "none" ? short(way) : `${short(way)} · ${full(way)}`);
-  return { two, short, full, both };
+  const inside = (way) => (names?.[way] || way === "none" ? short(way).charAt(0).toLowerCase() + short(way).slice(1) : short(way));
+  return { two, short, full, both, inside };
 }
 
 export const resultIcon = (result) => icon(RESULT[result][0]);

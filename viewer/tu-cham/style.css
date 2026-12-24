@@ -1691,3 +1691,183 @@
 .self q {
   quotes: "\"" "\"";
 }
+.fix {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 2px solid var(--ink);
+}
+.fix > * + * {
+  margin-top: 12px;
+}
+.fix-older-note {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--y2);
+}
+.fix-extra {
+  padding-inline: 18px;
+}
+.fix-extra p + p {
+  margin-top: 6px;
+}
+.fix-editor > * + * {
+  margin-top: 16px;
+}
+.fix-which {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fix-which legend,
+.fix-from label,
+.fix-label {
+  display: block;
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.fix-from select {
+  width: min(520px, 100%);
+}
+.fix-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.fix-main > * + * {
+  margin-top: 8px;
+}
+.fix-main textarea {
+  display: block;
+  width: 100%;
+  min-height: 360px;
+  resize: vertical;
+}
+.fix-side h3 {
+  font-size: 14px;
+}
+.fix-side ol {
+  list-style: none;
+}
+.fix-mistake {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.fix-mistake.bad {
+  padding-left: 10px;
+  border-left: 4px solid var(--red);
+}
+.fix-mistake h4 {
+  margin: 2px 0;
+  font-size: 15px;
+}
+.fix-mistake p + p {
+  margin-top: 4px;
+}
+.fix-hint {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--rail);
+  font-size: 14px;
+}
+.fix-side .inside {
+  padding-inline: 0;
+}
+.fix h3 {
+  margin-bottom: 6px;
+}
+#fix-changes h4 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+.fix-diff {
+  max-height: 420px;
+  margin-top: 6px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13.5px;
+}
+.fix-line {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  padding: 1px 8px 1px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fix-line.add {
+  background: var(--ok2);
+}
+.fix-line.del {
+  background: var(--red2);
+}
+.fix-line ins {
+  text-decoration: none;
+}
+.fix-line.del del {
+  text-decoration-color: var(--red);
+}
+.fix-sign {
+  text-align: center;
+  font-weight: 700;
+}
+.fix-diff summary {
+  padding: 4px 8px 4px 22px;
+  background: var(--rail);
+  color: var(--soft);
+  cursor: pointer;
+}
+.fix-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fix-go > * + * {
+  margin-top: 8px;
+}
+.fix-go .run-flag {
+  margin-bottom: 8px;
+}
+.fix-same-note {
+  color: var(--am);
+  font-weight: 600;
+}
+.fix-history {
+  padding-top: 16px;
+}
+.fix-runs li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.fix-runs li[aria-current] {
+  padding-left: 12px;
+  border-left: 4px solid var(--y);
+}
+.fix-run-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.fix-history h2 {
+  margin-bottom: 8px;
+}
+.fix-history .inside {
+  padding-inline: 0;
+}
+@media (max-width: 1100px) {
+  .fix-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

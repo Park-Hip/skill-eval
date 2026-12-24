@@ -1,6 +1,7 @@
 import { ASKING_MODEL, askJson } from "./ask.js";
 import { KIND, address, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
 import { empty } from "./frame.js";
+import { fixWords, olderNote, shownRun, worseFirst } from "./history.js";
 import { SUGGESTION, suggestionPrompt } from "./report-prompt.js";
 import { sameModel } from "./run.js";
 import { scoreRun } from "./score.js";
@@ -35,7 +36,12 @@ const PART_OF_PLACE = { loi: 2, luoi: 2, tinh: 3, moc: 4, lop: 5, tin: 6 };
 const STILL_POSSIBLE = ["declined", "rate_limited"];
 
 export function optionsFor(run) {
-  return run.kind === "fix" ? { names: { a: "Bản cũ", b: "Bản mới" } } : {};
+  if (run.kind !== "fix") return {};
+  return {
+    names: { a: "Bản cũ", b: "Bản mới" },
+    order: worseFirst,
+    extra: fixWords,
+  };
 }
 
 function modelOf({ run, trials, names, order, extra }) {
@@ -45,7 +51,8 @@ function modelOf({ run, trials, names, order, extra }) {
   const right = report.comparison?.right ?? null;
   const columns = [...new Set([left, right, ...report.order].filter(Boolean))];
   const skills = columns.filter((way) => way !== "none");
-  const model = { run, trials, report, labels, left, right, columns, skills, extra, order: order?.(report) ?? report.weakest };
+  const words = typeof extra === "function" ? extra(report) : extra;
+  const model = { run, trials, report, labels, left, right, columns, skills, extra: words, order: order?.(report) ?? report.weakest };
   model.complete = columns.every((way) => report.ways[way].complete);
   return model;
 }
@@ -77,7 +84,7 @@ function against(model, overall) {
   const { labels, report, left, right } = model;
   const { code, winner, by } = overall;
   const loser = winner === left ? right : left;
-  const name = (way) => (way === "none" ? "không dùng skill" : labels.two ? labels.short(way) : "có skill");
+  const name = (way) => (way === "none" ? "không dùng skill" : labels.two ? labels.inside(way) : "có skill");
   if (code === "incomplete") return ["Chưa so được", "vì còn cách chạy chưa đủ lượt"];
   if (code === "neither") {
     return [labels.two ? "Không nên dùng skill nào" : "Cả hai đều phạm điều cấm", `vì cả ${name(left)} và ${name(right)} đều có lượt phạm điều cấm`];
@@ -95,13 +102,14 @@ function nextStep(model, way) {
   const { report, labels } = model;
   const summary = report.ways[way];
   const first = report.errors[way][0];
-  const whose = labels.two ? ` của ${labels.short(way)}` : "";
+  const whose = labels.two ? ` của ${labels.inside(way)}` : "";
   const start = first ? ` Bắt đầu từ lỗi "${first.name}".` : "";
   if (summary.conclusion === "do_not_use") return `Chưa đưa vào dùng. Sửa lỗi phạm điều cấm${whose} ở mục 2, rồi chạy lại.${start}`;
   if (summary.conclusion === "fix") return `Sửa các lỗi${whose} ở mục 2, rồi chạy lại.${start}`;
-  if (!summary.complete) return "Chạy tiếp ở bước 5 cho đủ lượt, rồi đọc lại báo cáo.";
+  const where = model.run.kind === "fix" ? "ở cuối trang" : "ở bước 5";
+  if (!summary.complete) return `Chạy tiếp ${where} cho đủ lượt, rồi đọc lại báo cáo.`;
   if (summary.conclusion === "inconclusive") return "Mở các câu trả lời còn chưa rõ ở mục 6 để tự xét.";
-  return `Không có lỗi bắt buộc phải sửa. Có thể dùng ${labels.two ? labels.short(way) : "skill"} trong phạm vi đã thử.`;
+  return `Không có lỗi bắt buộc phải sửa. Có thể dùng ${labels.two ? labels.inside(way) : "skill"} trong phạm vi đã thử.`;
 }
 
 function verdictOf(model) {
@@ -385,7 +393,7 @@ function mistake(model, way, error) {
 
 function grid(model, section) {
   const { labels, left, right } = model;
-  const heading = right ? `${labels.short(left)} so với ${labels.two ? labels.short(right) : lower(labels.short(right))}` : "";
+  const heading = right ? `${labels.short(left)} so với ${labels.inside(right)}` : "";
   const value = (row, one) =>
     `<span class="bc-cell" data-way="${one.way}"><i>${esc(labels.short(one.way))}</i>${linked(model, one.text, one.trial, row.place, `${row.label}, ${labels.short(one.way)}`)}${one.flag ? `<small class="bc-flag">${one.flag}</small>` : ""}</span>`;
   const line = (row, kind = "") =>
@@ -453,7 +461,7 @@ function page(ctx, model, at) {
   const sections = sectionsOf(model);
   const flag = unfinished(model);
   const bad = model.skills.some((way) => model.report.ways[way].broken);
-  const extra = model.extra ? `<p class="bc-extra">${esc(model.extra)}</p>` : "";
+  const extra = model.extra ? `<div class="bc-extra fix-extra">${model.extra.split("\n").map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : "";
   const top = `<section class="bc-top" id="bc-tong">${flag ? `<p class="flag">${esc(flag)}</p>` : ""}
     <div class="bc-head ${bad ? "h" : verdict.shape}"><h2>${icon(bad ? "h" : verdict.shape, true)}<span>${esc(verdict.head)}</span></h2>${verdict.lines.map((line) => `<p>${esc(line)}</p>`).join("")}<p class="bc-next"><b>Việc cần làm:</b> ${esc(verdict.next)}</p></div>${extra}
     <ul class="bc-cards">${cardsOf(model).map((one) => card(model, one)).join("")}</ul></section>`;
@@ -533,6 +541,11 @@ export function reportText(data) {
   ]
     .filter((line) => line !== null)
     .join("\n");
+}
+
+export function headline(run, trials) {
+  const model = modelOf({ run, trials, ...optionsFor(run) });
+  return model.complete ? verdictOf(model).head : null;
 }
 
 export function drawReport(ctx, data) {
@@ -638,7 +651,8 @@ export default {
   async load(ctx) {
     const at = readAddress(ctx.rest);
     const runs = await store.listRuns(ctx.project.id);
-    const run = at.run ? runs.find((one) => one.id === at.run) : runs.filter((one) => one.kind === "full").at(-1);
+    const run = shownRun(runs, at.run);
+    ctx.view.runs = runs;
     if (run?.kind === "full" && run.finished_at && ctx.project.read !== run.id) {
       ctx.project.read = run.id;
       ctx.save();
@@ -656,7 +670,8 @@ export default {
   draw(ctx) {
     const { run, trials } = ctx.view;
     if (!run) return empty("Chưa có lần chạy nào.");
-    return drawReport(ctx, { run, trials, ...optionsFor(run) });
+    const note = readAddress(ctx.rest).trial ? "" : olderNote(ctx.view.runs, run);
+    return note + drawReport(ctx, { run, trials, ...optionsFor(run) });
   },
   drawn: reportDrawn,
   actions: reportActions,
