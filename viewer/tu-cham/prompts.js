@@ -8,7 +8,6 @@ const FIELDS = {
   ending: "cách kết thúc đúng của tình huống này.",
 };
 
-
 const boxes = (pairs) =>
   pairs
     .filter(([, value]) => String(value ?? "").trim())

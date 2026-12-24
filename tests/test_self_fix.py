@@ -184,6 +184,7 @@ def test_from_a_report_with_a_mistake_to_old_against_new_with_36_fresh_trials(me
     result(page)
     expect(page.locator(".bc-head h2")).to_contain_text("Bản mới tốt hơn bản cũ")
     expect(page.locator(".bc-card h3")).to_have_text(["Bản cũ", "Bản mới"])
+    expect(page.locator(".fix-runs li").first).to_contain_text("So sánh bản cũ và bản mới")
     expect(page.locator(".fix-extra")).to_contain_text("1 tốt lên, 5 giữ nguyên, 0 xấu đi.")
     expect(page.locator(".fix-extra")).to_contain_text(SEEN)
     made = [one for one in calls(page) if one["kind"] == "text"]

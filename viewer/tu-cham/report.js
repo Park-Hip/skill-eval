@@ -9,7 +9,6 @@ import { scoreRun } from "./score.js";
 import { GROUPS } from "./steps/situations-prompt.js";
 import * as store from "./store.js";
 
-
 const TOP = 3;
 const CONCLUSION = {
   do_not_use: ["h", "Chưa nên dùng"],
@@ -67,7 +66,7 @@ function compared(model, row, unit, { fewer = false, needsAll = true } = {}) {
   return { text: `${model.labels.short(row.ahead)} ${fewer ? "ít hơn" : "hơn"} ${row.by} ${unit}`, ahead: row.ahead };
 }
 
-const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+export const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const conclusionWord = (model, way) => CONCLUSION[model.report.ways[way].conclusion][1];
 
@@ -384,7 +383,7 @@ function mistake(model, way, error) {
   const chips = error.trials.map(({ id }) => {
     const trial = model.report.trials[id];
     const title = model.report.situations.find((one) => one.id === trial.situation).title;
-    return answerChip(trial, `${title}, lượt ${trial.repeat}`, href(model, id, place), false);
+    return answerChip(trial, `${title}, lượt\u00a0${trial.repeat}`, href(model, id, place), false);
   });
   const answers = `<div class="bc-chips">${chips.slice(0, TOP).join("")}</div>${chips.length > TOP ? `<details id="bc-them-${way}-${error.criterion}"><summary class="small">Thêm ${chips.length - TOP} câu trả lời</summary><div class="bc-chips">${chips.slice(TOP).join("")}</div></details>` : ""}`;
   return `<li class="bc-mistake${error.forbidden ? " bad" : ""}" id="bc-${place}"><p class="tags">${tags}<span class="small soft">${error.count} lượt</span></p><h4>${esc(error.name)}</h4>${wrote}${why}${hint}${answers}</li>`;
