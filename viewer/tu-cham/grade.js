@@ -1,5 +1,6 @@
 import { askJson, halts } from "./ask.js";
 import { factPrompt, judgePrompt } from "./prompts.js";
+import { appliesTo, isBlank } from "./score.js";
 
 const BY_AI = ["fact", "judge"];
 const LINE_END = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/;
@@ -105,8 +106,7 @@ export function runCheck(check, text) {
 
 export function criteriaFor(project, situation, only) {
   const all = project.criteria.filter(
-    (one) =>
-      (!only || only.includes(one.id)) && (!one.endings?.length || one.endings.includes(situation.ending)),
+    (one) => (!only || only.includes(one.id)) && appliesTo(one, situation.ending),
   );
   return { all, ai: all.filter((one) => BY_AI.includes(one.grade_by)) };
 }
@@ -168,11 +168,12 @@ async function judged(project, situation, criterion, answer, signal) {
 export async function grade(project, situation, trial, only, { signal } = {}) {
   const { all } = criteriaFor(project, situation, only);
   const answer = gradedText(trial);
+  const blank = isBlank(trial);
   const marks = {};
   const errors = {};
   let stopped = null;
   const one = async (criterion) => {
-    if (!answer) marks[criterion.id] = found("unclear", "Không có câu trả lời để chấm.");
+    if (blank) marks[criterion.id] = found(criterion.kind === "forbidden" ? "pass" : "fail", "Không có câu trả lời.");
     else if (!BY_AI.includes(criterion.grade_by)) {
       const result = runCheck(criterion.check, answer);
       if (criterion.kind === "forbidden" && result.mark === "partial") result.mark = "fail";

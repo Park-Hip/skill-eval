@@ -12,8 +12,8 @@ export function shown(exact) {
 const sum = (list) => list.reduce((total, one) => total + one, 0);
 const mean = (list) => (list.length ? sum(list) / list.length : null);
 const percent = (part, whole) => shown(whole ? (part / whole) * 100 : null);
-const appliesTo = (one, ending) => !one.endings || one.endings.includes(ending);
-const isBlank = (trial) => !trial.answer?.trim() && !(trial.files ?? []).some((file) => file.text?.trim());
+export const appliesTo = (one, ending) => !one.endings || one.endings.includes(ending);
+export const isBlank = (trial) => !trial.answer?.trim() && !(trial.files ?? []).some((file) => file.text?.trim());
 
 function markOf(criterion, trial, noAnswer, unclear) {
   if (unclear.includes(criterion.id)) return { mark: "unclear" };

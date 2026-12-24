@@ -32,7 +32,7 @@ def criterion(name, grade_by="judge", kind="required", partial=None, **more):
         "levels": {"pass": f"Đạt {name}", "partial": partial, "fail": f"Trượt {name}"},
         "check": None,
         "sees": [],
-        "endings": [],
+        "endings": ["K1"],
     } | more
 
 
@@ -191,6 +191,7 @@ def test_each_criterion_graded_by_ai_is_one_call_with_no_memory(load):
         criterion("T3", kind="nice"),
         checked("T4", "questions_between", [1, 3]),
         criterion("T5", endings=["K2"]),
+        criterion("T6", endings=[]),
     ]
     result = grade(page, criteria)
     assert marks_of(result) == {"T1": "pass", "T2": "pass", "T3": "pass", "T4": "pass"}
@@ -257,8 +258,11 @@ def test_files_are_graded_after_the_answer_and_nothing_is_not_graded(load):
     assert '"answer": "Tệp: cau-hoi.md\\nNội dung trong tệp."' in calls(page)[0]["prompt"]
     both = page.evaluate("(one) => g.gradedText(one)", trial("Xong.", files))
     assert both == "Xong.\n\nTệp: cau-hoi.md\nNội dung trong tệp."
-    empty = grade(page, [criterion("T1"), checked("T2", "contains_none", ["x"], "forbidden")], trial("  "))
-    assert marks_of(empty) == {"T1": "unclear", "T2": "unclear"}
+    criteria = [criterion("T1"), checked("T2", "contains_none", ["x"]), criterion("T3", "fact", "forbidden")]
+    for nothing in (trial("  "), trial("", [{"path": "cau-hoi.md", "text": " "}])):
+        empty = grade(page, criteria, nothing)
+        assert marks_of(empty) == {"T1": "fail", "T2": "fail", "T3": "pass"}
+        assert {one["said"] for one in empty["marks"].values()} == {"Không có câu trả lời."}
     assert len(calls(page)) == 1
 
 
