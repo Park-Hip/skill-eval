@@ -8,6 +8,7 @@ export const REPEATS = 3;
 const WORKERS = 2;
 const FAILURES = 3;
 const DONE = new Set(["graded", "failed"]);
+const PASSING = new Set(["upstream_error", "invalid_json", "transform_error", "queue_overflow"]);
 const KINDS = {
   pilot: { use: "tune", ways: () => ["a", "none"], repeats: 1 },
   full: { use: "conclude", ways: (project) => waysOf(project), repeats: REPEATS },
@@ -28,6 +29,9 @@ const no = (say) => ({ say });
 
 export const waysOf = (project) => [...project.skills.map((skill) => skill.id), "none"];
 export const isDone = (trial) => DONE.has(trial.state);
+const faulty = (one) => PASSING.has(one.error);
+export const faultsOf = (trials) => trials.filter((trial) => faulty(trial) || Object.values(trial.marks).some(faulty));
+const sameModel = (applied, wanted) => applied === wanted || applied.startsWith(`${wanted}-`);
 
 export function plan(situations, ways, repeats) {
   const ids = situations.map((one) => one.id ?? one);
@@ -151,7 +155,7 @@ export async function startRun(project, options = {}) {
   return run;
 }
 
-async function drive(run, trials, signal, say) {
+async function drive(run, trials, signal, say, again) {
   const { frozen } = run;
   const session = sessions.get(run.project);
   let reason = null;
@@ -191,7 +195,7 @@ async function drive(run, trials, signal, say) {
       return;
     }
     if (signal.aborted) return;
-    if (result.model && result.model !== frozen.model) {
+    if (result.model && !sameModel(result.model, frozen.model)) {
       reason ??= "model";
       run.stopped_model = result.model;
       return;
@@ -204,10 +208,10 @@ async function drive(run, trials, signal, say) {
     const wanted = criteriaFor(frozen, situation).all.filter((one) => !trial.marks[one.id]);
     await Promise.all(
       wanted.map(async ({ id }) => {
-        const { marks, stopped } = await grade(frozen, situation, trial, [id], { signal });
+        const { marks, errors, stopped } = await grade(frozen, situation, trial, [id], { signal });
         if (stopped && stopped !== "cancelled") reason ??= stopped;
         if (!marks[id] || signal.aborted) return;
-        trial.marks[id] = marks[id];
+        trial.marks[id] = errors[id] ? { ...marks[id], error: errors[id] } : marks[id];
         await keep(trial);
       }),
     );
@@ -217,12 +221,16 @@ async function drive(run, trials, signal, say) {
     await finished(trial);
   }
 
-  if (run.stopped === "failures") {
-    for (const trial of trials.filter((one) => one.state === "failed")) {
-      Object.assign(trial, blank(run.id, trial));
-      await keep(trial);
+  const redone = run.stopped === "failures" ? trials.filter((one) => one.state === "failed") : again ? faultsOf(trials) : [];
+  for (const trial of redone) {
+    if (trial.state === "failed") Object.assign(trial, blank(run.id, trial));
+    else {
+      trial.state = "answered";
+      trial.marks = Object.fromEntries(Object.entries(trial.marks).filter(([, one]) => !faulty(one)));
     }
+    await keep(trial);
   }
+  run.finished_at = null;
   run.stopped = null;
   delete run.stopped_model;
   await keepRun();
@@ -246,7 +254,7 @@ async function drive(run, trials, signal, say) {
   await keepRun();
 }
 
-export async function continueRun(id, { signal = new AbortController().signal, say } = {}) {
+export async function continueRun(id, { signal = new AbortController().signal, say, again = false } = {}) {
   await ready();
   const found = await store.readRun(id);
   const { project } = found;
@@ -264,7 +272,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
     const { run, trials } = last;
     session.base = run.elapsed ?? 0;
     session.since = Date.now();
-    if (run.finished_at || signal.aborted) return;
+    if (signal.aborted || (run.finished_at && !(again && faultsOf(trials).length))) return;
     const stopped = new Promise((resolve) => {
       signal.addEventListener(
         "abort",
@@ -277,7 +285,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
         { once: true },
       );
     });
-    await Promise.race([drive(run, trials, signal, say), stopped]);
+    await Promise.race([drive(run, trials, signal, say, again), stopped]);
   };
   try {
     if (!navigator.locks) await work();

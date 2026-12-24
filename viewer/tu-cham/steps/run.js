@@ -10,6 +10,7 @@ import {
   continueRun,
   elapsedOf,
   estimate,
+  faultsOf,
   isDone,
   latestRun,
   onProgress,
@@ -134,10 +135,15 @@ function paused(ctx, { run, trials }) {
 }
 
 function finished(ctx, { run, trials }) {
-  const failed = trials.filter((trial) => trial.state === "failed").length;
-  const lost = failed ? `<p>${failed} lượt bị lỗi kỹ thuật nên không có kết quả.</p>` : "";
+  const faults = faultsOf(trials);
+  const refused = trials.filter((trial) => trial.state === "failed" && !faults.includes(trial)).length;
+  const lost = refused ? `<p>${refused} lượt không có kết quả vì Claude không trả lời được.</p>` : "";
+  const again = faults.length
+    ? `${flag(`<b>${faults.length} lượt thiếu kết quả vì lỗi kỹ thuật.</b>`, "Chạy lại chỉ làm phần bị lỗi, không hỏi lại câu đã chấm.")}${blocker(ctx.view)}
+      <div class="run-acts"><button type="button" class="run" data-act="again"${ctx.view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
+    : "";
   return `<div class="run-done">${icon("p")}<div><p><b>Đã chạy xong ${trials.length} lượt.</b></p>${lost}<p><a href="#tu-cham-buoc-6">Đọc kết luận ở bước 6</a></p></div></div>
-    ${changedNote(ctx, run)}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
+    ${again}${changedNote(ctx, run)}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
 }
 
 function body(ctx) {
@@ -192,5 +198,6 @@ export default {
         return continueRun(run.id, { signal, say });
       }),
     goOn: (ctx) => drive(ctx, (signal, say) => continueRun(ctx.view.found.run.id, { signal, say })),
+    again: (ctx) => drive(ctx, (signal, say) => continueRun(ctx.view.found.run.id, { signal, say, again: true })),
   },
 };

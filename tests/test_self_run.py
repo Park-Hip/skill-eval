@@ -292,10 +292,50 @@ def test_a_trial_that_fails_twice_is_left_failed_and_the_run_goes_on(mentor, pag
     opened(mentor, page, broken, answers(), *GRADES)
     start(page)
     done(page)
-    expect(page.locator(".run-done")).to_contain_text("1 lượt bị lỗi kỹ thuật nên không có kết quả.")
+    expect(page.locator(".run-flag")).to_contain_text("1 lượt thiếu kết quả vì lỗi kỹ thuật.")
     trials = stored(page)[0]["trials"]
     assert (trials[0]["state"], trials[0]["error"], trials[0]["calls"]) == ("failed", "upstream_error", 2)
     assert states(trials[1:]) == ["graded"] * 35
+
+
+def test_only_what_a_technical_fault_left_out_is_done_again(mentor, page):
+    broken = rule([ANSWER, "đám cưới", "Tên skill:"], error="upstream_error", times=2)
+    ungraded = rule([JUDGE, "Kết thúc đúng cách"], error="upstream_error", times=2)
+    opened(mentor, page, broken, ungraded, answers(), *GRADES)
+    start(page)
+    done(page)
+    expect(page.locator(".run-flag")).to_contain_text("2 lượt thiếu kết quả vì lỗi kỹ thuật.")
+    before = stored(page)[0]["trials"]
+    faulty = [one["id"] for one in before if any(mark.get("error") for mark in one["marks"].values())]
+    assert len(faulty) == 1
+    asked = len(calls(page))
+    page.get_by_role("button", name="Chạy lại phần lỗi").click()
+    expect(page.get_by_role("button", name="Chạy lại phần lỗi")).to_have_count(0)
+    done(page)
+    after = stored(page)[0]
+    assert after["run"]["finished_at"] and states(after["trials"]) == ["graded"] * 36
+    assert not [mark for one in after["trials"] for mark in one["marks"].values() if "error" in mark]
+    kept = [(old, new) for old, new in zip(before, after["trials"], strict=True) if old["id"] not in faulty]
+    assert all(old == new for old, new in kept[1:])
+    graded_by_ai = len([one for one in after["trials"][0]["marks"] if one not in ("T5", "T7")])
+    assert len(calls(page)) - asked == 1 + graded_by_ai + 1
+
+
+def test_a_refusal_is_not_asked_again(mentor, page):
+    opened(
+        mentor, page, rule([ANSWER, "đám cưới", "Tên skill:"], error="refused", times=1), answers(), *GRADES
+    )
+    start(page)
+    done(page)
+    expect(page.locator(".run-done")).to_contain_text("1 lượt không có kết quả vì Claude không trả lời được.")
+    expect(page.get_by_role("button", name="Chạy lại phần lỗi")).to_have_count(0)
+
+
+def test_a_dated_name_of_the_chosen_model_is_the_same_model(mentor, page):
+    opened(mentor, page, answers(model="claude-haiku-5-5-20261001"), *GRADES)
+    start(page)
+    done(page)
+    assert {trial["model"] for trial in stored(page)[0]["trials"]} == {"claude-haiku-5-5-20261001"}
 
 
 def test_three_failures_in_a_row_stop_the_run_and_going_on_tries_them_again(mentor, page):
