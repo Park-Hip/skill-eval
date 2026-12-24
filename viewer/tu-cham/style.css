@@ -121,7 +121,7 @@
   align-items: center;
   gap: 8px 16px;
   margin: 0 -32px;
-  padding: 12px max(32px, 100% - 876px) 12px 32px;
+  padding: 12px max(32px, 100% - 844px) 12px 32px;
   border-top: 1px solid var(--line);
   background: #fff;
 }

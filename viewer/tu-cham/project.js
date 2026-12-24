@@ -73,6 +73,16 @@ export function draftByAi(project, path, value) {
   project.written[path] = "ai";
 }
 
+const within = (project, path) => Object.keys(project.written).filter((one) => one === path || one.startsWith(`${path}.`));
+
+export const touchedByMentor = (project, path) => within(project, path).some((one) => project.written[one] !== "ai");
+
+export function removeItem(project, path, id) {
+  const list = valueAt(project, path);
+  list.splice(0, list.length, ...list.filter((one) => one.id !== id));
+  for (const one of within(project, `${path}.${id}`)) delete project.written[one];
+}
+
 export function nextId(list, prefix) {
   const used = list.map((one) => Number(one.id.slice(prefix.length)) || 0);
   return `${prefix}${Math.max(0, ...used) + 1}`;

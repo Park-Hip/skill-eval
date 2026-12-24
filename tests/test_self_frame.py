@@ -405,3 +405,34 @@ def test_the_steps_open_from_one_button_on_a_phone(mentor):
     nav(page).filter(has_text="Tình huống").click()
     expect(page.locator("h1")).to_have_text("Tình huống")
     expect(nav(page).first).to_be_hidden()
+
+
+def test_an_item_is_removed_with_the_record_of_who_wrote_it(mentor):
+    project = self_project.contract_approved()
+    project["written"] = {
+        "contract.requirements.Y1.text": "ai",
+        "contract.requirements.Y2.text": "ai_edited",
+        "contract.goal": "ai",
+    }
+    found = mentor().evaluate(
+        """async (project) => {
+          const p = await import(new URL("tu-cham/project.js", document.baseURI));
+          const paths = ["contract.requirements.Y1", "contract.requirements.Y2", "contract.goal", "contract"];
+          const touched = paths.map((path) => p.touchedByMentor(project, path));
+          p.removeItem(project, "contract.requirements", "Y2");
+          const left = project.contract.requirements.map((one) => one.id);
+          return { touched, left, written: project.written };
+        }""",
+        project,
+    )
+    assert found["touched"] == [False, True, False, True]
+    assert found["left"] == ["Y1", "Y3", "Y4", "Y5"]
+    assert found["written"] == {"contract.requirements.Y1.text": "ai", "contract.goal": "ai"}
+
+
+def test_the_bottom_button_ends_where_the_content_ends(mentor):
+    page = mentor("tu-cham-buoc-1", self_project.contract_approved())
+    ends = page.evaluate(
+        """[".step", ".bar .run"].map((one) => document.querySelector(one).getBoundingClientRect().right)"""
+    )
+    assert ends[0] == ends[1]
