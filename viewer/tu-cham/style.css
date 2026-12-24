@@ -279,3 +279,184 @@
   min-height: 46px;
   padding-inline: 18px;
 }
+.situations-why {
+  max-width: 78ch;
+  margin-bottom: 16px;
+}
+.situations-request {
+  margin: 0 0 16px;
+  padding: 12px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.situations-request legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.situations-request .field:first-of-type {
+  margin-top: 4px;
+}
+.situations-long {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--red);
+}
+.situations-long:empty {
+  display: none;
+}
+.situations-go {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.situations-go .run {
+  min-height: 40px;
+}
+.situations-hint {
+  margin-top: 8px;
+  text-align: right;
+}
+.situations-half {
+  margin: 24px 0 8px;
+}
+.situations-item,
+.situations-again {
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 16px;
+}
+.situations-item:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.situations-item > summary,
+.situations-again > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 2px 16px;
+  min-height: 56px;
+  padding: 10px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.situations-item > summary::-webkit-details-marker,
+.situations-again > summary::-webkit-details-marker {
+  display: none;
+}
+.situations-item > summary:hover,
+.situations-again > summary:hover {
+  background: var(--rail);
+}
+.situations-item > summary::after,
+.situations-again > summary::after {
+  content: "";
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  width: 8px;
+  height: 8px;
+  margin-bottom: 4px;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.situations-item[open] > summary::after,
+.situations-again[open] > summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+.situations-item > summary b,
+.situations-again > summary {
+  font-weight: 600;
+}
+.situations-item > summary b {
+  grid-column: 1;
+  grid-row: 1;
+}
+.situations-tags {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.situations-real {
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--y2);
+  color: var(--ink);
+}
+.situations-state {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.situations-state.situations-unread {
+  color: var(--am);
+  font-weight: 600;
+}
+.situations-state.situations-read {
+  color: var(--ok);
+}
+.situations-state.situations-broken {
+  color: var(--red);
+  font-weight: 600;
+}
+.situations-inside {
+  padding: 4px 4px 24px;
+}
+.situations-inside > .field,
+.situations-inside > .situations-levels {
+  margin-top: 16px;
+}
+.situations-inside select {
+  width: 100%;
+  min-height: 40px;
+}
+.situations-because {
+  margin-top: 6px;
+}
+.situations-fixed {
+  margin-top: 12px;
+}
+.situations-levels summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.situations-levels > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.situations-levels .field {
+  margin-top: 0;
+}
+.situations-again {
+  margin-top: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.situations-again > summary {
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+}
+.situations-again > div {
+  padding: 8px 4px 20px;
+}
+.situations-request textarea,
+.situations-inside textarea {
+  max-height: 40vh;
+}
+@media (max-width: 860px) {
+  .situations-go > * {
+    flex: 1 1 100%;
+  }
+  .situations-hint {
+    text-align: left;
+  }
+}

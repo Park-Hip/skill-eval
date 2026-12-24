@@ -239,6 +239,7 @@ def test_editing_the_contract_of_a_locked_project_asks_and_then_lapses_all_four(
 
 def test_editing_a_situation_lapses_only_the_situations_and_the_ruler(mentor):
     page = mentor("tu-cham-buoc-4", self_project.ruler_locked())
+    page.locator("[data-situation] > summary").first.click()
     page.get_by_label("Đáp án").first.press("End")
     page.keyboard.type("x")
     page.locator("dialog").get_by_role("button", name="Sửa").click()

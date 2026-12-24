@@ -362,6 +362,7 @@ def situations_approved(two_skills: bool = False) -> dict[str, Any]:
     project["situations"] = [
         dict(zip(keys, one, strict=True)) | {"complexity": _complexity(one[2])} for one in SITUATIONS
     ]
+    project["seen"] = [one["id"] for one in project["situations"]]
     project["approved"]["situations"] = STAMP
     return project
 
