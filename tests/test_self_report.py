@@ -28,8 +28,8 @@ def show(mentor, run, trials, place=PLACE):
 
 
 def small(two_skills=False, **more):
-    frozen = self_project.ruler_locked(two_skills)
-    frozen["situations"] = [one for one in frozen["situations"] if one["id"] in ("S4", "S5")]
+    frozen = self_project.situations_approved(two_skills)
+    frozen["situations"] = [one for one in frozen["situations"] if one["id"] in ("S1", "S2")]
     ways = ["a", "b"] if two_skills else ["a", "none"]
     return {
         "id": "lan-chay-mau",
@@ -39,6 +39,7 @@ def small(two_skills=False, **more):
         "finished_at": STAMP,
         "frozen": frozen,
         "ways": ways,
+        "situations": ["S1", "S2"],
         "repeats": 1,
         "suggestions": {},
     } | more
@@ -73,7 +74,7 @@ def cells(**ways):
     return [
         trial(situation, way, *failed[0], **failed[1])
         for way, per in ways.items()
-        for situation, failed in zip(("S4", "S5"), per, strict=True)
+        for situation, failed in zip(("S1", "S2"), per, strict=True)
     ]
 
 
@@ -228,7 +229,7 @@ def test_a_run_that_is_not_complete_says_so_and_shows_no_score(mentor):
 
 
 def test_a_project_without_a_run_says_there_is_none(mentor):
-    page = mentor(PLACE, self_project.ruler_locked())
+    page = mentor(PLACE, self_project.situations_approved())
     expect(page.locator(".step .empty")).to_have_text("Chưa có lần chạy nào.")
 
 
@@ -240,7 +241,7 @@ def test_a_report_once_read_stays_done_in_the_list_of_steps(mentor, saved):
     expect(status).to_have_text("Đã xong")
 
 
-def test_what_the_ai_wrote_and_where_it_agreed_are_counted_as_items(mentor):
+def test_the_last_part_says_nobody_checked_the_grader_and_counts_who_wrote_what(mentor):
     run = small()
     frozen = run["frozen"]
     frozen["written"] |= {
@@ -250,31 +251,16 @@ def test_what_the_ai_wrote_and_where_it_agreed_are_counted_as_items(mentor):
         "criteria.T1.name": "ai",
         "criteria.T1.levels.pass": "mentor",
         "criteria.T3.name": "ai_edited",
-        "situations.S4.title": "mentor",
-        "situations.S4.prompt": "mentor",
+        "situations.S1.title": "mentor",
+        "situations.S1.prompt": "mentor",
         "endings.K1.name": "ai",
     }
-    first, second = "S1/a/1", "S2/a/1"
-    frozen["pilot"] |= {
-        "mentor": {first: {"T1": "pass", "T3": "fail"}, second: {"T1": "unsure", "T3": "pass"}},
-        "ai_first": {
-            first: {"T1": {"mark": "pass"}, "T3": {"mark": "pass"}},
-            second: {"T3": {"mark": "fail"}},
-        },
-        "ai_now": {
-            first: {"T1": {"mark": "pass"}, "T3": {"mark": "fail"}},
-            second: {"T3": {"mark": "unclear"}},
-        },
-        "unclear": ["T4"],
-    }
     page = show(mentor, run, cells(a=[but(opened=False), FINE], none=[FINE, FINE]))
-    expect(page.locator("#bc-p6 > summary")).to_contain_text("Bạn và AI chấm khớp 2/3 chỗ")
+    expect(page.locator("#bc-p6 > summary")).to_contain_text("Chưa ai kiểm lại AI chấm")
     page.locator("#bc-p6 > summary").click()
     part = page.locator("#bc-p6")
-    expect(part).to_contain_text("Lần chấm đầu: khớp 1/3 chỗ.")
-    expect(part).to_contain_text("Sau khi sửa thước đo: khớp 2/3 chỗ.")
+    expect(part.locator(".bc-list").first).to_contain_text("hãy mở vài lượt và đọc lý do chấm")
     expect(part).to_contain_text("skill được mở 1/2 lượt")
-    expect(part).to_contain_text("Đủ điều đáp án đòi hỏi")
     expect(part).to_contain_text("Không có lựa chọn hợp lệ")
     counted = {
         one.locator("th").inner_text(): one.locator("td").all_inner_texts()
@@ -378,9 +364,9 @@ def test_an_address_is_read_back_as_it_was_made(mentor):
         """async () => {
           const answers = await import(new URL("tu-cham/answer.js", document.baseURI));
           const wheres = [
-            { trial: "S4/a/2", at: "loi-a-T3", run: "1b2c-9f" },
-            { trial: "S4/none/1", at: null, run: null },
-            { trial: null, at: "tinh-S4", run: "1b2c-9f" },
+            { trial: "S1/a/2", at: "loi-a-T3", run: "1b2c-9f" },
+            { trial: "S1/none/1", at: null, run: null },
+            { trial: null, at: "tinh-S1", run: "1b2c-9f" },
             { trial: null, at: null, run: null },
           ];
           const { address, readAddress } = answers;

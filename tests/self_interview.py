@@ -43,7 +43,7 @@ def _requirements(contract: str) -> list[dict[str, str]]:
 def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     pack, saved = _saved("pack"), _saved("run")
     metadata = saved["metadata"]
-    cases = sorted(pack["cases"], key=lambda case: case["used_for"] != "conclusion")
+    cases = [case for case in pack["cases"] if case["used_for"] == "conclusion"]
     situation_ids = {case["case_id"]: f"S{n}" for n, case in enumerate(cases, 1)}
     criterion_ids = {one["id"]: f"T{n}" for n, one in enumerate(pack["criteria"], 1)}
     applied = {trial["case_id"]: frozenset(trial["criteria"]) for trial in saved["trials"]}
@@ -95,7 +95,7 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     ]
     ways = {way["id"]: way for way in pack["ways"]}
     project = {
-        "version": 1,
+        "version": 2,
         "id": pack["id"],
         "name": pack["title"],
         "created_at": metadata["started_at"],
@@ -146,7 +146,6 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
                 "id": situation_ids[case["case_id"]],
                 "title": case["title"],
                 "group": case["group"],
-                "use": "conclude" if case["used_for"] == "conclusion" else "tune",
                 "prompt": case["prompt"],
                 "data": "\n\n".join(case["data"].values()),
                 "ending": ending_of[case["case_id"]],
@@ -156,8 +155,9 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
             for case in cases
         ],
         "written": {},
-        "approved": dict.fromkeys(("contract", "milestones", "situations", "ruler"), metadata["started_at"]),
-        "pilot": None,
+        "approved": dict.fromkeys(("contract", "milestones", "situations"), metadata["started_at"]),
+        "locked": metadata["run_id"],
+        "ran": metadata["run_id"],
     }
     run = {
         "id": metadata["run_id"],
@@ -167,6 +167,7 @@ def interview() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         "finished_at": metadata["finished_at"],
         "frozen": project,
         "ways": ["a", "b", "none"],
+        "situations": [one["id"] for one in project["situations"]],
         "repeats": pack["repeats"],
         "suggestions": {},
     }

@@ -96,53 +96,43 @@ def fill_two(page):
     box(page, 1, "prompt").fill(SECOND)
 
 
-def halves(project):
-    uses = [one["use"] for one in project["situations"]]
-    return uses.count("tune"), uses.count("conclude")
-
-
-def test_two_real_requests_become_nine_approved_situations(mentor):
+def test_two_real_requests_become_six_approved_situations(mentor):
     page = opened(mentor, ready(), rule(value=two_reals_reply()))
     expect(draft_button(page)).to_be_disabled()
     fill_two(page)
     page.reload()
     expect(box(page, 0, "prompt")).to_have_value(FIRST)
     draft_button(page).click()
-    expect(page.locator("[data-situation]")).to_have_count(9)
-    expect(page.locator(".situations-half")).to_have_text(["Để chỉnh thước đo (3)", "Để kết luận (6)"])
+    expect(page.locator("[data-situation]")).to_have_count(6)
     expect(page.locator(".situations-real")).to_have_count(2)
     expect(page.locator("#situations-requests")).not_to_have_attribute("open", "")
-    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 9 tình huống")
+    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 6 tình huống")
     expect(approve(page)).to_be_disabled()
 
     project = stored(page)
     situations = project["situations"]
-    assert [one["id"] for one in situations] == [f"S{n}" for n in range(1, 10)]
-    assert [one["use"] for one in situations] == ["tune"] * 3 + ["conclude"] * 6
-    assert {one["group"] for one in situations if one["use"] == "conclude"} == set(GROUPS)
+    assert [one["id"] for one in situations] == [f"S{n}" for n in range(1, 7)]
+    assert {one["group"] for one in situations} == set(GROUPS)
     reals = [one for one in situations if project["written"][f"situations.{one['id']}.prompt"] == "mentor"]
-    assert [(one["prompt"], one["data"], one["use"]) for one in reals] == [
-        (FIRST, FIRST_DATA, "conclude"),
-        (SECOND, "", "conclude"),
-    ]
+    assert [(one["prompt"], one["data"]) for one in reals] == [(FIRST, FIRST_DATA), (SECOND, "")]
     assert all(project["written"][f"situations.{one['id']}.answer"] == "ai" for one in situations)
     assert situations[0]["because"] == "Đặc tả đòi hỏi vậy."
     assert situations[0]["complexity"] == LEVELS
 
-    for number in range(1, 9):
+    for number in range(1, 6):
         unfold(page, f"S{number}")
     expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 1 tình huống")
     page.reload()
     expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 1 tình huống")
-    unfold(page, "S9")
+    unfold(page, "S6")
     approve(page).click()
     expect(page.locator(".bar-done")).to_contain_text("Đã duyệt ngày")
     project = stored(page)
     assert project["approved"]["situations"]
-    assert sorted(project["seen"]) == [f"S{n}" for n in range(1, 10)]
+    assert sorted(project["seen"]) == [f"S{n}" for n in range(1, 7)]
 
 
-def test_three_real_requests_still_give_three_and_six_with_two_of_them_concluding(mentor):
+def test_three_real_requests_are_all_kept_among_the_six(mentor):
     answer = reply(
         item(request=1),
         item(request=2),
@@ -154,16 +144,15 @@ def test_three_real_requests_still_give_three_and_six_with_two_of_them_concludin
     page.get_by_role("button", name="Thêm yêu cầu thứ ba").click()
     box(page, 2, "prompt").fill(THIRD)
     draft_button(page).click()
-    expect(page.locator("[data-situation]")).to_have_count(9)
+    expect(page.locator("[data-situation]")).to_have_count(6)
     project = stored(page)
-    assert halves(project) == (3, 6)
-    reals = {
-        one["prompt"]: one["use"]
+    reals = [
+        one["prompt"]
         for one in project["situations"]
         if project["written"][f"situations.{one['id']}.prompt"] == "mentor"
-    }
-    assert set(reals) == {FIRST, SECOND, THIRD}
-    assert sorted(reals.values()) == ["conclude", "conclude", "tune"]
+    ]
+    assert reals == [FIRST, SECOND, THIRD]
+    assert {one["group"] for one in project["situations"]} == set(GROUPS)
 
 
 def test_the_skill_never_reaches_the_prompt(mentor):
@@ -171,10 +160,10 @@ def test_the_skill_never_reaches_the_prompt(mentor):
     page = opened(mentor, ready(), rule(value=two_reals_reply(), times=1), rule(value=again))
     fill_two(page)
     draft_button(page).click()
-    expect(page.locator("[data-situation]")).to_have_count(9)
-    unfold(page, "S4")
-    card(page, "S4").get_by_role("button", name="Soạn lại tình huống này").click()
-    expect(card(page, "S4").locator("summary b")).to_have_text("Soạn lại")
+    expect(page.locator("[data-situation]")).to_have_count(6)
+    unfold(page, "S1")
+    card(page, "S1").get_by_role("button", name="Soạn lại tình huống này").click()
+    expect(card(page, "S1").locator("summary b")).to_have_text("Soạn lại")
     asked = calls(page)
     assert len(asked) == 2
     for call in asked:
@@ -188,7 +177,7 @@ def test_a_bad_answer_is_asked_again_only_for_what_is_missing(mentor):
     bad = reply(
         item(request=1),
         item(request=2, ending="K9"),
-        *[item(n) for n in range(1, 5)],
+        item(1),
         item(5, ending="K9"),
         item(6, prompt=SECOND),
         item(7, prompt="Câu hỏi 1", data="Dữ liệu 1"),
@@ -197,15 +186,15 @@ def test_a_bad_answer_is_asked_again_only_for_what_is_missing(mentor):
     page = opened(mentor, ready(), rule(value=bad, times=1), rule(value=good))
     fill_two(page)
     draft_button(page).click()
-    expect(page.locator("[data-situation]")).to_have_count(9)
+    expect(page.locator("[data-situation]")).to_have_count(6)
     first, second = [call["prompt"] for call in calls(page)]
-    assert "đúng 7 tình huống mới" in first
+    assert "đúng 4 tình huống mới" in first
     assert "đúng 3 tình huống mới" in second
     assert '"request": 2' in second
     assert '"request": 1' not in second
     assert "`violation`" in second and "`normal` (Thông thường)," not in second.split("## Mỗi tình huống")[0]
     project = stored(page)
-    assert len({one["prompt"] for one in project["situations"]}) == 9
+    assert len({one["prompt"] for one in project["situations"]}) == 6
 
 
 def test_an_answer_still_short_after_the_second_try_saves_nothing(mentor):
@@ -218,75 +207,54 @@ def test_an_answer_still_short_after_the_second_try_saves_nothing(mentor):
     expect(box(page, 1, "prompt")).to_have_value(SECOND)
 
 
-def test_redrafting_one_keeps_the_other_eight_and_asks_to_read_it_again(mentor):
+def test_redrafting_one_keeps_the_others_and_asks_to_read_it_again(mentor):
     again = reply(item(20, "missing", title="Bản mới"))
     page = opened(mentor, sample(), rule(value=again))
     before = stored(page)["situations"]
-    unfold(page, "S6")
-    card(page, "S6").get_by_label("Đáp án").fill("Tôi sửa đáp án.")
-    card(page, "S6").get_by_role("button", name="Soạn lại tình huống này").click()
+    unfold(page, "S3")
+    card(page, "S3").get_by_label("Đáp án").fill("Tôi sửa đáp án.")
+    card(page, "S3").get_by_role("button", name="Soạn lại tình huống này").click()
     page.locator("dialog").get_by_role("button", name="Thôi").click()
     assert calls(page) == []
-    card(page, "S6").get_by_role("button", name="Soạn lại tình huống này").click()
+    card(page, "S3").get_by_role("button", name="Soạn lại tình huống này").click()
     page.locator("dialog").get_by_role("button", name="Soạn lại").click()
-    expect(card(page, "S6").locator("summary b")).to_have_text("Bản mới")
-    expect(card(page, "S6")).not_to_have_attribute("open", "")
-    expect(card(page, "S6").locator(".situations-state")).to_have_text("Chưa mở")
+    expect(card(page, "S3").locator("summary b")).to_have_text("Bản mới")
+    expect(card(page, "S3")).not_to_have_attribute("open", "")
+    expect(card(page, "S3").locator(".situations-state")).to_have_text("Chưa mở")
     expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 1 tình huống")
     after = stored(page)
-    assert [one for one in after["situations"] if one["id"] != "S6"] == [
-        one for one in before if one["id"] != "S6"
+    assert [one for one in after["situations"] if one["id"] != "S3"] == [
+        one for one in before if one["id"] != "S3"
     ]
-    assert after["situations"][5]["answer"] == "Đáp án 20"
-    assert (after["situations"][5]["use"], after["written"]["situations.S6.answer"]) == ("conclude", "ai")
-
-
-def test_moving_to_the_other_half_takes_another_one_back(mentor):
-    page = opened(mentor, sample())
-    unfold(page, "S1")
-    card(page, "S1").get_by_label("Chuyển sang nhóm để kết luận, đổi chỗ với").select_option("S5")
-    expect(page.locator(".situations-half")).to_have_text(["Để chỉnh thước đo (3)", "Để kết luận (6)"])
-    uses = {one["id"]: one["use"] for one in stored(page)["situations"]}
-    assert (uses["S1"], uses["S5"]) == ("conclude", "tune")
-    assert list(uses.values()).count("tune") == 3
-
-
-def test_the_conclusion_half_keeps_two_real_requests(mentor):
-    project = sample()
-    project["written"] |= {f"situations.{one}.prompt": "mentor" for one in ("S4", "S5")}
-    page = opened(mentor, project)
-    unfold(page, "S4")
-    expect(card(page, "S4").locator("[data-swap]")).to_have_count(0)
-    expect(card(page, "S4")).to_contain_text("cần hai yêu cầu thật")
-    unfold(page, "S1")
-    expect(card(page, "S1").locator("[data-swap] option")).to_have_count(5)
+    assert after["situations"][2]["answer"] == "Đáp án 20"
+    assert after["written"]["situations.S3.answer"] == "ai"
 
 
 def test_a_lost_ending_or_answer_blocks_approval_and_names_the_situation(mentor):
     project = sample()
-    project["situations"][1]["ending"] = "K9"
-    project["situations"][3]["answer"] = " "
+    project["situations"][2]["ending"] = "K9"
+    project["situations"][0]["answer"] = " "
     page = opened(mentor, project)
     expect(approve(page)).to_be_disabled()
     expect(page.locator(".bar-note")).to_have_text(
-        'Còn thiếu: cách kết thúc đúng của tình huống "Chưa nói ngày nghỉ", '
-        'đáp án của tình huống "Nghỉ bốn ngày có bàn giao"'
+        'Còn thiếu: đáp án của tình huống "Nghỉ bốn ngày có bàn giao", '
+        'cách kết thúc đúng của tình huống "Thiếu lý do"'
     )
     expect(page.locator(".situations-broken")).to_have_count(2)
-    unfold(page, "S2")
-    card(page, "S2").get_by_label("Cách kết thúc đúng").select_option("K2")
-    unfold(page, "S4")
-    card(page, "S4").get_by_label("Đáp án").fill("Đơn bốn ngày.")
+    unfold(page, "S3")
+    card(page, "S3").get_by_label("Cách kết thúc đúng").select_option("K2")
+    unfold(page, "S1")
+    card(page, "S1").get_by_label("Đáp án").fill("Đơn bốn ngày.")
     expect(approve(page)).to_be_enabled()
 
 
 def test_missing_groups_are_named_and_do_not_block(mentor):
     page = opened(mentor, sample())
-    expect(page.locator(".flag").filter(has_text="Nhóm để kết luận")).to_have_count(0)
-    unfold(page, "S8")
-    card(page, "S8").get_by_label("Nhóm", exact=True).select_option("normal")
-    expect(page.locator(".flag").filter(has_text="Nhóm để kết luận")).to_contain_text(
-        "chưa có: không có lựa chọn hợp lệ."
+    expect(page.locator(".flag").filter(has_text="Chưa có tình huống thuộc nhóm")).to_have_count(0)
+    unfold(page, "S5")
+    card(page, "S5").get_by_label("Nhóm", exact=True).select_option("normal")
+    expect(page.locator(".flag").filter(has_text="Chưa có tình huống thuộc nhóm")).to_contain_text(
+        "thuộc nhóm: không có lựa chọn hợp lệ."
     )
     expect(approve(page)).to_be_enabled()
 
@@ -322,6 +290,6 @@ def test_data_over_the_limit_is_refused_and_not_cut(mentor):
     card(page, "S1").get_by_label("Dữ liệu đi kèm").fill("b" * 30002)
     expect(card(page, "S1").locator(".situations-long")).to_contain_text("30.002 ký tự")
     expect(page.locator(".bar-note")).to_have_text(
-        'Còn thiếu: dữ liệu ngắn hơn cho tình huống "Xin nghỉ một ngày"'
+        'Còn thiếu: dữ liệu ngắn hơn cho tình huống "Nghỉ bốn ngày có bàn giao"'
     )
     assert len(stored(page)["situations"][0]["data"]) == 30002

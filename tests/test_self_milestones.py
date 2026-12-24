@@ -6,17 +6,6 @@ from playwright.sync_api import expect
 
 FRAME = "Bạn soạn khung đánh giá"
 CRITERIA = "Bạn soạn bộ tiêu chí"
-PILOT = """
-import { criterionEditor, editorChange, editorInput } from "./criteria.js";
-
-export default {
-  started: () => false,
-  missing: () => [],
-  draw: (ctx) => criterionEditor(ctx, "T7", { part: "ruler" }),
-  input: editorInput,
-  change: editorChange,
-};
-"""
 
 
 def made_milestone(name, endings):
@@ -226,32 +215,6 @@ def test_every_check_has_its_values_and_can_be_tried(mentor):
     expect(one.locator(".criteria-hint")).to_contain_text('"tốt" còn chung chung')
 
 
-def test_the_editor_of_one_criterion_serves_another_step_under_its_own_approval(mentor, page):
-    page.route(
-        re.compile(r"/tu-cham/steps/pilot\.js$"),
-        lambda route: route.fulfill(content_type="text/javascript; charset=utf-8", body=PILOT),
-    )
-    mentor("tu-cham-buoc-5", self_project.ruler_locked())
-    most = page.get_by_label("Nhiều nhất")
-    most.press("End")
-    page.keyboard.type("0")
-    page.locator("dialog").get_by_role("button", name="Thôi").click()
-    expect(most).to_have_value("180")
-
-    page.keyboard.type("0")
-    page.locator("dialog").get_by_role("button", name="Sửa").click()
-    expect(most).to_have_value("1800")
-    expect(page.locator("#side nav a").filter(has_text="Bằng chứng").locator("small")).to_have_text(
-        "Cần xem lại"
-    )
-    page.get_by_label("Trượt khi").fill("Lệch hơn nhiều")
-    project = stored(page)
-    assert project["criteria"][6]["check"]["value"] == [20, 1800]
-    assert project["criteria"][6]["levels"]["fail"] == "Lệch hơn nhiều"
-    approved = {part: bool(stamp) for part, stamp in project["approved"].items()}
-    assert approved == {"contract": True, "milestones": True, "situations": True, "ruler": False}
-
-
 def test_an_ending_that_goes_leaves_nothing_without_an_ending(mentor):
     page = mentor("tu-cham-buoc-3", self_project.milestones_approved())
     page.get_by_role("button", name="Bỏ cách kết thúc Soạn đơn hoàn chỉnh").click()
@@ -337,3 +300,24 @@ def test_one_milestone_and_its_criteria_read_on_a_phone(mentor):
           .filter((one) => one.getBoundingClientRect().right > innerWidth + 1).length"""
     )
     assert wide == 0
+
+
+def test_a_check_of_a_locked_project_asks_and_goes_back_when_refused(mentor):
+    page = mentor("tu-cham-buoc-3", self_project.locked())
+    most = opened(criterion(page, "Độ dài vừa phải")).get_by_label("Nhiều nhất")
+    most.press("End")
+    page.keyboard.type("0")
+    page.locator("dialog").get_by_role("button", name="Thôi").click()
+    expect(most).to_have_value("180")
+
+    page.keyboard.type("0")
+    page.locator("dialog").get_by_role("button", name="Sửa").click()
+    expect(most).to_have_value("1800")
+    expect(page.locator("#side nav a").filter(has_text="Bằng chứng").locator("small")).to_have_text(
+        "Cần xem lại"
+    )
+    project = stored(page)
+    assert project["criteria"][6]["check"]["value"] == [20, 1800]
+    approved = {part: bool(stamp) for part, stamp in project["approved"].items()}
+    assert approved == {"contract": True, "milestones": False, "situations": False}
+    assert project["locked"] is None

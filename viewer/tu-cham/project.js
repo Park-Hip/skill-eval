@@ -1,4 +1,6 @@
-export const PARTS = ["contract", "milestones", "situations", "ruler"];
+const VERSION = 2;
+export const PARTS = ["contract", "milestones", "situations"];
+export const RUN = "run";
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
 
 export const MODELS = {
@@ -24,7 +26,7 @@ const PART_OF = {
 export function emptyProject(name) {
   const now = new Date().toISOString();
   return {
-    version: 1,
+    version: VERSION,
     id: crypto.randomUUID(),
     name,
     created_at: now,
@@ -40,21 +42,41 @@ export function emptyProject(name) {
     criteria: [],
     situations: [],
     written: {},
-    approved: { contract: null, milestones: null, situations: null, ruler: null },
+    approved: { contract: null, milestones: null, situations: null },
     lapsed: {},
-    pilot: null,
+    locked: null,
+    ran: null,
   };
+}
+
+export function upgraded(project) {
+  if (project.version === VERSION) return project;
+  for (const { id } of project.situations.filter((one) => one.use === "tune")) removeItem(project, "situations", id);
+  for (const one of project.situations) delete one.use;
+  delete project.pilot;
+  delete project.approved.ruler;
+  delete project.lapsed?.ruler;
+  return Object.assign(project, { version: VERSION, locked: null, ran: null });
 }
 
 export const partOf = (path) => PART_OF[path.split(".")[0]] ?? null;
 
 export function markChanged(project, part) {
   if (!part) return;
-  for (const one of PARTS.slice(PARTS.indexOf(part))) {
+  const lapse = (one) => (project.lapsed = { ...project.lapsed, [one]: true });
+  for (const one of part === RUN ? [] : PARTS.slice(PARTS.indexOf(part))) {
     if (!project.approved[one]) continue;
     project.approved[one] = null;
-    project.lapsed = { ...project.lapsed, [one]: true };
+    lapse(one);
   }
+  if (!project.locked) return;
+  project.locked = null;
+  lapse(RUN);
+}
+
+export function lock(project, run) {
+  project.locked = run;
+  delete project.lapsed?.[RUN];
 }
 
 export function approve(project, part) {

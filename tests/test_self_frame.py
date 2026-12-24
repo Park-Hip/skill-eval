@@ -18,7 +18,7 @@ STAGES = (
     "contract_approved",
     "milestones_approved",
     "situations_approved",
-    "ruler_locked",
+    "locked",
 )
 GOAL = "Mục tiêu"
 STEP_WITH_AI = """
@@ -104,9 +104,8 @@ def test_every_reference_of_an_example_project_exists(stage, two_skills):
 
 
 def test_the_full_example_project_covers_what_the_rules_need():
-    project = self_project.ruler_locked()
-    uses = [one["use"] for one in project["situations"]]
-    assert (uses.count("tune"), uses.count("conclude")) == (3, 6)
+    project = self_project.situations_approved()
+    assert len(project["situations"]) == 6
     assert {one["group"] for one in project["situations"]} == {
         "normal",
         "boundary",
@@ -170,15 +169,15 @@ def test_a_project_is_reopened_renamed_and_deleted(mentor):
 
 
 def test_deleting_a_project_deletes_its_runs_and_trials(mentor):
-    page = mentor("tu-cham", self_project.ruler_locked())
+    page = mentor("tu-cham", self_project.situations_approved())
     ids = page.evaluate(
         """async () => {
           const store = await import(new URL("tu-cham/store.js", document.baseURI));
           const ids = [];
           for (const project of ["bai-cham-mau", "khac"]) {
             const run = await store.createRun({ project, kind: "full", ways: ["a", "none"], repeats: 3 });
-            await store.writeTrial({ id: "S4/a/1", run: run.id, state: "waiting" });
-            await store.writeTrial({ id: "S4/a/1", run: run.id, state: "graded" });
+            await store.writeTrial({ id: "S1/a/1", run: run.id, state: "waiting" });
+            await store.writeTrial({ id: "S1/a/1", run: run.id, state: "graded" });
             ids.push(run.id);
           }
           return ids;
@@ -209,13 +208,13 @@ def test_typed_words_stay_after_a_reload_at_once(mentor):
     expect(page.locator('[data-by="contract.goal"]')).to_have_text("AI soạn, bạn đã sửa")
 
 
-def test_editing_the_contract_of_a_locked_project_asks_and_then_lapses_all_four(mentor):
-    page = mentor("tu-cham-buoc-1", self_project.ruler_locked())
+def test_editing_the_contract_of_a_locked_project_asks_and_then_lapses_all_after_it(mentor):
+    page = mentor("tu-cham-buoc-1", self_project.locked())
     goal = page.get_by_label(GOAL)
     before = goal.input_value()
     goal.press("End")
     page.keyboard.type("x")
-    expect(page.locator("dialog")).to_contain_text("chấm thử và chạy lại")
+    expect(page.locator("dialog")).to_contain_text("phải chạy thật lại từ đầu")
     page.locator("dialog").get_by_role("button", name="Thôi").click()
     expect(page.locator("dialog")).to_have_count(0)
     expect(goal).to_have_value(before)
@@ -234,11 +233,11 @@ def test_editing_the_contract_of_a_locked_project_asks_and_then_lapses_all_four(
     [kept] = stored(page)
     assert set(kept["approved"].values()) == {None}
     assert kept["contract"]["goal"] == before + " Thêm."
-    assert (len(kept["milestones"]), len(kept["criteria"]), len(kept["situations"])) == (3, 8, 9)
+    assert (len(kept["milestones"]), len(kept["criteria"]), len(kept["situations"])) == (3, 8, 6)
 
 
-def test_editing_a_situation_lapses_only_the_situations_and_the_ruler(mentor):
-    page = mentor("tu-cham-buoc-4", self_project.ruler_locked())
+def test_editing_a_situation_lapses_only_the_situations_and_the_run(mentor):
+    page = mentor("tu-cham-buoc-4", self_project.locked())
     page.locator("[data-situation] > summary").first.click()
     page.get_by_label("Đáp án").first.press("End")
     page.keyboard.type("x")
@@ -262,7 +261,7 @@ def test_the_approve_button_says_what_is_missing(mentor):
 
 
 def test_approving_marks_the_step_and_offers_the_next(mentor):
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     project["approved"] = dict.fromkeys(project["approved"])
     page = mentor("tu-cham-buoc-1", project)
     expect(status(page, "Đặc tả")).to_have_text("Đang làm")
@@ -274,12 +273,14 @@ def test_approving_marks_the_step_and_offers_the_next(mentor):
     page.keyboard.press("Enter")
     expect(page.locator("h1")).to_have_text("Độ phức tạp")
     expect(status(page, "Độ phức tạp")).to_have_text("Đã xong")
-    for name in ("Duyệt milestone", "Duyệt tình huống", "Khóa thước đo"):
+    for name in ("Duyệt milestone", "Duyệt tình huống"):
         page.get_by_role("link", name="Sang bước sau").click()
         page.get_by_role("button", name=name).click()
-    expect(status(page, "Bằng chứng")).to_have_text("Đã duyệt")
+    expect(status(page, "Tình huống")).to_have_text("Đã duyệt")
     page.reload()
-    expect(page.locator(".bar-done")).to_contain_text("Đã khóa ngày")
+    expect(page.locator(".bar-done")).to_contain_text("Đã duyệt ngày")
+    page.get_by_role("link", name="Sang bước sau").click()
+    expect(page.locator("h1")).to_have_text("Bằng chứng và năm lớp")
 
 
 def test_every_step_has_its_own_address_and_back_works(mentor):
@@ -346,7 +347,7 @@ def step_with_ai(mentor):
         lambda route: route.fulfill(content_type="text/javascript; charset=utf-8", body=STEP_WITH_AI),
     )
     page.add_init_script("window.wait = 1000; window.failWith = null;")
-    mentor("tu-cham-buoc-2", self_project.ruler_locked())
+    mentor("tu-cham-buoc-2", self_project.locked())
     return page
 
 
@@ -384,7 +385,7 @@ def test_a_failed_ai_call_leaves_a_line_that_can_be_closed(step_with_ai):
 
 @pytest.mark.parametrize("width", [375, 768, 1440])
 def test_every_page_fits(mentor, width):
-    project = self_project.ruler_locked(two_skills=True)
+    project = self_project.situations_approved(two_skills=True)
     project["name"] = "Một bài chấm có tên rất dài để thử xuống dòng trên màn hình hẹp của điện thoại"
     page = mentor("tu-cham", project)
     page.set_viewport_size({"width": width, "height": 812})

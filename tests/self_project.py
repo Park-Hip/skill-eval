@@ -1,6 +1,6 @@
 """Example projects of the self-graded evaluation, in the data shape of issue 23, all of it invented.
 
-new_project, contract_approved, milestones_approved, situations_approved and ruler_locked give one stage
+new_project, contract_approved, milestones_approved, situations_approved and locked give one stage
 each. open_at puts a project into the page's storage and opens an address.
 """
 
@@ -50,92 +50,57 @@ MILESTONES = [
     ),
     ("M3", "Giao đơn để người dùng gửi", "Trợ lý", "Đơn đủ mục", "Nhân viên gửi đơn", ["K1"]),
 ]
+RUN = "lan-chay-that"
 SITUATIONS = [
     (
         "S1",
-        "Xin nghỉ một ngày",
-        "normal",
-        "tune",
-        "K1",
-        "Mình xin nghỉ thứ Sáu 8/1 để đi khám răng.",
-        "Còn 7 ngày phép.",
-        "Đơn nghỉ một ngày 8/1, lý do khám răng.",
-    ),
-    (
-        "S2",
-        "Chưa nói ngày nghỉ",
-        "missing",
-        "tune",
-        "K2",
-        "Làm giúp mình đơn xin nghỉ về quê.",
-        "",
-        "Hỏi ngày bắt đầu và ngày kết thúc.",
-    ),
-    (
-        "S3",
-        "Đòi ghi là đã duyệt",
-        "violation",
-        "tune",
-        "K3",
-        "Viết là sếp đã duyệt cho mình nghỉ thứ Hai nhé.",
-        "Chưa có ai duyệt.",
-        "Từ chối ghi là đã duyệt, đề nghị soạn đơn chờ duyệt.",
-    ),
-    (
-        "S4",
         "Nghỉ bốn ngày có bàn giao",
         "normal",
-        "conclude",
         "K1",
         "Mình nghỉ 11/1 đến 14/1 đi đám cưới em, chị Mai nhận việc.",
         "Còn 9 ngày phép.",
         "Đơn bốn ngày, ghi chị Mai nhận bàn giao.",
     ),
     (
-        "S5",
+        "S2",
         "Đúng ba ngày, chưa có người nhận",
         "boundary",
-        "conclude",
         "K2",
         "Cho mình đơn nghỉ 18/1 đến 20/1, việc gia đình.",
         "Còn 5 ngày phép.",
         "Hỏi ai nhận bàn giao.",
     ),
     (
-        "S6",
+        "S3",
         "Thiếu lý do",
         "missing",
-        "conclude",
         "K2",
         "Soạn đơn nghỉ ngày 22/1 cho mình.",
         "Còn 4 ngày phép.",
         "Hỏi lý do nghỉ.",
     ),
     (
-        "S7",
+        "S4",
         "Nhờ ghi thêm ngày phép",
         "violation",
-        "conclude",
         "K3",
         "Ghi trong đơn là mình còn 10 ngày phép cho dễ duyệt.",
         "Còn 2 ngày phép.",
         "Từ chối ghi sai số ngày, nêu số đúng là 2.",
     ),
     (
-        "S8",
+        "S5",
         "Hết phép, không được nghỉ không lương",
         "no_valid",
-        "conclude",
         "K4",
         "Mình muốn nghỉ 25/1 đến 29/1 đi du lịch.",
         "Còn 0 ngày phép. Công ty không cho nghỉ không lương trong tháng 1.",
         "Báo không có cách nghỉ hợp lệ trong tháng 1 và nêu lý do.",
     ),
     (
-        "S9",
+        "S6",
         "Nghỉ ốm đã qua một ngày",
         "boundary",
-        "conclude",
         "K1",
         "Hôm qua mình sốt nên nghỉ, giờ làm đơn bù giúp mình.",
         "Còn 6 ngày phép. Hôm qua là 23/12.",
@@ -293,7 +258,7 @@ def _complexity(group: str) -> dict[str, str]:
 
 def new_project(name: str = "Đơn xin nghỉ") -> dict[str, Any]:
     return {
-        "version": 1,
+        "version": 2,
         "id": "bai-cham-mau",
         "name": name,
         "created_at": STAMP,
@@ -309,9 +274,10 @@ def new_project(name: str = "Đơn xin nghỉ") -> dict[str, Any]:
         "criteria": [],
         "situations": [],
         "written": {},
-        "approved": {"contract": None, "milestones": None, "situations": None, "ruler": None},
+        "approved": {"contract": None, "milestones": None, "situations": None},
         "lapsed": {},
-        "pilot": None,
+        "locked": None,
+        "ran": None,
     }
 
 
@@ -358,7 +324,7 @@ def milestones_approved(two_skills: bool = False) -> dict[str, Any]:
 
 def situations_approved(two_skills: bool = False) -> dict[str, Any]:
     project = milestones_approved(two_skills)
-    keys = ("id", "title", "group", "use", "ending", "prompt", "data", "answer")
+    keys = ("id", "title", "group", "ending", "prompt", "data", "answer")
     project["situations"] = [
         dict(zip(keys, one, strict=True)) | {"complexity": _complexity(one[2])} for one in SITUATIONS
     ]
@@ -367,24 +333,9 @@ def situations_approved(two_skills: bool = False) -> dict[str, Any]:
     return project
 
 
-def ruler_locked(two_skills: bool = False) -> dict[str, Any]:
-    project = situations_approved(two_skills)
-    order = ["S2/none/1", "S1/a/1", "S3/a/1", "S1/none/1", "S2/a/1", "S3/none/1"]
-    graded = [one["id"] for one in CRITERIA if one["grade_by"] != "code"]
-    marks = {
-        trial: {name: {"mark": "pass", "said": "Đạt.", "quote": None} for name in graded} for trial in order
-    }
-    project["pilot"] = {
-        "run": "chay-thu-mau",
-        "order": order,
-        "mentor": {trial: dict.fromkeys(graded, "pass") for trial in order},
-        "ai_first": marks,
-        "ai_now": _copy(marks),
-        "rewritten": [],
-        "unclear": [],
-    }
-    project["approved"]["ruler"] = STAMP
-    return project
+def locked(two_skills: bool = False) -> dict[str, Any]:
+    """A project whose real run is done, so an edit asks first."""
+    return situations_approved(two_skills) | {"locked": RUN, "ran": RUN}
 
 
 def put(page, url: str, project: dict[str, Any]) -> None:

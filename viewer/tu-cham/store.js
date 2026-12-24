@@ -1,3 +1,5 @@
+import { upgraded } from "./project.js";
+
 const NAME = "skill-eval-tu-cham";
 const KEYS = { projects: ["id"], runs: ["id"], trials: ["run", "id"] };
 const INDEXED = { runs: "project" };
@@ -68,11 +70,15 @@ const list = (name, { index, range, matches = () => true } = {}) =>
 export const kept = () => opened(async () => Boolean(db));
 
 export async function listProjects() {
-  const found = await list("projects");
+  const found = (await list("projects")).map(upgraded);
   return found.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
-export const readProject = (id) => get("projects", id);
+export async function readProject(id) {
+  const found = await get("projects", id);
+  return found && upgraded(found);
+}
+
 export const writeProject = (project) => put("projects", project).then(() => announce(project.id));
 
 export async function deleteProject(id) {

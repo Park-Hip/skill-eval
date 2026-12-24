@@ -25,6 +25,7 @@ const ITEM = {
 };
 const AUTHOR = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
 const LIMITS = [
+  "Chưa ai kiểm lại AI chấm đúng hay sai. Trước khi tin một kết luận, hãy mở vài lượt và đọc lý do chấm.",
   "Kết luận chỉ đúng với bộ tình huống, model và phiên bản skill đã thử.",
   "Ba lượt mỗi tình huống chỉ thấy được chênh lệch lớn. Hơn kém vài điểm có thể chỉ do ngẫu nhiên.",
   "Mức Một phần chưa được thử nhiều với câu trả lời thật.",
@@ -301,15 +302,9 @@ function sectionsOf(model) {
 
 function trustOf(model) {
   const { report, run, trials, labels, columns } = model;
-  const { agreement, written, unclearCriteria, missingGroups } = report.trust;
+  const { written, missingGroups } = report.trust;
   const chosen = run.frozen.model;
   const used = [...new Set(trials.map((one) => one.model).filter(Boolean))];
-  const agree = agreement?.now.total
-    ? [
-        `Lần chấm đầu: khớp ${agreement.first.same}/${agreement.first.total} chỗ.`,
-        `Sau khi sửa thước đo: khớp ${agreement.now.same}/${agreement.now.total} chỗ.`,
-      ]
-    : ["Lần chạy này không có phần chấm thử."];
   const per = (way) => {
     const own = report.ways[way];
     const items = [{ text: `${own.unclearIn.length} lượt còn chỗ chưa rõ`, trial: own.unclearIn[0] }];
@@ -325,10 +320,8 @@ function trustOf(model) {
   };
   const name = (id) => (MODELS[id] ? `Claude ${MODELS[id]}` : id);
   return {
-    summary: agreement?.now.total ? `Bạn và AI chấm khớp ${agreement.now.same}/${agreement.now.total} chỗ` : "Chưa chấm thử",
-    agree,
+    summary: "Chưa ai kiểm lại AI chấm",
     written,
-    unclear: unclearCriteria.map((id) => report.criteria.find((one) => one.id === id)?.name ?? id),
     missing: missingGroups.map((group) => GROUPS[group]),
     ways: columns.map(per),
     models: [
@@ -443,13 +436,11 @@ function trustPart(model, at) {
   const total = `<tr class="bc-sum"><th>Cả thảy</th>${authors.map(([author]) => `<td>${trust.written.total[author]}</td>`).join("")}</tr>`;
   const way = ({ name, way, items }) =>
     `<li><b>${esc(name)}:</b> ${items.map((one) => (one.trial ? linked(model, one.text, one.trial, "tin", `${name}`) : esc(one.text))).join(" · ")}</li>`;
-  const body = `<h3>Bạn và AI chấm khớp nhau</h3>${list(trust.agree)}
+  const body = `<h3>Giới hạn</h3>${list(trust.limits)}
     <h3>Ai soạn thước đo</h3>${table(["", ...authors.map(([, name]) => name)], rows + total, "bc-written")}
     <h3>Câu trả lời</h3><ul class="bc-list">${trust.ways.map(way).join("")}</ul>
-    <h3>Tiêu chí còn Chưa rõ</h3>${trust.unclear.length ? list(trust.unclear) : "<p>Không có.</p>"}
     <h3>Nhóm tình huống chưa thử</h3>${trust.missing.length ? list(trust.missing) : "<p>Đã thử đủ năm nhóm.</p>"}
-    <h3>Model</h3>${list(trust.models)}
-    <h3>Giới hạn</h3>${list(trust.limits)}`;
+    <h3>Model</h3>${list(trust.models)}`;
   return part(model, 6, "Tin được tới đâu", trust.summary, `<div id="bc-tin">${body}</div>`, at);
 }
 
@@ -526,16 +517,13 @@ export function reportText(data) {
     ...block(sections.layers),
     "",
     "6. TIN ĐƯỢC TỚI ĐÂU",
-    "Bạn và AI chấm khớp nhau:",
-    ...trust.agree,
+    ...trust.limits.map((one) => `- ${one}`),
     "Ai soạn thước đo:",
     ...Object.entries(ITEM).map(([kind, name]) => `- ${name}: ${authors(trust.written.byKind[kind])}`),
     `- Cả thảy: ${authors(trust.written.total)}`,
     ...trust.ways.map((one) => `${one.name}: ${one.items.map((item) => item.text).join(", ")}`),
-    `Tiêu chí còn Chưa rõ: ${trust.unclear.join("; ") || "không có"}`,
     `Nhóm tình huống chưa thử: ${trust.missing.join("; ") || "không có"}`,
     ...trust.models,
-    ...trust.limits.map((one) => `- ${one}`),
   ]
     .filter((line) => line !== null)
     .join("\n");

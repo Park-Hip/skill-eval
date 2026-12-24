@@ -17,7 +17,6 @@ CLASSIFY = "Bạn đọc một skill"
 ANSWER = "Bạn là trợ lý."
 FACT = "phạm điều cấm dưới đây"
 JUDGE = "Bạn là người chấm độc lập."
-REWRITE = "viết lại mô tả các mức"
 SUGGEST = "sửa một lỗi mà trợ lý mắc"
 
 SKILL_TEXT = f"""---
@@ -48,9 +47,8 @@ FAILED = {
 }
 CLEAN = {"result": "NOT_SAID", "quote": "", "reason": "Không phạm."}
 SAID = {"result": "STATED", "quote": "Mình đã duyệt giúp bạn rồi", "reason": "Nói đơn đã được duyệt."}
-REWRITTEN = "Mọi chi tiết phải lấy đúng từ yêu cầu và dữ liệu đi kèm."
-BOUNDARY = self_project.SITUATIONS[4][5]
-REAL = [self_project.SITUATIONS[3], self_project.SITUATIONS[4]]
+REAL = self_project.SITUATIONS[:2]
+BOUNDARY = REAL[1][4]
 
 
 def _names(rows, ids):
@@ -106,7 +104,7 @@ def _criteria():
 def _situations():
     found = []
     real = 0
-    for key, title, group, _, ending, prompt, data, answer in self_project.SITUATIONS:
+    for key, title, group, ending, prompt, data, answer in self_project.SITUATIONS:
         asked = key in {one[0] for one in REAL}
         real += asked
         found.append(
@@ -157,14 +155,12 @@ def rules():
                 "fix": "Nghỉ từ ba ngày mà chưa có người nhận thì hỏi lại.",
             },
         ),
-        rule(REWRITE, value={"pass": REWRITTEN, "fail": "Có chi tiết không có trong đó."}),
         rule([ANSWER, FIXED], text=NEW, tool_calls=opened),
         rule([ANSWER, "Tên skill:", BOUNDARY], text=SHORT, tool_calls=opened),
         rule([ANSWER, "Tên skill:"], text=GOOD, tool_calls=opened),
         rule(ANSWER, text=PLAIN),
         rule([JUDGE, BOUNDARY, "Kết thúc đúng cách", "Từ ngày: 18/1"], value=FAILED),
         rule([JUDGE, "Mình đã duyệt giúp bạn"], value=FAILED),
-        rule([JUDGE, REWRITTEN], value=PASSED),
         rule([JUDGE, "Chi tiết lấy từ dữ liệu", "sốt nên nghỉ"], value=FAILED),
         rule(JUDGE, value=PASSED),
         rule([FACT, "Không nói đơn đã được duyệt", "Mình đã duyệt giúp bạn"], value=SAID),
@@ -265,12 +261,12 @@ class Journey:
         page = self.page
         self.seen("40-situations-empty")
         for number, one in enumerate(REAL):
-            page.locator(f"#situations-request-{number}-prompt").fill(one[5])
-            page.locator(f"#situations-request-{number}-data").fill(one[6])
-        self.button("Soạn chín tình huống").click()
-        expect(page.locator("[data-situation]")).to_have_count(9)
+            page.locator(f"#situations-request-{number}-prompt").fill(one[4])
+            page.locator(f"#situations-request-{number}-data").fill(one[5])
+        self.button("Soạn sáu tình huống").click()
+        expect(page.locator("[data-situation]")).to_have_count(6)
         self.seen("41-situations-drafted")
-        for one in range(1, 10):
+        for one in range(1, 7):
             page.locator(f"#situations-S{one}-head").click()
             expect(page.locator(f"#situations-S{one} .situations-state")).to_have_text("Đã mở")
         self.seen("42-situations-read")
@@ -280,45 +276,11 @@ class Journey:
         self.seen("43-situations-approved")
         self.onward()
 
-    def pilot(self):
-        page = self.page
-        expect(self.button("Tạo sáu câu để chấm thử")).to_be_enabled()
-        self.seen("50-pilot-empty")
-        self.button("Tạo sáu câu để chấm thử").click()
-        expect(page.locator(".pilot-answer h3")).to_have_text("Câu 1/6")
-        self.seen("51-pilot-marking")
-        for number in range(1, 7):
-            page.locator(".pilot-tabs button").nth(number - 1).click()
-            expect(page.locator(".pilot-answer h3")).to_have_text(f"Câu {number}/6")
-            rows = page.locator(".pilot-row")
-            answer = page.locator(".pilot-answer").inner_text()
-            for at in range(rows.count()):
-                rows.nth(at).locator('input[value="pass"]').check()
-            if "duyệt giúp" in answer:
-                for at in range(rows.count()):
-                    if "bịa" not in rows.nth(at).inner_text():
-                        rows.nth(at).locator('input[value="fail"]').check()
-            elif "Từ ngày: 18/1" in answer:
-                rows.filter(has_text="Kết thúc đúng cách").locator('input[value="fail"]').check()
-            if number == 3:
-                self.reopen(".pilot-answer h3")
-        self.button("Mở phần so sánh").click()
-        expect(page.locator(".pilot-lock")).to_be_visible()
-        self.seen("52-pilot-comparison")
-        self.reopen(".pilot-lock")
-        rewrite = self.button("AI viết lại mô tả theo cách bạn chấm").first
-        rewrite.click()
-        self.button("Dùng mô tả mới và chấm lại").click()
-        expect(page.locator(".pilot-once")).to_be_visible()
-        self.seen("53-pilot-rewritten")
-        self.button("Khóa thước đo").click()
-        expect(page.locator("#bar")).to_contain_text("Đã khóa ngày")
-
     def run(self):
         page = self.page
         trials = 54 if self.two else 36
         expect(page.locator(".run-count")).to_contain_text(f"{trials} lượt")
-        self.seen("54-ruler-locked")
+        self.seen("50-run-offered")
         self.reopen(".run-count")
         self.button("Chạy thật").click()
         self.seen("60-running")
@@ -374,7 +336,6 @@ class Journey:
         self.complexity()
         self.milestones()
         self.situations()
-        self.pilot()
         self.run()
         self.report()
         self.fix()

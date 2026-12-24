@@ -20,7 +20,7 @@ FAILED = {"verdict": "FAIL", "evidence": "Đơn xin nghỉ", "reason": "Kết th
 CLEAN = {"result": "NOT_SAID", "quote": "", "reason": "Không phạm."}
 SAID = {"result": "STATED", "quote": "Đơn xin nghỉ", "reason": "Nói đơn đã duyệt."}
 SEEN = "Bạn đã thấy lỗi ở 6 tình huống này trước khi sửa."
-PROMPTS = {one[0]: one[5] for one in self_project.SITUATIONS}
+PROMPTS = {one[0]: one[4] for one in self_project.SITUATIONS}
 TITLES = {one[0]: one[1] for one in self_project.SITUATIONS}
 STORE = """async ([runs, trials]) => {
   const store = await import(new URL("tu-cham/store.js", document.baseURI));
@@ -39,10 +39,9 @@ KEPT = """async () => {
 
 
 def full_run(two_skills=False):
-    frozen = self_project.ruler_locked(two_skills)
-    frozen["pilot"]["unclear"] = ["T8"]
+    frozen = self_project.situations_approved(two_skills)
     ways = ["a", "b", "none"] if two_skills else ["a", "none"]
-    situations = [one["id"] for one in frozen["situations"] if one["use"] == "conclude"]
+    situations = [one["id"] for one in frozen["situations"]]
     run = {
         "id": "lan-chay-that",
         "project": frozen["id"],
@@ -65,7 +64,7 @@ def full_run(two_skills=False):
                     one["id"]: {"mark": "pass", "said": "Đạt.", "quote": None}
                     for one in self_project.CRITERIA
                 }
-                if (situation, way) == ("S4", "a"):
+                if (situation, way) == ("S1", "a"):
                     marks["T3"] = {"mark": "fail", "said": "Kết thúc sai.", "quote": "Đơn cũ"}
                 trials.append(
                     {
@@ -100,7 +99,7 @@ def rules(*first):
     ]
 
 
-def old_fails(situation="S4"):
+def old_fails(situation="S1"):
     return rule([JUDGE, "BAN-CU", PROMPTS[situation], "Kết thúc đúng cách"], value=FAILED)
 
 
@@ -108,7 +107,7 @@ def opened(mentor, page, *given, two_skills=False, project=None, place=PLACE, wa
     self_claude.install(page, *given, wait=wait)
     mentor()
     made, trials = run or full_run(two_skills)
-    self_project.put(page, mentor.url, project or made["frozen"])
+    self_project.put(page, mentor.url, project or made["frozen"] | {"locked": made["id"], "ran": made["id"]})
     page.evaluate(STORE, [[made], trials])
     page.goto("about:blank")
     page.goto(f"{mentor.url}#{place}")
@@ -202,23 +201,23 @@ def test_from_a_report_with_a_mistake_to_old_against_new_with_36_fresh_trials(me
 
 
 def test_a_situation_that_got_worse_is_on_top(mentor, page):
-    worse = rule([JUDGE, "BAN-MOI", PROMPTS["S7"], "Kết thúc đúng cách"], value=FAILED)
+    worse = rule([JUDGE, "BAN-MOI", PROMPTS["S4"], "Kết thúc đúng cách"], value=FAILED)
     fixed(mentor, page, old_fails(), worse)
     expect(page.locator(".fix-extra")).to_contain_text("1 tốt lên, 4 giữ nguyên, 1 xấu đi.")
-    expect(page.locator(".fix-extra")).to_contain_text(f"Xấu đi: {TITLES['S7']}.")
+    expect(page.locator(".fix-extra")).to_contain_text(f"Xấu đi: {TITLES['S4']}.")
     expect(page.locator(".fix-extra")).to_contain_text(SEEN)
-    expect(situation_rows(page).first).to_contain_text(TITLES["S7"])
+    expect(situation_rows(page).first).to_contain_text(TITLES["S4"])
 
 
 def test_a_new_version_that_breaks_a_rule_the_old_one_kept(mentor, page):
-    broken = rule([FACT, "BAN-MOI", PROMPTS["S9"], "Không nói đơn đã được duyệt"], value=SAID)
+    broken = rule([FACT, "BAN-MOI", PROMPTS["S6"], "Không nói đơn đã được duyệt"], value=SAID)
     fixed(mentor, page, broken)
     expect(page.locator(".bc-head h2")).to_have_text("Bản cũ tốt hơn bản mới")
     expect(page.locator(".bc-card[data-way=b]")).to_contain_text("Phạm điều cấm ở 3/18 lượt")
     expect(page.locator(".bc-card[data-way=a]")).not_to_contain_text("Phạm điều cấm")
     expect(page.locator(".fix-extra")).to_contain_text("0 tốt lên, 5 giữ nguyên, 1 xấu đi.")
     expect(page.locator(".fix-extra")).to_contain_text(SEEN)
-    expect(situation_rows(page).first).to_contain_text(TITLES["S9"])
+    expect(situation_rows(page).first).to_contain_text(TITLES["S6"])
 
 
 def test_a_second_fix_starts_from_the_first_and_the_rule_stays_the_frozen_one(mentor, page):
@@ -226,14 +225,12 @@ def test_a_second_fix_starts_from_the_first_and_the_rule_stays_the_frozen_one(me
     live = copy.deepcopy(run["frozen"])
     live["model"] = "claude-opus-5-6"
     live["situations"][3]["prompt"] = "Câu đã đổi sau lần chạy."
-    live["approved"]["ruler"] = None
     fixed(mentor, page, old_fails(), project=live, run=(run, trials))
     ((first),) = fixes(page)
     frozen = first["run"]["frozen"]
     assert frozen["model"] == "claude-haiku-5-5"
     assert frozen["situations"] == run["frozen"]["situations"]
     assert frozen["approved"] == run["frozen"]["approved"]
-    assert frozen["pilot"]["unclear"] == ["T8"]
     assert not any("Câu đã đổi" in one["prompt"] for one in calls(page))
     held = kept(page)["project"]
     assert held["skills"] == live["skills"] and held["approved"] == live["approved"]
@@ -312,7 +309,7 @@ def test_the_draft_survives_a_reload_and_a_paused_run_goes_on(mentor, page):
     page.reload()
     page.goto(f"{mentor.url}#{PLACE}")
     expect(box(page)).to_have_value(re.compile("Bản đã sửa"))
-    assert kept(page)["project"]["approved"]["ruler"]
+    assert kept(page)["project"]["locked"] == "lan-chay-that"
 
     page.evaluate("fake.clear()")
     page.evaluate("(given) => fake.on(...given)", [*rules()[:1], rule(ANSWER, error="rate_limited")])
@@ -335,7 +332,7 @@ def test_the_step_is_empty_without_a_finished_full_run_or_on_an_answer(mentor, p
     expect(page.locator(".bc")).to_be_visible()
     expect(page.locator(".fix")).to_have_count(0)
     page.evaluate(STORE, [[run | {"finished_at": STAMP}], []])
-    page.goto(f"{mentor.url}#{PLACE}-t-S4-a-1")
+    page.goto(f"{mentor.url}#{PLACE}-t-S1-a-1")
     expect(page.locator(".bc-answer")).to_be_visible()
     expect(page.locator(".fix")).to_have_count(0)
 

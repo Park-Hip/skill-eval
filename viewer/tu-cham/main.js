@@ -1,6 +1,6 @@
 import { availability, resume } from "./ask.js";
-import { APPROVAL, STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenLabel } from "./frame.js";
-import { PARTS, approve, editByMentor, emptyProject, markChanged, valueAt } from "./project.js";
+import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenLabel } from "./frame.js";
+import { PARTS, RUN, approve, editByMentor, emptyProject, markChanged, valueAt } from "./project.js";
 import report from "./report.js";
 import * as store from "./store.js";
 import complexity from "./steps/complexity.js";
@@ -8,7 +8,6 @@ import contract from "./steps/contract.js";
 import criteria from "./steps/criteria.js";
 import fix from "./steps/fix.js";
 import milestones from "./steps/milestones.js";
-import pilot from "./steps/pilot.js";
 import run from "./steps/run.js";
 import situations from "./steps/situations.js";
 import skill from "./steps/skill.js";
@@ -19,7 +18,7 @@ const PAGES = [
   { route: "tu-cham-buoc-2", name: "Độ phức tạp", intro: "Xem công việc này khó ở đâu.", steps: [complexity] },
   { route: "tu-cham-buoc-3", name: "Milestone và trách nhiệm", intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
   { route: "tu-cham-buoc-4", name: "Tình huống", intro: "Chốt tình huống thử và đáp án trước khi chạy.", part: "situations", steps: [situations] },
-  { route: "tu-cham-buoc-5", name: "Bằng chứng và năm lớp", intro: "Chấm thử, khóa thước đo rồi chạy thật.", part: "ruler", steps: [pilot, run] },
+  { route: "tu-cham-buoc-5", name: "Bằng chứng và năm lớp", intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
   { route: "tu-cham-buoc-6", name: "Kết luận và cải tiến", intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
 ];
 const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-6])(?:-(.*))?)?$/i;
@@ -95,8 +94,8 @@ function save(project, now) {
 
 const mayChange = async (project, part) =>
   !part ||
-  !project.approved.ruler ||
-  confirmBox({ title: "Mở khóa thước đo?", text: "Sửa chỗ này thì phải chấm thử và chạy lại từ đầu. Lần chạy cũ vẫn xem được.", yes: "Sửa" });
+  !project.locked ||
+  confirmBox({ title: "Sửa sau khi đã chạy?", text: "Sửa chỗ này thì phải chạy thật lại từ đầu. Lần chạy cũ vẫn xem được.", yes: "Sửa" });
 
 async function change(project, part, mutate) {
   if (!(await mayChange(project, part))) return false;
@@ -197,7 +196,7 @@ const missingOf = (page, contexts) =>
 function stateOf(project, page) {
   const { part } = page;
   if (part && project.approved[part]) return "approved";
-  if (part && project.lapsed?.[part]) return "review";
+  if (project.lapsed?.[part ?? page.lapses]) return "review";
   if (!page.steps.some((step) => step.started(project))) return "todo";
   return part || missingOf(page, contextsOf(project, page)).length ? "doing" : "done";
 }
@@ -444,7 +443,7 @@ const ACTIONS = {
     }
     approve(project, page.part);
     save(project, true);
-    toast(APPROVAL[page.part].done ?? "Đã duyệt");
+    toast("Đã duyệt");
     paint();
     $("bar").querySelector("a")?.focus({ preventScroll: true });
   },
@@ -489,7 +488,7 @@ function onClick(event) {
 async function typed(element) {
   const { project } = shown;
   const { field: path, part } = element.dataset;
-  if (part && project.approved.ruler) {
+  if (part && project.locked) {
     element.value = valueAt(project, path) ?? "";
     await change(project, part);
     return;

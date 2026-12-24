@@ -155,7 +155,7 @@ _Avoid_: Verdict, xếp hạng, điểm tổng (v0.3 không có điểm; điểm
 ## Tự chấm (v0.4)
 
 Phần này là của trang mentor tự chấm.
-Gói của v0.2 và v0.3 không có điểm, không có mức Một phần và không có chấm thử.
+Gói của v0.2 và v0.3 không có điểm và không có mức Một phần.
 
 **Bài chấm**:
 Mọi thứ của một lần mentor tự đánh giá một công việc: skill, contract, milestone, tình huống, tiêu chí và các lần chạy.
@@ -178,14 +178,10 @@ _Avoid_: Gần đạt, PARTIAL
 Mức ảnh hưởng mà trượt thì mất điểm nhưng lượt vẫn có thể đạt.
 _Avoid_: Chỉ theo dõi, tùy chọn
 
-**Chấm thử**:
-Mentor chấm sáu câu trả lời mà không biết AI chấm gì và câu nào dùng skill, để sửa thước đo trước khi chạy thật.
-_Avoid_: Chạy thử (Try), pilot
-
-**Khóa thước đo**:
-Chữ duyệt cuối cùng, sau đó mới được chạy thật.
-Sửa thước đo sau khi khóa thì phải chấm thử và chạy lại từ đầu.
-_Avoid_: Đóng băng, chốt
+**Chạy thật**:
+Lần chạy dùng để kết luận, chỉ bắt đầu được khi mentor đã duyệt đặc tả, milestone và tình huống.
+Sửa thước đo, skill hay model sau đó thì phải chạy thật lại từ đầu.
+_Avoid_: Chạy chính thức, batch
 
 **Skill A và B**:
 Hai skill cùng làm một việc được so trên cùng một thước đo, không bao giờ ở chung một lượt.

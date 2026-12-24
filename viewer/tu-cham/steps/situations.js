@@ -3,14 +3,8 @@ import { empty, field } from "../frame.js";
 import { draftByAi, partOf } from "../project.js";
 import { ACCEPT, DATA_LIMIT, DIMENSIONS, GROUPS, LEVELS, schemaFor, situationsPrompt } from "./situations-prompt.js";
 
-const TOTAL = 9;
-const CONCLUDING = 6;
-const REAL_CONCLUDING = 2;
+const TOTAL = 6;
 const PART = partOf("situations");
-const HALVES = {
-  tune: { heading: "Để chỉnh thước đo", other: "conclude", swap: "Chuyển sang nhóm để kết luận, đổi chỗ với" },
-  conclude: { heading: "Để kết luận", other: "tune", swap: "Chuyển sang nhóm để chỉnh thước đo, đổi chỗ với" },
-};
 const TEXTS = ["title", "prompt", "data", "answer"];
 const RANK = Object.keys(LEVELS);
 
@@ -124,23 +118,9 @@ function picked(real, made, wanted) {
   return [...chosen, ...rest].slice(0, wanted);
 }
 
-function split(items, reals) {
-  let best = null;
-  for (let mask = 0; mask < 1 << items.length; mask++) {
-    const inside = items.map((_, i) => i).filter((i) => mask & (1 << i));
-    if (inside.length !== CONCLUDING || inside.filter((i) => i < reals).length !== REAL_CONCLUDING) continue;
-    const groups = new Set(inside.map((i) => items[i].group)).size;
-    const weight = inside.reduce((sum, i) => sum + i, 0);
-    if (!best || groups > best.groups || (groups === best.groups && weight < best.weight))
-      best = { inside: new Set(inside), groups, weight };
-  }
-  const half = (use, wanted) => items.filter((_, i) => best.inside.has(i) === wanted).map((one) => ({ ...one, use }));
-  return [...half("tune", false), ...half("conclude", true)];
-}
-
 function place(project, id, { at, prompt, data, title, answer, ...rest }, real) {
   const index = project.situations.findIndex((one) => one.id === id);
-  const one = { id, title: "", group: rest.group, use: rest.use, prompt: "", data: "", answer: "", ...rest };
+  const one = { id, title: "", group: rest.group, prompt: "", data: "", answer: "", ...rest };
   if (index < 0) project.situations.push(one);
   else project.situations[index] = one;
   for (const [name, value] of Object.entries({ title, prompt, data, answer })) {
@@ -166,8 +146,8 @@ async function draftAll(ctx) {
   if (!requests) return;
   if (project.situations.length) {
     const sure = await ctx.confirm({
-      title: "Soạn lại cả chín tình huống?",
-      text: "Chín tình huống đang có, gồm cả chỗ bạn đã sửa, sẽ được thay bằng bản mới.",
+      title: "Soạn lại cả sáu tình huống?",
+      text: "Sáu tình huống đang có, gồm cả chỗ bạn đã sửa, sẽ được thay bằng bản mới.",
       yes: "Soạn lại",
     });
     if (!sure) return;
@@ -177,7 +157,7 @@ async function draftAll(ctx) {
     drafted(project, { requests, fresh, signal }),
   );
   if (!made) return;
-  const items = split([...made.real, ...picked(made.real, made.made, fresh)], made.real.length);
+  const items = [...made.real, ...picked(made.real, made.made, fresh)];
   await ctx.change(PART, () => {
     project.situations = [];
     for (const key of Object.keys(project.written)) if (key.startsWith("situations.")) delete project.written[key];
@@ -221,23 +201,11 @@ async function redraft(ctx, id) {
   const done = await ctx.change(PART, () => {
     const now = current();
     const kept = real ? { prompt: now.prompt, data: now.data } : {};
-    place(project, id, { ...next, ...kept, use: now.use }, real);
+    place(project, id, { ...next, ...kept }, real);
     project.seen = [...seen(project)].filter((other) => other !== id);
     fold(ctx.view.section, id);
   });
   if (done) toast("Đã soạn lại. Mở ra để đọc.");
-}
-
-function partners(project, one) {
-  const reals = project.situations.filter((other) => isReal(project, other));
-  const needed = Math.min(REAL_CONCLUDING, reals.length);
-  return project.situations.filter((other) => {
-    if (other.use === one.use) return false;
-    const after = reals.filter((real) =>
-      real === one ? other.use === "conclude" : real === other ? one.use === "conclude" : real.use === "conclude",
-    );
-    return after.length >= needed;
-  });
 }
 
 const options = (entries, chosen) =>
@@ -257,7 +225,7 @@ function requestBoxes(ctx) {
   const running = ctx.running("draft");
   const ready = requestsOf(boxes) && ctx.canAsk && !running;
   const more = boxes.length < 3 ? '<button type="button" class="btn" data-act="third">Thêm yêu cầu thứ ba</button>' : "";
-  const label = ctx.project.situations.length ? "Soạn lại cả chín tình huống" : "Soạn chín tình huống";
+  const label = ctx.project.situations.length ? "Soạn lại cả sáu tình huống" : "Soạn sáu tình huống";
   return `${boxes.map(box).join("")}<div class="situations-go">${more}<button type="button" class="run" data-act="draft" data-ai${ready ? "" : " disabled"}>${label}</button></div>
     <p class="small soft situations-hint">Cần ít nhất hai yêu cầu. Hãy bỏ tên thật và dữ liệu khách hàng trước khi dán.</p>${ctx.status("draft")}`;
 }
@@ -281,16 +249,6 @@ function item(ctx, one) {
       one.complexity?.[name],
     ),
   );
-  const others = partners(project, one);
-  const swap = others.length
-    ? select(
-        `situations-swap-${id}`,
-        HALVES[one.use].swap,
-        `data-swap="${id}"`,
-        [["", "Chọn tình huống"], ...others.map((other) => [other.id, other.title])],
-        "",
-      )
-    : '<p class="small soft situations-fixed">Nhóm để kết luận cần hai yêu cầu thật của bạn, nên tình huống này không đổi chỗ được.</p>';
   const tags = [
     `<span>${GROUPS[one.group] ?? ""}</span>`,
     `<span>Mức ${LEVELS[level].toLowerCase()}</span>`,
@@ -310,7 +268,6 @@ function item(ctx, one) {
       ${one.because ? `<p class="small soft situations-because">AI dựa vào: ${esc(one.because)}</p>` : ""}
       ${select(`situations-${id}-group`, "Nhóm", `data-group="${id}"`, Object.entries(GROUPS), one.group)}
       <details class="situations-levels" id="situations-${id}-levels"><summary id="situations-${id}-levels-head">Mức khó: ${LEVELS[level]}. Xem và sửa năm chiều</summary><div>${levels}</div></details>
-      ${swap}
       <div class="situations-go"><button type="button" class="btn" data-act="redraft" data-ai data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button></div>
       ${ctx.status(`redo-${id}`)}
     </div></details>`;
@@ -318,27 +275,21 @@ function item(ctx, one) {
 
 function list(ctx) {
   const { situations } = ctx.project;
-  const tried = new Set(situations.filter((one) => one.use === "conclude").map((one) => one.group));
+  const tried = new Set(situations.map((one) => one.group));
   const absent = Object.keys(GROUPS).filter((group) => !tried.has(group));
   const flag = absent.length
-    ? `<p class="flag">Nhóm để kết luận chưa có: ${absent.map((group) => GROUPS[group].toLowerCase()).join(", ")}. Bạn vẫn duyệt được, báo cáo sẽ ghi điều này.</p>`
+    ? `<p class="flag">Chưa có tình huống thuộc nhóm: ${absent.map((group) => GROUPS[group].toLowerCase()).join(", ")}. Bạn vẫn duyệt được, báo cáo sẽ ghi điều này.</p>`
     : "";
-  const half = (use) => {
-    const inside = situations.filter((one) => one.use === use);
-    return `<h2 class="situations-half">${HALVES[use].heading} (${inside.length})</h2>${each(inside, (one) => item(ctx, one))}`;
-  };
-  return `<p class="situations-why">Mở từng tình huống, đọc và sửa nếu sai. Ba tình huống đầu chỉ để chỉnh thước đo, sáu tình huống còn lại mới dùng để kết luận. Dùng chung thì thước đo sẽ được sửa cho khớp đúng những câu dùng để chấm.</p>${flag}${half("tune")}${half("conclude")}`;
+  return `<p class="situations-why">Mở từng tình huống, đọc và sửa nếu sai. Đáp án ở đây là căn cứ để chấm, nên đáp án sai thì kết luận cũng sai.</p>${flag}<div class="situations-list">${each(situations, (one) => item(ctx, one))}</div>`;
 }
 
 export default {
   started: (project) => project.situations.length > 0 || (project.requests ?? []).some((one) => filled(one.prompt)),
   missing({ project }) {
     const { situations } = project;
-    if (!situations.length) return ["chín tình huống"];
-    const concluding = situations.filter((one) => one.use === "conclude").length;
+    if (!situations.length) return ["sáu tình huống"];
     const found = situations.flatMap((one) => problemsOf(project, one));
-    if (situations.length !== TOTAL || concluding !== CONCLUDING)
-      found.unshift("đủ ba tình huống để chỉnh thước đo và sáu để kết luận");
+    if (situations.length !== TOTAL) found.unshift("đủ sáu tình huống");
     const read = seen(project);
     const left = situations.filter((one) => !read.has(one.id)).length;
     if (left) found.push(`mở xem thêm ${left} tình huống`);
@@ -350,7 +301,7 @@ export default {
     }
     if (!ctx.project.contract.goal || !ctx.project.endings.length)
       return empty("Cần có đặc tả nghiệp vụ và các cách kết thúc ở bước 1 và bước 3 trước.");
-    return `<p class="situations-why">Ghi hai hoặc ba yêu cầu bạn từng nhận. Chữ của bạn được giữ nguyên, AI soạn thêm cho đủ chín tình huống kèm đáp án.</p>${requestBoxes(ctx)}`;
+    return `<p class="situations-why">Ghi hai hoặc ba yêu cầu bạn từng nhận. Chữ của bạn được giữ nguyên, AI soạn thêm cho đủ sáu tình huống kèm đáp án.</p>${requestBoxes(ctx)}`;
   },
   drawn(ctx, section) {
     ctx.view.section = section;
@@ -378,7 +329,7 @@ export default {
       return;
     }
     const [, id, key] = /^situations\.(\w+)\.(\w+)$/.exec(path ?? "") ?? [];
-    if (!id || project.approved.ruler) return;
+    if (!id || project.locked) return;
     const one = project.situations.find((other) => other.id === id);
     if (key === "data") element.closest("[data-situation]").querySelector(".situations-long").textContent = tooLong(one.data);
     const kept = project.requests?.find((other) => other.situation === id);
@@ -386,17 +337,12 @@ export default {
   },
   async change(ctx, element) {
     const { project } = ctx;
-    const { swap, ending, group, level, id } = element.dataset;
-    const target = swap ?? ending ?? group ?? id;
+    const { ending, group, level, id } = element.dataset;
+    const target = ending ?? group ?? id;
     if (!target || !element.value) return;
     const { value } = element;
     const done = await ctx.change(PART, () => {
       const one = project.situations.find((other) => other.id === target);
-      if (swap) {
-        const other = project.situations.find((two) => two.id === value);
-        [one.use, other.use] = [other.use, one.use];
-        return;
-      }
       if (ending) one.ending = value;
       else if (group) one.group = value;
       else one.complexity = { ...one.complexity, [level]: value };

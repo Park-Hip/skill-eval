@@ -43,7 +43,7 @@ def stored(page):
 
 def opened(mentor, page, *rules, project=None, tools=True, wait=0):
     self_claude.install(page, *rules, tools=tools, wait=wait)
-    return mentor(PLACE, project or self_project.ruler_locked())
+    return mentor(PLACE, project or self_project.situations_approved())
 
 
 def start(page):
@@ -84,9 +84,9 @@ def test_one_skill_runs_36_trials_and_the_estimate_is_the_number_of_calls(mentor
     ((run, trials),) = [(one["run"], one["trials"]) for one in stored(page)]
     assert run["kind"] == "full" and run["finished_at"] and run["ways"] == ["a", "none"]
     assert states(trials) == ["graded"] * 36
-    assert [trial["id"] for trial in trials[:4]] == ["S4/a/1", "S4/none/1", "S5/none/1", "S5/a/1"]
-    assert [trial["id"] for trial in trials[12:14]] == ["S4/none/2", "S4/a/2"]
-    cell = [trial["answer"] for trial in trials if trial["id"].startswith("S4/a/")]
+    assert [trial["id"] for trial in trials[:4]] == ["S1/a/1", "S1/none/1", "S2/none/1", "S2/a/1"]
+    assert [trial["id"] for trial in trials[12:14]] == ["S1/none/2", "S1/a/2"]
+    cell = [trial["answer"] for trial in trials if trial["id"].startswith("S1/a/")]
     assert len(cell) == 3 and len(set(cell)) == 3
     assert {trial["opened"] for trial in trials if trial["way"] == "none"} == {None}
     assert {trial["opened"] for trial in trials if trial["way"] == "a"} == {False}
@@ -96,7 +96,7 @@ def test_one_skill_runs_36_trials_and_the_estimate_is_the_number_of_calls(mentor
 
 
 def test_two_skills_run_54_trials_one_skill_at_a_time(mentor, page):
-    opened(mentor, page, answers(), *GRADES, project=self_project.ruler_locked(two_skills=True))
+    opened(mentor, page, answers(), *GRADES, project=self_project.situations_approved(two_skills=True))
     expect(page.locator(".run-offer")).to_contain_text("54 lượt: 6 tình huống, 3 cách chạy")
     expect(page.locator(".run-offer")).to_contain_text("Khoảng 378 lần gọi Claude.")
     start(page)
@@ -123,7 +123,7 @@ def test_the_skill_is_offered_and_read_through_tools_and_nothing_of_the_ruler_is
     start(page)
     done(page)
     made = of_kind(page, "text")
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     hidden = [value for value in project["contract"].values() if isinstance(value, str)]
     hidden += [one["text"] for one in project["contract"]["requirements"]]
     hidden += [one["answer"] for one in project["situations"]]
@@ -160,7 +160,7 @@ def test_a_project_that_makes_files_gives_every_way_the_tool_and_keeps_the_files
         ["write_file", {"path": "to.md", "content": "x" * 100_001}],
         ["write_file", {"path": "./don.md", "content": "Bản sau"}],
     ]
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     project["makes_files"] = True
     opened(mentor, page, rule(ANSWER, error="empty_completion", tool_calls=written), *GRADES, project=project)
     start(page)
@@ -269,7 +269,7 @@ def test_an_answer_not_yet_graded_is_graded_later_without_asking_again(mentor, p
 
 def test_a_passing_fault_is_tried_once_more_and_only_the_good_attempt_counts(mentor, page):
     used = [["open_skill", {}], ["write_file", {"path": "nhap.md", "content": "nháp"}]]
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     project["makes_files"] = True
     opened(
         mentor,
@@ -283,7 +283,7 @@ def test_a_passing_fault_is_tried_once_more_and_only_the_good_attempt_counts(men
     done(page)
     assert len(of_kind(page, "text")) == 37
     first = stored(page)[0]["trials"][0]
-    assert (first["id"], first["state"], first["calls"]) == ("S4/a/1", "graded", 2)
+    assert (first["id"], first["state"], first["calls"]) == ("S1/a/1", "graded", 2)
     assert (first["opened"], first["files"]) == (False, [])
 
 
@@ -376,14 +376,16 @@ def test_a_cut_answer_is_graded_and_noted(mentor, page):
     assert all(trial["cut_short"] and trial["state"] == "graded" for trial in trials)
 
 
-def test_nothing_runs_without_all_four_approvals(mentor, page):
-    opened(mentor, page, answers(), *GRADES, project=self_project.situations_approved())
-    expect(page.locator("#main")).to_contain_text("Khóa thước đo xong thì chạy thật được.")
+def test_nothing_runs_without_all_three_approvals(mentor, page):
+    opened(mentor, page, answers(), *GRADES, project=self_project.milestones_approved())
+    refusal = "Duyệt đủ đặc tả, milestone và tình huống rồi mới chạy được."
+    expect(page.locator("#main")).to_contain_text(refusal)
     expect(page.get_by_role("button", name="Chạy thật")).to_have_count(0)
+    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: duyệt tình huống, chạy thật cho xong")
     said = evaluate(
         page,
         """const found = [];
-           for (const part of ["contract", "milestones", "situations", "ruler"]) {
+           for (const part of ["contract", "milestones", "situations"]) {
              const project = structuredClone(given);
              project.approved[part] = null;
              for (const kind of ["full", "fix"]) {
@@ -392,47 +394,72 @@ def test_nothing_runs_without_all_four_approvals(mentor, page):
              }
            }
            return found;""",
-        self_project.ruler_locked(),
+        self_project.situations_approved(),
     )
-    assert said == ["Duyệt đủ bốn phần và khóa thước đo rồi mới chạy được."] * 8
+    assert said == [refusal] * 6
     assert stored(page) == [] and calls(page) == []
 
 
-def test_a_pilot_needs_no_ruler_and_a_fix_compares_old_with_new(mentor, page):
+def test_a_fix_compares_old_with_new_and_leaves_the_lock_alone(mentor, page):
     project = self_project.situations_approved()
     opened(mentor, page, answers(), *GRADES, project=project)
-    pilot = evaluate(
-        page,
-        """const run = await runs.startRun(given, { kind: "pilot" });
-           return runs.continueRun(run.id);""",
-        project,
-    )
-    assert [trial["id"] for trial in pilot["trials"]] == [
-        "S1/a/1",
-        "S1/none/1",
-        "S2/none/1",
-        "S2/a/1",
-        "S3/a/1",
-        "S3/none/1",
-    ]
-    assert states(pilot["trials"]) == ["graded"] * 6 and pilot["stopped"] is None
-    locked = self_project.ruler_locked()
-    fix = evaluate(
+    run, locked = evaluate(
         page,
         """const newer = { ...given.skills[0], name: "xin-nghi-moi" };
            const run = await runs.startRun(given, { kind: "fix", skills: [given.skills[0], newer] });
-           return run;""",
-        locked,
+           return [run, given.locked];""",
+        project,
     )
-    assert fix["ways"] == ["a", "b"]
-    assert [(one["id"], one["name"]) for one in fix["frozen"]["skills"]] == [
+    assert run["ways"] == ["a", "b"] and locked is None
+    assert [(one["id"], one["name"]) for one in run["frozen"]["skills"]] == [
         ("a", "xin-nghi"),
         ("b", "xin-nghi-moi"),
     ]
 
 
+def step_five(page):
+    return page.locator("#side nav a[aria-current] small")
+
+
+def test_the_real_run_locks_the_project_and_the_step_is_done_only_when_the_run_is(mentor, page):
+    opened(mentor, page, answers(), rule(FACT, value=CLEAN), rule(JUDGE, error="rate_limited"))
+    expect(step_five(page)).to_have_text("Chưa làm")
+    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: chạy thật cho xong")
+    start(page)
+    expect(page.locator(".run-flag")).to_contain_text("chạm giới hạn")
+    expect(step_five(page)).to_have_text("Đang làm")
+    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: chạy thật cho xong")
+    page.reload()
+    expect(step_five(page)).to_have_text("Đang làm")
+    page.evaluate("fake.clear()")
+    page.evaluate("(rules) => fake.on(...rules)", [answers(), *GRADES])
+    go_on(page)
+    done(page)
+    expect(step_five(page)).to_have_text("Đã xong")
+    expect(page.get_by_role("link", name="Sang bước sau")).to_be_visible()
+    page.reload()
+    expect(step_five(page)).to_have_text("Đã xong")
+
+
+def test_an_edit_after_the_run_unlocks_and_asks_for_a_new_run(mentor, page):
+    opened(mentor, page, answers(), *GRADES)
+    start(page)
+    done(page)
+    page.goto(f"{mentor.url}#tu-cham-skill")
+    page.locator("#skill-model").select_option("claude-opus-5-6")
+    expect(page.locator("dialog")).to_contain_text("phải chạy thật lại từ đầu")
+    page.locator("dialog").get_by_role("button", name="Sửa").click()
+    page.goto(f"{mentor.url}#{PLACE}")
+    expect(step_five(page)).to_have_text("Cần xem lại")
+    expect(page.locator("#main")).to_contain_text("Bài chấm đã đổi sau lần chạy trước")
+    expect(page.locator(".run-offer")).to_contain_text("36 lượt")
+    expect(page.get_by_role("button", name="Chạy thật")).to_be_enabled()
+    page.goto(f"{mentor.url}#tu-cham-buoc-6")
+    expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+
+
 def test_changing_the_project_during_a_run_does_not_change_the_run(mentor, page):
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     opened(mentor, page, answers(), *GRADES, project=project)
     found = evaluate(
         page,
@@ -460,7 +487,7 @@ def test_a_page_without_tools_does_not_start(mentor, page):
     said = evaluate(
         page,
         """return runs.startRun(given, { kind: "full" }).then(() => "ran", (error) => error.say);""",
-        self_project.ruler_locked(),
+        self_project.situations_approved(),
     )
     assert "chưa cho AI gọi công cụ" in said
     assert stored(page) == []

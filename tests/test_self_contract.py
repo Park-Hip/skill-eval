@@ -231,7 +231,7 @@ def test_two_skills_with_one_name_or_one_content_are_told_apart(mentor):
 
 
 def test_changing_a_locked_model_or_skill_asks_and_undoes_only_the_lock(mentor):
-    page = open_skill(mentor, kind(), project=self_project.ruler_locked())
+    page = open_skill(mentor, kind(), project=self_project.locked())
     page.locator("#skill-model").select_option("claude-opus-5-6")
     page.locator("dialog").get_by_role("button", name="Thôi").click()
     expect(page.locator("#skill-model")).to_have_value("claude-haiku-5-5")
@@ -239,9 +239,9 @@ def test_changing_a_locked_model_or_skill_asks_and_undoes_only_the_lock(mentor):
     paste(page, SKILL_TEXT.replace("name: xin-nghi", "name: moi"))
     page.locator("dialog").get_by_role("button", name="Sửa").click()
     expect(page.locator(".skill-card h2")).to_have_text("moi")
-    approved = stored(page)["approved"]
-    assert approved["ruler"] is None
-    assert all(approved[part] for part in ("contract", "milestones", "situations"))
+    project = stored(page)
+    assert project["locked"] is None
+    assert all(project["approved"].values())
 
 
 def unapproved():

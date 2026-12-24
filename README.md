@@ -24,11 +24,11 @@ Phần mentor tự chấm skill của mình (v0.4) thì có thêm điểm số, 
 
 ## Mentor tự chấm skill
 
-Đây là phần của v0.4: bạn đưa skill của mình lên, duyệt thước đo, chạy, rồi đọc báo cáo ngay trên trang.
+Đây là phần của v0.4: bạn đưa skill của mình lên, duyệt cách chấm, chạy, rồi đọc báo cáo ngay trên trang.
 Trang đi theo sáu bước: đặc tả nghiệp vụ, độ phức tạp, milestone và trách nhiệm, tình huống, bằng chứng và năm lớp, kết luận và cải tiến.
-AI soạn nháp, còn bạn đọc, sửa và duyệt bốn phần: đặc tả, milestone, tình huống và thước đo.
+AI soạn nháp, còn bạn đọc, sửa và duyệt ba phần: đặc tả, milestone và tình huống.
 Thiếu một phần duyệt thì không chạy thật được.
-Trước khi khóa thước đo, bạn tự chấm sáu câu trả lời để xem AI chấm có giống bạn không.
+Duyệt xong là chạy thật được luôn, và sửa gì sau đó thì phải chạy lại từ đầu.
 Sau báo cáo, bạn sửa skill rồi chạy bản cũ và bản mới cạnh nhau.
 Bạn cũng có thể đưa lên hai skill làm cùng một việc để so với nhau.
 
@@ -46,12 +46,11 @@ Số dưới đây lấy từ phép ước tính `estimate()` trong `viewer/tu-c
 | Việc | Một skill | Hai skill |
 |-|-|-|
 | Đọc skill và soạn nháp các bước 1 đến 4 | khoảng 6 | khoảng 7 |
-| Chấm thử sáu câu | khoảng 42 | khoảng 42 |
 | Chạy thật | 36 lượt, khoảng 252 | 54 lượt, khoảng 378 |
 | Sửa skill rồi chạy lại | 36 lượt, khoảng 252 | 36 lượt, khoảng 252 |
 
 Nhiều tiêu chí hơn thì tốn nhiều lần gọi chấm hơn.
-Số thật có thể cao hơn, vì một lượt trả lời có thể gọi công cụ nhiều vòng, và nhờ AI viết lại, chấm lại hay gợi ý cách sửa cũng gọi thêm.
+Số thật có thể cao hơn, vì một lượt trả lời có thể gọi công cụ nhiều vòng, và nhờ AI soạn lại hay gợi ý cách sửa cũng gọi thêm.
 Trang hiện số ước tính của đúng bài chấm của bạn trước khi chạy.
 
 ### Dữ liệu nằm ở đâu
@@ -78,6 +77,7 @@ Mỗi tiêu chí cần AI được chấm bằng một lần gọi riêng, và A
 - Việc skill có được gọi đúng lúc trong công việc thật hay không.
 - Tình huống nằm ngoài bộ đã thử, và những chênh lệch nhỏ hơn mức dao động giữa ba lượt.
 - Đặc tả hay đáp án sai mà bạn đã duyệt.
+- AI chấm đúng hay sai: chưa ai kiểm lại, nên hãy mở vài lượt và đọc lý do chấm trước khi tin kết luận.
 
 Trang mô phỏng việc nạp skill, nên kết quả ở Claude Code hoặc nơi khác có thể khác.
 

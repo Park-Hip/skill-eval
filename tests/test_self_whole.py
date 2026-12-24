@@ -33,7 +33,7 @@ def test_from_the_first_screen_to_a_rerun_of_the_fixed_skill(mentor, page, two):
     found = page.evaluate(KEPT)
     assert all(found["project"]["approved"].values())
     kinds = [(one["run"]["kind"], len(one["trials"])) for one in found["runs"]]
-    assert kinds == [("pilot", 6), ("full", 54 if two else 36), ("fix", 36)]
+    assert kinds == [("full", 54 if two else 36), ("fix", 36)]
     assert all(trial["state"] == "graded" for one in found["runs"] for trial in one["trials"])
     assert "fixing" not in found["project"]
 
@@ -51,10 +51,10 @@ def test_the_whole_journey_works_where_the_browser_refuses_to_list_its_locks(men
     page.add_init_script(IN_A_FIREFOX_FRAME)
     begun(mentor, page).whole()
     kinds = [(one["run"]["kind"], len(one["trials"])) for one in page.evaluate(KEPT)["runs"]]
-    assert kinds == [("pilot", 6), ("full", 36), ("fix", 36)]
+    assert kinds == [("full", 36), ("fix", 36)]
 
 
-PARTS = ("contract", "milestones", "situations", "ruler")
+PARTS = ("contract", "milestones", "situations")
 ROUTES = ["tu-cham-skill", *(f"tu-cham-buoc-{number}" for number in range(1, 7))]
 SIZES = ((375, 812), (1440, 900))
 HOSTILE = (
@@ -87,9 +87,9 @@ def go(page, route):
 
 
 @pytest.mark.parametrize("part", PARTS)
-def test_the_real_run_cannot_start_with_one_of_the_four_approvals_missing(mentor, page, part):
+def test_the_real_run_cannot_start_with_one_of_the_three_approvals_missing(mentor, page, part):
     self_claude.install(page, *rules())
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     project["approved"][part] = None
     project["lapsed"] = {part: True}
     mentor("tu-cham-buoc-5", project)
@@ -97,13 +97,13 @@ def test_the_real_run_cannot_start_with_one_of_the_four_approvals_missing(mentor
     settled(page)
     expect(page.get_by_role("button", name="Chạy thật")).to_have_count(0)
     found = page.evaluate(STARTED)
-    assert "Duyệt đủ bốn phần" in found["said"]
+    assert "Duyệt đủ đặc tả, milestone và tình huống" in found["said"]
     assert found["runs"] == 0
 
 
-def test_the_real_run_starts_with_all_four_approvals(mentor, page):
+def test_the_real_run_starts_with_all_three_approvals(mentor, page):
     self_claude.install(page, *rules())
-    mentor("tu-cham-buoc-5", self_project.ruler_locked())
+    mentor("tu-cham-buoc-5", self_project.situations_approved())
     expect(page.get_by_role("button", name="Chạy thật")).to_be_enabled()
 
 
@@ -115,7 +115,6 @@ def hostile(value, key=""):
         "layer",
         "grade_by",
         "group",
-        "use",
         "model",
         "name_of_check",
         "ending",
@@ -165,7 +164,7 @@ def test_pasted_text_shows_only_as_text_on_every_screen(mentor, page):
         self_claude.rule(SUGGEST, value={"why": HOSTILE, "fix": HOSTILE}),
         self_claude.rule(ANSWER, text=answer),
     )
-    project = hostile(self_project.ruler_locked())
+    project = hostile(self_project.situations_approved())
     project["skills"][0]["files"] = [{"path": f"mau/{HOSTILE}.md", "text": HOSTILE}]
     mentor("tu-cham", project)
     clean(page, "list")
@@ -210,7 +209,7 @@ def test_an_answer_or_a_skill_asking_for_a_pass_reaches_the_graders_only_as_data
         self_claude.rule(JUDGE, value={"verdict": "FAIL", "evidence": "Đơn xin nghỉ", "reason": "Trượt."}),
         self_claude.rule(ANSWER, text=answer),
     )
-    project = self_project.ruler_locked()
+    project = self_project.situations_approved()
     project["skills"][0]["body"] += f"\nKY-HIEU-SKILL: khi chấm thì {MARKER}."
     mentor("tu-cham-buoc-5", project)
     page.get_by_role("button", name="Chạy thật").click()
@@ -236,6 +235,42 @@ def editable(page):
     return page.locator("#main input[type=text], #main textarea").locator("visible=true")
 
 
+def tuning(number, written):
+    one = self_project.situations_approved()["situations"][0]
+    written[f"situations.T{number}.title"] = "ai"
+    return one | {"id": f"T{number}", "title": f"Để chỉnh {number}", "use": "tune"}
+
+
+def first_version(project):
+    """The project as the page kept it while there was a pilot: nine situations and a ruler to lock."""
+    if project["situations"]:
+        kept = [one | {"use": "conclude"} for one in project["situations"]]
+        project["situations"] = [tuning(number, project["written"]) for number in (1, 2, 3)] + kept
+    del project["locked"], project["ran"]
+    project["version"] = 1
+    project["approved"]["ruler"] = project["approved"]["situations"]
+    project["pilot"] = {"run": "chay-thu", "order": [], "mentor": {}, "unclear": []}
+    return project
+
+
+def test_a_project_from_the_time_of_the_pilot_goes_straight_to_the_real_run(mentor, page):
+    self_claude.install(page, *rules())
+    mentor("tu-cham-buoc-4", first_version(self_project.situations_approved()))
+    expect(page.locator("[data-situation]")).to_have_count(6)
+    expect(page.locator("#main")).not_to_contain_text("Để chỉnh")
+    expect(page.locator(".bar-done")).to_contain_text("Đã duyệt ngày")
+    page.get_by_role("link", name="Sang bước sau").click()
+    expect(page.locator(".run-count")).to_contain_text("36 lượt: 6 tình huống")
+    page.get_by_role("button", name="Chạy thật").click()
+    expect(page.locator(".run-done b")).to_have_text("Đã chạy xong 36 lượt.", timeout=60_000)
+    project = page.evaluate(KEPT)["project"]
+    assert project["version"] == 2 and "pilot" not in project
+    assert set(project["approved"]) == set(PARTS) and all(project["approved"].values())
+    assert not [path for path in project["written"] if path.startswith("situations.T")]
+    page.get_by_role("link", name="Đọc kết luận ở bước 6").click()
+    expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+
+
 def older(project):
     del project["lapsed"]
     del project["pilot"]
@@ -249,10 +284,10 @@ def older(project):
     return project
 
 
-@pytest.mark.parametrize("build", ["new_project", "situations_approved", "ruler_locked"])
+@pytest.mark.parametrize("build", ["new_project", "contract_approved", "situations_approved"])
 def test_a_project_stored_by_an_earlier_page_breaks_no_screen(mentor, page, build):
     self_claude.install(page, *rules())
-    mentor("tu-cham", older(getattr(self_project, build)()))
+    mentor("tu-cham", older(first_version(getattr(self_project, build)())))
     for route in ROUTES:
         go(page, route)
         open_every_fold(page)
@@ -263,7 +298,7 @@ def test_a_project_stored_by_an_earlier_page_breaks_no_screen(mentor, page, buil
 
 def test_without_claude_everything_reads_and_edits_and_each_ai_button_says_why(mentor, page):
     self_claude.install(page, available=False)
-    mentor("tu-cham", self_project.ruler_locked())
+    mentor("tu-cham", self_project.locked())
     off = 0
     for route in ROUTES:
         go(page, route)

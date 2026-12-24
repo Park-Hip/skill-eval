@@ -5,6 +5,7 @@ import { runCheck } from "../grade.js";
 import { markChanged, nextId, removeItem, touchedByMentor } from "../project.js";
 import { criteriaPrompt } from "./milestones-prompt.js";
 
+const PART = "milestones";
 const LAYERS = { compliance: "Tuân thủ", outcome: "Kết quả", quality: "Chất lượng" };
 const SEES = { data: "dữ liệu", answer_key: "đáp án", ending: "cách kết thúc đúng" };
 const COUNT = ["questions_between", "items_between", "words_between"];
@@ -143,14 +144,14 @@ function seenFields(criterion) {
   return `<details class="criteria-seen" id="criteria-${criterion.id}-seen"><summary>AI chấm được xem: ${esc(words)}</summary>${checklist(`criteria-${criterion.id}`, "Cho AI chấm xem thêm", "sees", Object.entries(SEES), chosen)}</details>`;
 }
 
-export function criterionEditor(ctx, id, { part = "milestones" } = {}) {
+function criterionEditor(ctx, id) {
   const { project } = ctx;
   const criterion = project.criteria.find((one) => one.id === id);
   if (!criterion) return "";
   const path = `criteria.${id}`;
   const forbidden = criterion.kind === "forbidden";
   const code = criterion.grade_by === "code";
-  const level = (name, label) => field(ctx, `${path}.levels.${name}`, label, { rows: 2, part });
+  const level = (name, label) => field(ctx, `${path}.levels.${name}`, label, { rows: 2 });
   const countable = !forbidden && (!code || COUNT.includes(criterion.check?.name));
   const partial = countable
     ? `<label class="criteria-toggle"><input type="checkbox" id="criteria-${id}-partial" data-choice="partial"${criterion.levels.partial !== null ? " checked" : ""}><span>Có mức Một phần (chỉ khi đếm được)</span></label>${
@@ -161,10 +162,10 @@ export function criterionEditor(ctx, id, { part = "milestones" } = {}) {
   for (const one of project.contract.requirements) requirements[one.id] = one.text;
   const source = project.contract.requirements.find((one) => one.id === criterion.from);
   const said = ctx.view[`said.${id}`];
-  return `<div class="criteria-editor" data-criterion="${id}" data-part="${part}">
+  return `<div class="criteria-editor" data-criterion="${id}">
     ${said ? `<p class="flag criteria-said" role="status">${esc(said)}</p>` : ""}
     <div data-notes>${notes(criterion)}</div>
-    ${field(ctx, `${path}.name`, "Tên tiêu chí", { single: true, part })}
+    ${field(ctx, `${path}.name`, "Tên tiêu chí", { single: true })}
     <div class="criteria-row">
       ${select(`criteria-${id}-kind`, "Loại", "kind", KIND, criterion.kind)}
       ${select(`criteria-${id}-grade`, "Ai chấm", "grade", { ai: "AI đọc và chấm", code: "Trang tự đếm" }, code ? "code" : "ai")}
@@ -249,12 +250,12 @@ function apply(project, criterion, choice, value, on) {
 const editing = (ctx, element) => {
   const root = element.closest("[data-criterion]");
   if (!root) return [];
-  return [root, ctx.project.criteria.find((one) => one.id === root.dataset.criterion), root.dataset.part];
+  return [root, ctx.project.criteria.find((one) => one.id === root.dataset.criterion)];
 };
 
-export async function editorChange(ctx, element) {
+async function editorChange(ctx, element) {
   const { choice } = element.dataset;
-  const [, criterion, part] = editing(ctx, element);
+  const [, criterion] = editing(ctx, element);
   if (!choice || !criterion) return;
   const { value, checked } = element;
   if (choice === "ending" && !checked && criterion.endings.length <= 1) {
@@ -263,7 +264,7 @@ export async function editorChange(ctx, element) {
     return;
   }
   const { id } = criterion;
-  const done = await ctx.change(part, (project) => {
+  const done = await ctx.change(PART, (project) => {
     ctx.view[`said.${id}`] = apply(project, criterion, choice, value, checked);
     touch(project, `criteria.${id}.name`);
   });
@@ -292,8 +293,8 @@ function refresh(root, criterion) {
   item.querySelector("[data-short]").hidden = !criterionProblems(criterion).length;
 }
 
-export async function editorInput(ctx, element) {
-  const [root, criterion, part] = editing(ctx, element);
+async function editorInput(ctx, element) {
+  const [root, criterion] = editing(ctx, element);
   if (!criterion) return;
   if (element.dataset.try !== undefined) {
     ctx.view[`try.${criterion.id}`] = element.value;
@@ -308,13 +309,13 @@ export async function editorInput(ctx, element) {
       touch(project, `criteria.${criterion.id}.name`);
     };
     const { project } = ctx;
-    if (project.approved.ruler) {
-      if (!(await ctx.change(part, write))) element.value = element.defaultValue;
+    if (project.locked) {
+      if (!(await ctx.change(PART, write))) element.value = element.defaultValue;
       return;
     }
-    const was = Boolean(project.approved[part]);
+    const was = Boolean(project.approved[PART]);
     write(project);
-    markChanged(project, part);
+    markChanged(project, PART);
     ctx.save();
     if (was) ctx.redraw();
     refresh(root, criterion);
@@ -460,7 +461,7 @@ export async function draftCriteria(ctx, keep, signal) {
   if (!answer.criteria.some((one) => words(one.name))) throw { say: "AI chưa soạn được tiêu chí nào. Thử lại nhé." };
   if (signal.aborted) return null;
   let notes = [];
-  const done = await ctx.change("milestones", (live) => {
+  const done = await ctx.change(PART, (live) => {
     notes = applyCriteria(live, answer, keep);
   });
   return done ? notes : null;
@@ -530,15 +531,15 @@ export default {
     async "criterion-delete"(ctx, id) {
       const criterion = ctx.project.criteria.find((one) => one.id === id);
       const sure = await ctx.confirm({ title: "Bỏ tiêu chí này?", text: named(criterion, "Tiêu chí chưa có tên"), yes: "Bỏ" });
-      if (sure) await ctx.change("milestones", (project) => removeItem(project, "criteria", id));
+      if (sure) await ctx.change(PART, (project) => removeItem(project, "criteria", id));
     },
     async add(ctx) {
-      await ctx.change("milestones", (project) => {
+      await ctx.change(PART, (project) => {
         ctx.view.open = addCriterion(project, {});
       });
     },
     async cover(ctx, id) {
-      await ctx.change("milestones", (project) => {
+      await ctx.change(PART, (project) => {
         const requirement = project.contract.requirements.find((one) => one.id === id);
         ctx.view.open = forbiddenFrom(project, requirement);
       });

@@ -36,15 +36,12 @@ def criterion(id, kind, layer, endings=("K1",), milestones=()):
     }
 
 
-def project(criteria=None, situations=("S1",), milestones=(), unclear=()):
+def project(criteria=None, situations=("S1",), milestones=()):
     return {
         "criteria": criteria or [criterion(id, *what) for id, what in CRITERIA.items()],
-        "situations": [
-            {"id": id, "title": id, "group": "normal", "use": "conclude", "ending": "K1"} for id in situations
-        ],
+        "situations": [{"id": id, "title": id, "group": "normal", "ending": "K1"} for id in situations],
         "milestones": [{"id": id, "name": id, "endings": ["K1"]} for id in milestones],
         "written": {},
-        "pilot": {"unclear": list(unclear)} if unclear else None,
     }
 
 
@@ -69,7 +66,9 @@ def of(score, frozen, cells, repeats=1, ways=("a", "b")):
         for repeat, marks in enumerate(runs, 1)
         if marks is not None
     ]
-    return score("scoreRun", {"frozen": frozen, "ways": list(ways), "repeats": repeats}, trials)
+    situations = [one["id"] for one in frozen["situations"]]
+    run = {"frozen": frozen, "ways": list(ways), "situations": situations, "repeats": repeats}
+    return score("scoreRun", run, trials)
 
 
 def test_partial_on_a_required_criterion_is_not_passed(score):
@@ -107,15 +106,6 @@ def test_a_criterion_of_another_ending_is_left_out(score):
     criteria = [criterion("must", "required", "outcome"), criterion("else", "required", "outcome", ["K2"])]
     found = score("scoreTrial", project(criteria), trial({"must": "pass", "else": "fail"}))
     assert (found["max"], found["result"], list(found["marks"])) == (4, "passed", ["must"])
-
-
-def test_a_criterion_the_pilot_left_unclear_counts_as_unclear_however_it_was_marked(score):
-    found = score("scoreTrial", project(unclear=["must"]), trial(FAILED))
-    assert (found["result"], found["marks"]["must"]["mark"], found["score"]["shown"]) == (
-        "unclear",
-        "unclear",
-        100,
-    )
 
 
 def test_a_trial_without_an_answer_fails_all_but_what_is_forbidden(score):
@@ -227,7 +217,9 @@ def test_a_failed_trial_leaves_the_skill_not_run_in_full(score):
         trial(PASSED, situation="S2"),
         trial({}, situation="S2", repeat=2, state="failed"),
     ]
-    found = score("scoreRun", {"frozen": frozen, "ways": ["a"], "repeats": 2}, trials)
+    found = score(
+        "scoreRun", {"frozen": frozen, "ways": ["a"], "situations": ["S1", "S2"], "repeats": 2}, trials
+    )
     skill = found["ways"]["a"]
     assert (skill["complete"], skill["error"], skill["score"]["shown"], skill["conclusion"]) == (
         False,
@@ -240,7 +232,9 @@ def test_a_failed_trial_leaves_the_skill_not_run_in_full(score):
 def test_a_situation_with_no_scored_trial_leaves_the_skill_without_a_score(score):
     frozen = project(situations=["S1", "S2"], milestones=["M1"])
     trials = [trial(PASSED)] + [trial({}, situation="S2", repeat=n, state="failed") for n in (1, 2, 3)]
-    found = score("scoreRun", {"frozen": frozen, "ways": ["a"], "repeats": 3}, trials)
+    found = score(
+        "scoreRun", {"frozen": frozen, "ways": ["a"], "situations": ["S1", "S2"], "repeats": 3}, trials
+    )
     assert found["situations"][1]["ways"]["a"]["score"] is None
     assert found["ways"]["a"]["score"] is None
     assert found["ways"]["a"]["lowest"]["situation"] == "S1"
