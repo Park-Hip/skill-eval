@@ -283,7 +283,19 @@ Nhận xét không làm đổi verdict.
 {
   "run_id": "<mã batch đang công bố>",
   "written_by": "Ai viết, có thể bỏ trống.",
-  "what_to_fix": "Nên sửa gì, dựa trên milestone hoặc lỗi cụ thể.",
+  "fixes": [
+    {
+      "config": "SKILL_C",
+      "cause": "Một nguyên nhân gốc khiến skill này trượt.",
+      "fix": "Nên sửa gì trong skill.",
+      "trials": ["C10-SKILL_C-1", "C10-SKILL_C-2"],
+      "example": {
+        "trial": "C10-SKILL_C-1",
+        "quote": "Một câu chép nguyên văn từ câu trả lời của AI.",
+        "why": "Vì sao câu đó sai."
+      }
+    }
+  ],
   "trials": {
     "C10-NO_SKILL-1": "Nhận xét cho trial này."
   }
@@ -291,6 +303,13 @@ Nhận xét không làm đổi verdict.
 ```
 
 Tên trial có dạng `<case>-<cách chạy>-<lượt>`.
+
+Mỗi mục trong `fixes` là một nguyên nhân gốc của một skill, và trang hiện các mục theo đúng thứ tự trong file.
+`config` là một cách chạy có skill.
+`trials` là các trial FAIL hoặc HARD FAIL của cách chạy đó mà nguyên nhân này giải thích, lấy từ batch hoặc từ `probe`.
+Một trial có thể nằm dưới hai nguyên nhân khác nhau, nhưng không được ghi hai lần cho cùng một nguyên nhân.
+`example` có thể bỏ trống, nhưng nếu có thì `quote` phải nằm nguyên văn trong câu trả lời của một trial đã ghi ở `trials`.
+`publish` từ chối file có mục sai các điều trên, hoặc còn field cũ `what_to_fix`.
 
 ### 5.2. Xem trước
 

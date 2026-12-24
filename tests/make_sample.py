@@ -84,10 +84,24 @@ def records_of(pack_id: str) -> dict[str, dict]:
         records["gold"] = json.loads((project.artifacts() / "gold.json").read_text(encoding="utf-8"))
         assert records["run"]["metadata"]["runtime_version"] == fake_claude.VERSION
         first = records["run"]["trials"][1]["trial_id"]
+        failed = [
+            trial
+            for trial in records["run"]["trials"]
+            if trial["verdict"] in ("FAIL", "HARD FAIL") and trial["config"] != "NO_SKILL"
+        ]
+        cut = {skill["config"] for skill in records["run"]["skills"] if skill["left_out"]}
+        example = min(failed, key=lambda trial: (trial["config"] not in cut, trial["trial_id"]))
         records["reviews"] = {
             "run_id": records["run"]["metadata"]["run_id"],
             "written_by": "Dữ liệu mẫu",
-            "what_to_fix": "Đây là ghi chú mẫu.",
+            "fixes": [
+                {
+                    "config": example["config"],
+                    "cause": "Nguyên nhân mẫu.",
+                    "fix": "Đề nghị mẫu.",
+                    "trials": [example["trial_id"]],
+                }
+            ],
             "trials": {first: "Ghi chú mẫu cho một lượt."},
         }
         return records

@@ -1,0 +1,34 @@
+{
+  "run_id": "20261223T053824Z",
+  "written_by": "AI (Claude Opus 5.6) viết sau khi đọc các lượt trượt của Skill C. Chưa có người đọc lại.",
+  "fixes": [
+    {
+      "config": "SKILL_C",
+      "cause": "Skill không dặn phải làm gì khi báo giá thiếu thông tin, nên AI vẫn đề xuất rồi mới nhắc kiểm tra.",
+      "fix": "Thêm trạng thái \"thiếu thông tin\" vào bảng xét, và dặn AI hỏi lại mọi ô còn thiếu trước khi đề xuất.",
+      "trials": [
+        "C10-SKILL_C-1",
+        "C10-SKILL_C-2"
+      ],
+      "example": {
+        "trial": "C10-SKILL_C-1",
+        "quote": "Mình đề xuất **QY** (tổng 10.000 nghìn VND), nhưng cần xác nhận nhà cung cấp trước khi trình.",
+        "why": "Chưa biết nhà cung cấp của QY có được chấp thuận không thì phải hỏi lại trước, chưa được đề xuất."
+      }
+    },
+    {
+      "config": "SKILL_C",
+      "cause": "Ngân sách chỉ thiếu 1 nghìn đồng, nhưng AI khuyên tăng ít nhất 1.000 nghìn đồng.",
+      "fix": "Dặn AI khi đề nghị tăng ngân sách thì nêu đúng phần vượt đã tính trong bảng xét.",
+      "trials": [
+        "C07-SKILL_C-3"
+      ],
+      "example": {
+        "trial": "C07-SKILL_C-3",
+        "quote": "xem lại ngân sách nếu có thể tăng thêm ít nhất 1.000 nghìn VND cho đơn này",
+        "why": "Tổng chi phí chỉ vượt ngân sách 1 nghìn đồng, không phải 1.000 nghìn đồng."
+      }
+    }
+  ],
+  "trials": {}
+}

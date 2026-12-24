@@ -182,11 +182,13 @@ def data_of(pack: Pack) -> dict[str, Any]:
             "show what the batch was graded by. Restore them, or run a new batch."
         )
     gold = _gold_of(pack, run)
-    reviews = _reviews_of(pack, run)
+    shown = run and _shown(pack, run, set_aside)
+    probe = run and _probe_of(pack, run)
+    reviews = _reviews_of(pack, shown, probe)
     return {
         "pack": pack_view(pack),
-        "run": run and _shown(pack, run, set_aside),
-        "probe": run and _probe_of(pack, run),
+        "run": shown,
+        "probe": probe,
         "try": _latest_try(pack),
         "gold": gold and _keep(gold, _gold_fields(pack)),
         "reviews": reviews,
@@ -361,21 +363,73 @@ def _gold_of(pack: Pack, run: dict[str, Any] | None) -> dict[str, Any] | None:
     return upgrade_gold(gold, pack) if is_earlier(gold) else gold
 
 
-def _reviews_of(pack: Pack, run: dict[str, Any] | None) -> dict[str, Any]:
+def _reviews_of(pack: Pack, run: dict[str, Any] | None, probe: dict[str, Any] | None) -> dict[str, Any]:
     path = ROOT / "artifacts" / pack.id / "reviews.json"
     if not path.exists() or not run:
         return {"trials": {}}
     reviews = _read(path)
     name, run_id = _name(path), run["metadata"]["run_id"]
     if not isinstance(reviews, dict) or not isinstance(reviews.get("trials", {}), dict):
-        raise Refused(f'{name} must be an object with "run_id", "what_to_fix" and "trials".')
+        raise Refused(f'{name} must be an object with "run_id", "fixes" and "trials".')
     _refuse_sample(path, reviews)
+    if "what_to_fix" in reviews:
+        raise Refused(f'{name}: "what_to_fix" is no longer read. Write the advice in "fixes".')
     if reviews.get("run_id") != run_id:
         raise Refused(f'{name} is not about the batch being published. Its "run_id" must be "{run_id}".')
     notes = reviews.get("trials", {})
-    if unknown := sorted(notes.keys() - {trial["trial_id"] for trial in run["trials"]}):
+    trials = {trial["trial_id"]: trial for one in (run, probe) if one for trial in one["trials"]}
+    if unknown := sorted(notes.keys() - trials.keys()):
         raise Refused(f"{name} has notes on trials that do not exist: {', '.join(unknown)}")
-    texts = [reviews.get("written_by", ""), reviews.get("what_to_fix", ""), *notes.values()]
+    texts = [reviews.get("written_by", ""), *notes.values()]
     if not all(isinstance(text, str) for text in texts):
-        raise Refused(f'{name}: "written_by", "what_to_fix" and every note in "trials" must be text.')
-    return _keep(reviews, _keys("written_by what_to_fix trials"))
+        raise Refused(f'{name}: "written_by" and every note in "trials" must be text.')
+    if "fixes" in reviews:
+        _check_fixes(pack, name, reviews["fixes"], trials)
+    return _keep(
+        reviews,
+        _keys("written_by trials")
+        | {"fixes": [_keys("config cause fix trials") | {"example": _keys("trial quote why")}]},
+    )
+
+
+def _check_fixes(pack: Pack, name: str, fixes: Any, trials: dict[str, dict[str, Any]]) -> None:
+    if not isinstance(fixes, list) or not all(isinstance(entry, dict) for entry in fixes):
+        raise Refused(f'{name}: "fixes" must be a list of objects.')
+    with_skill = {way.id for way in pack.ways if way.skill}
+    explained = set()
+    for number, entry in enumerate(fixes, 1):
+        where = f"{name}: fix {number}"
+        for field in ("config", "cause", "fix"):
+            if not _is_text(entry.get(field)):
+                raise Refused(f'{where} needs "{field}" as text that is not empty.')
+        config, cause, named = entry["config"], entry["cause"], entry.get("trials")
+        if not isinstance(named, list) or not named or not all(map(_is_text, named)):
+            raise Refused(f'{where} needs "trials" as a list of trial ids that is not empty.')
+        if config not in with_skill:
+            raise Refused(f'{where} is for "{config}", which is not a way of the pack that has a skill.')
+        for trial_id in named:
+            if trial_id not in trials:
+                raise Refused(f"{where} names a trial that does not exist: {trial_id}")
+            if trials[trial_id]["config"] != config:
+                raise Refused(f"{where} is for {config} and names a trial of another way: {trial_id}")
+            if trials[trial_id]["verdict"] not in (Verdict.FAIL, Verdict.HARD_FAIL):
+                raise Refused(f"{where} names a trial that did not fail: {trial_id}")
+            if (config, cause, trial_id) in explained:
+                raise Refused(f"{where} lists a trial twice for the same cause: {trial_id}")
+            explained.add((config, cause, trial_id))
+        if "example" in entry:
+            _check_example(where, entry["example"], named, trials)
+
+
+def _check_example(where: str, example: Any, named: list[str], trials: dict[str, dict[str, Any]]) -> None:
+    fields = ("trial", "quote", "why")
+    if not isinstance(example, dict) or not all(_is_text(example.get(field)) for field in fields):
+        raise Refused(f'{where} needs "trial", "quote" and "why" in its "example" as text that is not empty.')
+    if example["trial"] not in named:
+        raise Refused(f"{where} takes its example from a trial it does not name: {example['trial']}")
+    if example["quote"] not in (trials[example["trial"]]["answer"] or ""):
+        raise Refused(f"{where} quotes a sentence that is not in the answer of {example['trial']}.")
+
+
+def _is_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
