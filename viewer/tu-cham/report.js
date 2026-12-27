@@ -1,6 +1,7 @@
 import { KIND, drawAnswer, labelsOf, markPassages, readAddress } from "./answer.js";
 import { askJson } from "./ask.js";
 import { criterionOf } from "./faults.js";
+import { resultName, resultText, saveByLink } from "./export.js";
 import { empty } from "./frame.js";
 import { fixWords, olderNote, shownRun, worseFirst } from "./history.js";
 import { LEVELS, isLegacyRun } from "./project.js";
@@ -460,15 +461,20 @@ function page(ctx, model, at) {
   const folded = [sections.situations, sections.milestones, sections.layers]
     .map((one) => part(one.number, one.title, totals(model, one.total), grid(model, one), at))
     .join("");
-  return `<div class="bc">${top}${fixesPart(ctx, model, allMistakes(model, sections.mistakes))}<section class="bc-parts"><h2>Điểm chi tiết</h2><div class="panel">${folded}${trustPart(model, at)}</div></section>${sharePart(ctx)}</div>`;
+  return `<div class="bc">${top}${fixesPart(ctx, model, allMistakes(model, sections.mistakes))}<section class="bc-parts"><h2>Điểm chi tiết</h2><div class="panel">${folded}${trustPart(model, at)}</div></section>${sharePart(ctx, model.run)}</div>`;
 }
 
-function sharePart(ctx) {
-  const copying = ctx.view.copyText
-    ? `<div class="bc-copy"><label for="bc-text">Trình duyệt không cho chép. Nhấn Ctrl+C (máy Mac: Cmd+C) để chép đoạn đã bôi sẵn.</label><textarea id="bc-text" rows="10" readonly>\n${esc(ctx.view.copyText)}</textarea></div>`
+const REFUSED_COPY = "Trình duyệt không cho chép. Nhấn Ctrl+C (máy Mac: Cmd+C) để chép đoạn đã bôi sẵn.";
+const byHand = (name) => `Đoạn dưới là toàn bộ kết quả, đã bôi sẵn: nhấn Ctrl+C (máy Mac: Cmd+C), dán vào một tệp tên ${name} rồi lưu lại.`;
+
+function sharePart(ctx, run) {
+  const { copy } = ctx.view;
+  const copying = copy
+    ? `<div class="bc-copy"><label for="bc-text">${esc(copy.label)}</label><textarea id="bc-text" rows="10" readonly>\n${esc(copy.text)}</textarea></div>`
     : "";
   const download = ctx.view.downloads ? '<button type="button" class="btn" data-act="download">Tải báo cáo</button>' : "";
-  return `<div class="bc-share row"><button type="button" class="btn" data-act="copy">Chép báo cáo</button>${download}</div>${copying}`;
+  const whole = isLegacyRun(run) ? "" : '<button type="button" class="btn" data-act="export">Tải toàn bộ kết quả</button>';
+  return `<div class="bc-share row"><button type="button" class="btn" data-act="copy">Chép báo cáo</button>${download}${whole}</div>${copying}`;
 }
 
 export function reportText(data) {
@@ -552,7 +558,7 @@ function drawReport(ctx, data) {
   if (at.trial) ctx.view.placed = null;
   if (!isLegacyRun(data.run)) {
     const fresh = modelV4(data);
-    return at.trial ? drawAnswerV4({ ...fresh, at }) : pageV4(ctx, fresh, at.at, sharePart(ctx));
+    return at.trial ? drawAnswerV4({ ...fresh, at }) : pageV4(ctx, fresh, at.at, sharePart(ctx, data.run));
   }
   const model = modelOf(data);
   if (at.trial) {
@@ -598,10 +604,10 @@ const reportActions = {
     const text = reportText(ctx.view.shown);
     try {
       await navigator.clipboard.writeText(text);
-      ctx.view.copyText = null;
+      ctx.view.copy = null;
       toast("Đã chép báo cáo");
     } catch {
-      ctx.view.copyText = text;
+      ctx.view.copy = { label: REFUSED_COPY, text };
     }
     ctx.redraw();
   },
@@ -618,6 +624,41 @@ const reportActions = {
       ctx.view.downloads = false;
       toast("Không tải được. Hãy dùng nút Chép báo cáo.");
       ctx.redraw();
+    }
+  },
+  async export(ctx) {
+    const { run } = ctx.view.shown;
+    const name = resultName(run);
+    let text;
+    try {
+      text = await resultText(run.id);
+    } catch (error) {
+      reportError(error);
+      toast("Không đọc được kết quả đã lưu. Hãy tải lại trang rồi thử lại.");
+      return;
+    }
+    const offer = (label) => {
+      ctx.view.copy = { label, text };
+      ctx.redraw();
+    };
+    const downloads = await downloader();
+    if (!downloads) {
+      saveByLink(name, text);
+      if (window.claude || window.self !== window.top) offer(`Nếu không thấy tệp nào được tải về thì chép tay. ${byHand(name)}`);
+      else toast("Đã tải toàn bộ kết quả");
+      return;
+    }
+    try {
+      await downloads.save({ filename: name, data: text });
+      ctx.view.copy = null;
+      toast("Đã tải toàn bộ kết quả");
+      ctx.redraw();
+    } catch (error) {
+      if (STILL_POSSIBLE.includes(error?.code)) {
+        toast("Chưa tải kết quả.");
+        return;
+      }
+      offer(`Không lưu được tệp. ${byHand(name)}`);
     }
   },
   async suggest(ctx) {
@@ -663,7 +704,7 @@ export default {
     const writing = ctx.running("suggest") && run?.id === ctx.view.run?.id;
     if (!writing) ctx.view.run = run ?? null;
     ctx.view.trials = run ? await store.readTrials(run.id) : [];
-    ctx.view.copyText = null;
+    ctx.view.copy = null;
     downloader().then((found) => {
       if (Boolean(found) === Boolean(ctx.view.downloads)) return;
       ctx.view.downloads = Boolean(found);
