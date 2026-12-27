@@ -33,7 +33,7 @@ export function labelsOf(run, names) {
   const short = (way) => names?.[way] ?? (way === "none" ? "Không skill" : two ? way.toUpperCase() : "Có skill");
   const full = (way) =>
     names?.[way] ?? (way === "none" ? "Không skill" : (run.frozen.skills.find((one) => one.id === way)?.name ?? short(way)));
-  const both = (way) => (short(way) === full(way) || way === "none" ? short(way) : `${short(way)} · ${full(way)}`);
+  const both = (way) => (short(way) === full(way) || way === "none" ? short(way) : `${short(way)} (${full(way)})`);
   const inside = (way) => (names?.[way] || way === "none" ? short(way).charAt(0).toLowerCase() + short(way).slice(1) : short(way));
   return { two, short, full, both, inside };
 }
@@ -41,18 +41,19 @@ export function labelsOf(run, names) {
 const resultIcon = (result) => icon(RESULT[result][0]);
 const resultWord = (result) => RESULT[result][1];
 
-export function answerChip({ id, result }, label, href, here) {
+export function answerChip({ id, result }, label, href, { title = "", here = false } = {}) {
   const current = here ? ' aria-current="true"' : "";
-  return `<a class="bc-chip" href="${href}" data-trial="${esc(id)}" aria-label="${esc(label)}: ${resultWord(result)}"${current}>${resultIcon(result)}<span>${esc(label)}</span></a>`;
+  const whole = title ? `${title}, ${label.toLowerCase()}` : label;
+  return `<a class="bc-chip" href="${href}" data-trial="${esc(id)}" aria-label="${esc(whole)}: ${resultWord(result)}"${current}>${resultIcon(result)}<span>${esc(label)}</span></a>`;
 }
 
 const lostMarks = (scored) => Object.entries(scored.marks).filter(([, one]) => LOST.includes(one.mark));
 
 function criterionLine(criterion, found) {
   const [shape, word] = criterion.kind === "forbidden" && found.mark === "fail" ? ["h", "Phạm điều cấm"] : MARK[found.mark];
-  const quote = found.quote ? `<p class="small">Câu được chép: ${quoted(found.quote)}</p>` : "";
-  const said = found.said ? `<p class="small soft">${esc(found.said)}</p>` : "";
-  return `<li class="bc-mark ${shape}">${icon(shape)}<div><p><b>${esc(criterion.name)}</b></p><p class="small"><b class="bc-word">${word}</b> · ${KIND[criterion.kind]}</p>${said}${quote}</div></li>`;
+  const quote = found.quote ? `<p>${quoted(found.quote)}</p>` : "";
+  const said = found.said ? `<p class="soft">${esc(found.said)}</p>` : "";
+  return `<li class="bc-mark ${shape}">${icon(shape)}<div><p class="bc-which"><b>${esc(criterion.name)}</b><span>${KIND[criterion.kind]}</span></p>${shape === "p" ? `<span class="unseen">${word}</span>` : `<p class="bc-word">${word}</p>`}${said}${quote}</div></li>`;
 }
 
 const block = (title, body) => (body ? `<section class="bc-block"><h3>${title}</h3>${body}</section>` : "");
@@ -73,33 +74,42 @@ export function drawAnswer({ run, trials, report, labels, at }) {
   const criteria = run.frozen.criteria.filter((one) => scored.marks[one.id] && appliesTo(one, situation.ending));
   const order = (one) => (LOST.includes(scored.marks[one.id].mark) ? 0 : scored.marks[one.id].mark === "unclear" ? 1 : 2);
   const sorted = [...criteria].sort((a, b) => order(a) - order(b));
+  const lines = (some) => `<ul class="bc-marks">${some.map((one) => criterionLine(one, scored.marks[one.id])).join("")}</ul>`;
+  const open = sorted.filter((one) => order(one) < 2);
+  const passed = sorted.filter((one) => order(one) === 2);
+  const marks =
+    open.length && passed.length
+      ? `${lines(open)}<details class="peek bc-passed" id="bc-dat"><summary>${passed.length} tiêu chí đã đạt</summary>${lines(passed)}</details>`
+      : lines(sorted);
   const row = report.situations.find((one) => one.id === scored.situation);
   const others = report.order
     .map((way) => {
       const chips = row.ways[way].trials.map((id) =>
-        answerChip(report.trials[id], `Lượt ${report.trials[id].repeat}`, reportHref({ trial: id, at: at.at, run: run.id }), id === scored.id),
+        answerChip(report.trials[id], `Lượt ${report.trials[id].repeat}`, reportHref({ trial: id, at: at.at, run: run.id }), { here: id === scored.id }),
       );
-      return `<li><span class="small">${esc(labels.short(way))}</span><span class="bc-chips">${chips.join("")}</span></li>`;
+      return `<li${way === scored.way ? ' class="on"' : ""}><span>${esc(labels.short(way))}</span><div class="bc-chips">${chips.join("")}</div></li>`;
     })
     .join("");
   const lost = lostMarks(scored).map(([id]) => run.frozen.criteria.find((one) => one.id === id).name);
-  const score = scored.score ? ` · ${scored.score.shown} điểm` : "";
-  const files = (raw.files ?? []).map((file) => `<div class="bc-file"><p class="small soft">${esc(file.path)}</p><pre>${esc(file.text)}</pre></div>`).join("");
+  const score = scored.score ? `<span>${scored.score.shown} điểm</span>` : "";
+  const files = (raw.files ?? []).map((file) => `<div class="bc-file"><p class="hint">${esc(file.path)}</p><pre>${esc(file.text)}</pre></div>`).join("");
   const text = raw.answer?.trim() ? markdown(raw.answer) : `<p class="soft">${files ? "Trợ lý không trả lời bằng chữ." : "Không có câu trả lời."}</p>`;
   const cut = raw.cut_short ? '<p class="flag">Câu trả lời bị cắt giữa chừng vì quá dài.</p>' : "";
   return `<div class="bc-answer">${back}
-    <h2>${esc(situation.title)}</h2>
-    <p>${esc(labels.both(scored.way))} · lượt ${scored.repeat}</p>
-    <p class="bc-verdict ${RESULT[scored.result][0]}">${resultIcon(scored.result)}<b>${resultWord(scored.result)}${score}</b>${lost.length ? `<span>Mất điểm ở: ${esc(lost.join("; "))}</span>` : ""}</p>
-    <ul class="bc-others" aria-label="Câu trả lời khác của tình huống này">${others}</ul>
-    ${block("Người dùng hỏi", `<p class="bc-pre">${esc(situation.prompt)}</p>`)}
-    ${situation.data?.trim() ? `<details class="fold bc-data" id="bc-data"><summary><b>Dữ liệu đi kèm</b></summary><div class="inside bc-pre">${esc(situation.data)}</div></details>` : ""}
-    ${block("Câu trả lời", `${cut}<div class="bc-text" data-answer>${text}</div>`)}
+    <div class="bc-which-one"><div><h2>${esc(situation.title)}</h2><p class="soft">${esc(labels.both(scored.way))}, lượt ${scored.repeat}</p></div>
+    <ul class="bc-others" aria-label="Câu trả lời khác của tình huống này">${others}</ul></div>
+    <div class="result bc-verdict"><p class="stamp ${RESULT[scored.result][0]}">${icon(RESULT[scored.result][0], true)}<b>${resultWord(scored.result)}</b>${score}</p>${lost.length ? `<p>Mất điểm ở: ${esc(lost.join("; "))}</p>` : ""}</div>
+    <div class="see"><div>
+    ${block("Người dùng hỏi", `<p class="ask">${esc(situation.prompt)}</p>`)}
+    ${situation.data?.trim() ? `<details class="peek bc-data" id="bc-data"><summary>Dữ liệu đi kèm</summary><div class="inside bc-pre">${esc(situation.data)}</div></details>` : ""}
+    ${block("Câu trả lời", `${cut}<div class="ans bc-text" data-answer>${text}</div>`)}
     ${block("File trợ lý tạo", files && `<div data-answer>${files}</div>`)}
-    ${block("Từng tiêu chí", `<ul class="bc-marks">${sorted.map((one) => criterionLine(one, scored.marks[one.id])).join("")}</ul>`)}
+    </div><div>
+    ${block("Từng tiêu chí", marks)}
     ${block("Đáp án đúng", `<p class="bc-pre">${esc(situation.answer)}</p>`)}
     ${block("Cách kết thúc đúng", ending ? `<p>${esc(ending.name)}</p>` : "")}
     ${block("Skill có được mở không", `<p>${openedWords(raw, scored.way)}</p>`)}
+    </div></div>
   </div>`;
 }
 

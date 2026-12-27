@@ -12,6 +12,11 @@ const STOP = new Set([
 ]);
 const TIER = { "claude-haiku-5-5": "quick" };
 
+const OWN_COPY =
+  window.parent === window
+    ? "Muốn dùng AI, hãy mở trang trên claude.ai, đăng nhập, bấm <b>Duplicate</b> ở góc trên bên phải rồi làm trong bản vừa tạo."
+    : "AI chỉ chạy trong bản của riêng bạn. Đăng nhập Claude, bấm <b>Duplicate</b> ở góc trên bên phải rồi làm trong bản vừa tạo. Chữ gõ ở trang này không tự sang bản đó.";
+
 const kindOf = (value) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value);
 const isA = (value, type) => (type === "integer" ? Number.isInteger(value) : kindOf(value) === type);
 

@@ -75,7 +75,7 @@ export function fixWords(report) {
   const titles = worse.map((id) => report.situations.find((one) => one.id === id).title);
   return [
     scored ? `So từng tình huống: ${better.length} tốt lên, ${same.length} giữ nguyên, ${worse.length} xấu đi.` : null,
-    worse.length ? `Xấu đi: ${titles.join("; ")}. Xem ở đầu mục 3.` : null,
+    worse.length ? `Xấu đi: ${titles.join("; ")}. Xem ở phần Từng tình huống.` : null,
     `Bạn đã thấy lỗi ở ${count} tình huống này trước khi sửa. Điểm tăng cho biết lỗi cũ đã hết, chưa chứng minh skill tốt hơn ở tình huống mới.`,
   ]
     .filter(Boolean)
@@ -172,11 +172,9 @@ export function olderNote(runs, shown) {
 
 export function historyList(entries) {
   const item = (one) =>
-    `<li${one.shown ? ' aria-current="true"' : ""}><p class="fix-run-title"><b>${esc(one.title)}</b><span class="small soft">${when(one.run.started_at)}</span></p>
-      <p class="small">${esc(one.compared)}</p>
-      <p class="small soft">${esc(one.state)}${one.scores ? ` · ${esc(one.scores)}` : ""}</p>
-      ${one.conclusion ? `<p>${esc(one.conclusion)}</p>` : ""}
-      <p class="small">${one.shown ? "Đang xem ở trên" : `<a href="${reportHref({ run: one.run.id })}" aria-label="Mở báo cáo: ${esc(one.title)}, ${when(one.run.started_at)}">Mở báo cáo</a>`}</p></li>`;
+    `<li${one.shown ? ' aria-current="true"' : ""}><p><b>${esc(one.title)}</b><span>${when(one.run.started_at)}</span></p>
+      <div><p>${esc(one.conclusion)}</p><p class="hint">${esc(one.scores ? `${one.state}: ${one.scores}` : `${one.compared}. ${one.state}`)}.</p></div>
+      <p>${one.shown ? '<span class="soft">Đang xem</span>' : `<a href="${reportHref({ run: one.run.id })}" aria-label="Mở báo cáo: ${esc(one.title)}, ${when(one.run.started_at)}">Mở báo cáo</a>`}</p></li>`;
   const list = (some) => `<ul class="fix-runs">${some.map(item).join("")}</ul>`;
   const older = entries.slice(3);
   return `<section class="fix-history"><h2>Các lần chạy</h2>${list(entries.slice(0, 3))}${

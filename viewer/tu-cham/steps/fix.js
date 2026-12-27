@@ -16,10 +16,10 @@ import {
   when,
 } from "../history.js";
 import { headline, lower } from "../report.js";
-import { BUSY_ELSEWHERE, activeRun, activity, continueRun, elapsedOf, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
+import { BUSY_ELSEWHERE, activeRun, activity, continueRun, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
 import { scoreRun } from "../score.js";
 import * as store from "../store.js";
-import { blocker, duration, flag, keepClock, progress, stopped } from "./run.js";
+import { blocker, flag, keepClock, progress, running, stopped } from "./run.js";
 import { checkSkill, classifySkill, parseSkill, readSkillFiles, refusalLine, REFUSED, skippedLine, withBlanks } from "./skill.js";
 
 const KEY = "fix";
@@ -94,20 +94,20 @@ function choices(ctx, { line, draft, versions, version }) {
   const skills = line.frozen.skills;
   const which =
     skills.length > 1
-      ? `<fieldset class="fix-which"><legend>Sửa skill nào</legend>${each(
+      ? `<div class="checks" role="radiogroup" aria-labelledby="fix-which"><span id="fix-which">Sửa skill nào</span><div>${each(
           skills,
           (skill) =>
-            `<label><input type="radio" name="fix-skill" id="fix-skill-${skill.id}" data-fix="skill" value="${skill.id}"${draft.skill === skill.id ? " checked" : ""}> Skill ${skill.id.toUpperCase()}: ${esc(skill.name)}</label>`,
-        )}</fieldset>`
+            `<label><input type="radio" name="fix-skill" id="fix-skill-${skill.id}" data-fix="skill" value="${skill.id}"${draft.skill === skill.id ? " checked" : ""}><span>Skill ${skill.id.toUpperCase()}: ${esc(skill.name)}</span></label>`,
+        )}</div></div>`
       : "";
   const from =
     versions.length > 1
-      ? `<div class="fix-from"><label for="fix-base">Sửa tiếp từ bản nào</label><select id="fix-base" data-fix="base">${[...versions]
+      ? `<div class="pick"><label for="fix-base">Sửa tiếp từ bản nào</label><div><select id="fix-base" data-fix="base">${[...versions]
           .reverse()
           .map((one) => `<option value="${one.id}"${one.id === version.id ? " selected" : ""}>${esc(versionLabel(ctx, one))}</option>`)
-          .join("")}</select></div>`
-      : `<p class="small soft">Bạn đang sửa bản đã chạy thật ngày ${when(version.run.started_at)}.</p>`;
-  return which + from;
+          .join("")}</select></div></div>`
+      : `<p class="hint">Bạn đang sửa bản đã chạy thật ngày ${when(version.run.started_at)}.</p>`;
+  return `<div class="fix-choices">${which}${from}</div>`;
 }
 
 function mistakes(ctx, { version }) {
@@ -117,28 +117,27 @@ function mistakes(ctx, { version }) {
   const one = (error) => {
     const fault = error.trials.find((trial) => trial.quote) ?? error.trials[0];
     const hint = hints[error.criterion];
-    return `<li class="fix-mistake${error.forbidden ? " bad" : ""}">${error.forbidden ? '<p class="tags"><span class="tag h">Phạm điều cấm</span></p>' : ""}
-      <h4>${esc(error.name)}</h4>
-      <p class="small soft">${error.count} lượt bị lỗi</p>
-      ${fault.quote ? `<p class="small"><span class="soft">AI viết:</span> ${quoted(fault.quote)}</p>` : ""}
-      ${fault.noAnswer ? '<p class="small">Không có câu trả lời.</p>' : fault.said ? `<p class="small"><span class="soft">Vì sao bị trừ:</span> ${esc(fault.said)}</p>` : ""}
-      ${hint ? `<div class="fix-hint"><p><b>Gợi ý của AI:</b> ${esc(hint.why)}</p><p><b>Nên dặn thêm:</b> ${esc(hint.fix)}</p></div>` : ""}
-      <p class="small"><a href="${reportHref({ trial: fault.id, run: run.id })}" aria-label="Mở câu trả lời bị lỗi: ${esc(error.name)}">Mở câu trả lời</a></p></li>`;
+    return `<li class="fix-mistake${error.forbidden ? " bad" : ""}"><h4>${esc(error.name)}</h4>
+      <p class="tags">${error.forbidden ? '<span class="tag h">Phạm điều cấm</span>' : ""}<span class="soft">${error.count} lượt bị lỗi</span></p>
+      ${fault.quote ? `<p><span class="soft">AI viết:</span> ${quoted(fault.quote)}</p>` : ""}
+      ${fault.noAnswer ? "<p>Không có câu trả lời.</p>" : fault.said ? `<p><span class="soft">Vì sao bị trừ:</span> ${esc(fault.said)}</p>` : ""}
+      ${hint ? `<div class="bc-hint fix-hint"><p>${esc(hint.why)}</p><p><b>Nên dặn thêm:</b> ${esc(hint.fix)}</p><p class="soft">Gợi ý của AI</p></div>` : ""}
+      <p><a href="${reportHref({ trial: fault.id, run: run.id })}" aria-label="Mở câu trả lời bị lỗi: ${esc(error.name)}">Mở câu trả lời</a></p></li>`;
   };
   const list = (some) => `<ol>${some.map(one).join("")}</ol>`;
   const more = errors.slice(TOP);
   const unasked = errors.slice(0, TOP).some((error) => !hints[error.criterion]);
   return `<aside class="fix-side" aria-label="Lỗi của bản đang sửa"><h3>Lỗi của bản đang sửa</h3>
     ${errors.length ? list(errors.slice(0, TOP)) : '<p class="soft">Không thấy lỗi nào ở các câu đã chấm.</p>'}
-    ${more.length ? `<details class="fold" id="fix-more"><summary><b>Thêm ${more.length} lỗi</b></summary><div class="inside">${list(more)}</div></details>` : ""}
-    ${unasked ? `<p class="small soft">Muốn có gợi ý thì bấm nút nhờ AI ở <a href="${reportHref({ at: "p2", run: run.id })}">mục 2 của lần chạy đó</a>.</p>` : ""}</aside>`;
+    ${more.length ? `<details class="peek" id="fix-more"><summary>Thêm ${more.length} lỗi</summary><div class="inside">${list(more)}</div></details>` : ""}
+    ${unasked ? `<p class="hint">Muốn có gợi ý thì bấm nút nhờ AI trong <a href="${reportHref({ at: "p2", run: run.id })}">báo cáo của lần chạy đó</a>.</p>` : ""}</aside>`;
 }
 
 const SIGN = { add: ["ins", "+", "Thêm:"], del: ["del", "-", "Bỏ:"], same: ["span", " ", ""] };
 
 function diffRow({ kind, text }) {
   const [tag, sign, word] = SIGN[kind];
-  return `<li class="fix-line ${kind}"><span class="fix-sign" aria-hidden="true">${sign}</span><${tag}>${word ? `<span class="fix-sr">${word} </span>` : ""}${esc(text) || "&nbsp;"}</${tag}></li>`;
+  return `<li class="fix-line ${kind}"><span class="fix-sign" aria-hidden="true">${sign}</span><${tag}>${word ? `<span class="unseen">${word} </span>` : ""}${esc(text) || "&nbsp;"}</${tag}></li>`;
 }
 
 const rows = (lines) => `<ul>${lines.map(diffRow).join("")}</ul>`;
@@ -150,7 +149,7 @@ function diffOf(id, old, fresh) {
   if (!added && !removed) return "";
   const block = ({ folded, lines: some }, index) =>
     folded ? `<details id="fix-same-${id}-${index}"><summary>${some.length} dòng giữ nguyên</summary>${rows(some)}</details>` : rows(some);
-  return `<p class="small">Thêm ${added} dòng, bỏ ${removed} dòng.</p>
+  return `<p class="hint">Thêm ${added} dòng, bỏ ${removed} dòng.</p>
     <div class="fix-diff" role="region" aria-label="Chỗ khác nhau theo từng dòng" tabindex="0">${diffBlocks(lines).map(block).join("")}</div>`;
 }
 
@@ -183,10 +182,10 @@ function runBar(ctx, found) {
     : "";
   return `<div class="fix-go">
     <p><b>${count.trials} lượt</b>: ${count.situations} tình huống, bản cũ và bản mới, mỗi bản ${count.repeats} lượt. Bản cũ cũng chạy lại từ đầu.</p>
-    <p class="small soft">Khoảng ${count.calls} lần gọi Claude, thêm một lần để đọc bản mới. Số này trừ vào gói Claude của bạn. Thước đo, tình huống và model giữ như lần chạy thật.</p>
+    <p class="hint">Khoảng ${count.calls} lần gọi Claude, thêm một lần để đọc bản mới. Số này trừ vào gói Claude của bạn. Thước đo, tình huống và model giữ như lần chạy thật.</p>
     ${ctx.view.problem ? errorLine(ctx.view.problem) : ""}${asked}${ctx.status(READ)}${blocker(ctx.view)}
     <p class="fix-same-note"${same ? "" : " hidden"}>Bản mới giống hệt bản cũ. Sửa ít nhất một chỗ thì mới chạy được.</p>
-    <div class="row"><button type="button" class="run" data-act="go" data-ai${off}>Chạy bản cũ và bản mới</button><button type="button" class="btn" data-act="close">Thôi</button></div></div>`;
+    <div class="row"><button type="button" class="run" data-act="go" data-ai${off}>Chạy bản cũ và bản mới</button><button type="button" class="quiet" data-act="close">Thôi</button></div></div>`;
 }
 
 function editor(ctx, found) {
@@ -201,7 +200,7 @@ function editor(ctx, found) {
     <div class="fix-columns"><div class="fix-main">
       <label class="fix-label" for="fix-text">Nội dung SKILL.md của bản mới</label>
       <textarea id="fix-text" rows="18" spellcheck="false"${busy ? " readonly" : ""}>\n${esc(draft.text)}</textarea>
-      <p class="small soft">${attached} Muốn đổi file thì chọn lại cả skill đã sửa, gồm SKILL.md.</p>
+      <p class="hint">${attached} Muốn đổi file thì chọn lại cả skill đã sửa, gồm SKILL.md.</p>
       <div class="row">${picker("fix-files", "Chọn file", "multiple")}${picker("fix-folder", "Chọn cả thư mục", "webkitdirectory")}</div>
       ${skippedLine(ctx.view.left)}
     </div>${mistakes(ctx, found)}</div>
@@ -213,7 +212,7 @@ const goOnButton = (ctx, run) =>
   `<div class="run-acts"><button type="button" class="run" data-act="goOn" data-ai data-v="${run.id}"${ctx.view.tools === true ? "" : " disabled"}>Chạy tiếp</button></div>`;
 
 const fold = (run, trials) =>
-  `<details class="run-detail" id="fix-progress"><summary>Số lượt theo tình huống</summary>${progress(run, trials, (way) => NAMES[way])}</details>`;
+  `<details class="peek run-detail" id="fix-progress"><summary>Số lượt theo tình huống</summary>${progress(run, trials, (way) => NAMES[way])}</details>`;
 
 function work(ctx, found) {
   const { view, project } = ctx;
@@ -222,14 +221,14 @@ function work(ctx, found) {
   if (driven) {
     const own = view.data.get(driven);
     if (own?.run.kind !== "fix") return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi sửa tiếp.");
-    return `<p class="run-time">Đang chạy bản cũ và bản mới, đã <span data-elapsed>${duration(elapsedOf(own.run))}</span>. Giữ tab này mở.</p>${progress(own.run, own.trials, (way) => NAMES[way])}`;
+    return running(own.run, own.trials, "Đang chạy bản cũ và bản mới, đã", (way) => NAMES[way]);
   }
   if (ctx.running(KEY)) return "";
   const last = view.runs.filter((run) => run.kind === "fix").at(-1);
   const open = last && !last.finished_at ? view.data.get(last.id) : null;
   if (view.active === "elsewhere") return `${flag(BUSY_ELSEWHERE)}${open ? fold(open.run, open.trials) : ""}`;
   const paused = open
-    ? `<p><b>${esc(runTitle(view.runs, open.run))}</b> chưa chạy xong.</p>${stopped(open.run, open.trials, "Khi model cũ dùng lại được thì bấm Chạy tiếp. Muốn đổi model thì phải chạy thật lại ở bước 5.")}${blocker(view)}${goOnButton(ctx, open.run)}${fold(open.run, open.trials)}`
+    ? `<p><b>${esc(runTitle(view.runs, open.run))}</b> chưa chạy xong.</p>${stopped(open.run, open.trials, "Khi model cũ dùng lại được thì bấm Chạy tiếp. Muốn đổi model thì phải chạy thật lại ở bước 4.")}${blocker(view)}${goOnButton(ctx, open.run)}${fold(open.run, open.trials)}`
     : "";
   const faults = shown.kind === "fix" && shown.finished_at ? faultsOf(view.data.get(shown.id).trials).length : 0;
   const again = faults
@@ -260,7 +259,7 @@ function entry(ctx, run, shown) {
     scores: run.ways
       .filter((way) => report.ways[way].complete && report.ways[way].score)
       .map((way) => `${name(way)} ${report.ways[way].score.shown} điểm`)
-      .join(" · "),
+      .join(", "),
     conclusion: headline(run, trials) ?? "Chưa chạy đủ nên chưa kết luận.",
   };
 }

@@ -84,18 +84,18 @@ export const short = (list, most = 3) =>
 const option = (value, name, chosen) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(name)}</option>`;
 
 const select = (id, label, choice, options, chosen, locked = false) =>
-  `<div class="criteria-pick"><label for="${id}">${label}</label><select id="${id}" data-choice="${choice}"${locked ? " disabled" : ""}>${each(Object.entries(options), ([value, name]) => option(value, name, chosen))}</select></div>`;
+  `<div class="pick"><label for="${id}">${label}</label><div><select id="${id}" data-choice="${choice}"${locked ? " disabled" : ""}>${each(Object.entries(options), ([value, name]) => option(value, name, chosen))}</select></div></div>`;
 
 export const checklist = (prefix, legend, choice, items, chosen) =>
-  `<fieldset class="criteria-checks"><legend>${legend}</legend>${
+  `<div class="checks" role="group" aria-labelledby="${prefix}-${choice}-of"><span id="${prefix}-${choice}-of">${legend}</span><div>${
     items.length
       ? each(
           items,
           ([value, name]) =>
             `<label><input type="checkbox" id="${prefix}-${choice}-${value}" data-choice="${choice}" value="${value}"${chosen.includes(value) ? " checked" : ""}><span data-live="${choice === "ending" ? `endings.${value}.name` : choice === "milestone" ? `milestones.${value}.name` : ""}">${esc(name)}</span></label>`,
         )
-      : `<p class="small soft">Chưa có mục nào để chọn.</p>`
-  }</fieldset>`;
+      : '<p class="soft">Chưa có mục nào để chọn.</p>'
+  }</div></div>`;
 
 function notes(criterion) {
   const problems = criterionProblems(criterion);
@@ -129,19 +129,19 @@ function tried(criterion, text) {
 function checkFields(ctx, criterion) {
   const { id, check } = criterion;
   const box = (key, label, value) =>
-    `<div class="criteria-number"><label for="criteria-${id}-${key}">${label}</label><input type="text" inputmode="numeric" autocomplete="off" id="criteria-${id}-${key}" data-check="${key}" value="${esc(value ?? "")}"></div>`;
+    `<div><label for="criteria-${id}-${key}">${label}</label><input type="text" inputmode="numeric" autocomplete="off" id="criteria-${id}-${key}" data-check="${key}" value="${esc(value ?? "")}"></div>`;
   const values = COUNT.includes(check?.name)
-    ? `<div class="criteria-row">${box("low", "Ít nhất", check.value?.[0])}${box("high", "Nhiều nhất", check.value?.[1])}${criterion.levels.partial !== null ? box("within", "Một phần nếu lệch không quá", check.partial_within) : ""}</div>`
+    ? `<div class="criteria-count">${box("low", "Ít nhất", check.value?.[0])}${box("high", "Nhiều nhất", check.value?.[1])}${criterion.levels.partial !== null ? box("within", "Một phần nếu lệch không quá", check.partial_within) : ""}</div>`
     : `<div class="field"><div class="field-head"><label for="criteria-${id}-words">Các cụm chữ, mỗi dòng một cụm</label></div><textarea id="criteria-${id}-words" data-check="words" rows="3">\n${esc((check?.value ?? []).join("\n"))}</textarea></div>`;
   const text = ctx.view[`try.${id}`] ?? "";
   return `${select(`criteria-${id}-check`, "Trang đếm gì", "check", CHECKS, check?.name)}${values}
-    <div class="criteria-try"><div class="field-head"><label for="criteria-${id}-try">Thử phép kiểm</label></div><textarea id="criteria-${id}-try" data-try rows="2" placeholder="Dán một câu trả lời vào đây">\n${esc(text)}</textarea><p class="small" data-tried role="status">${tried(criterion, text)}</p></div>`;
+    <div class="pick"><label for="criteria-${id}-try">Thử phép kiểm</label><div><textarea id="criteria-${id}-try" data-try rows="2" placeholder="Dán một câu trả lời vào đây">\n${esc(text)}</textarea><p class="hint" data-tried role="status">${tried(criterion, text)}</p></div></div>`;
 }
 
 function seenFields(criterion) {
   const chosen = criterion.sees ?? [];
   const words = chosen.map((name) => SEES[name]).join(", ") || "chỉ câu hỏi và câu trả lời";
-  return `<details class="criteria-seen" id="criteria-${criterion.id}-seen"><summary>AI chấm được xem: ${esc(words)}</summary>${checklist(`criteria-${criterion.id}`, "Cho AI chấm xem thêm", "sees", Object.entries(SEES), chosen)}</details>`;
+  return `<details class="peek criteria-seen" id="criteria-${criterion.id}-seen"><summary>AI chấm được xem: ${esc(words)}</summary>${checklist(`criteria-${criterion.id}`, "Cho AI chấm xem thêm", "sees", Object.entries(SEES), chosen)}</details>`;
 }
 
 function criterionEditor(ctx, id) {
@@ -151,34 +151,30 @@ function criterionEditor(ctx, id) {
   const path = `criteria.${id}`;
   const forbidden = criterion.kind === "forbidden";
   const code = criterion.grade_by === "code";
-  const level = (name, label) => field(ctx, `${path}.levels.${name}`, label, { rows: 2 });
+  const level = (name, label) => field(ctx, `${path}.levels.${name}`, label, { rows: 1 });
   const countable = !forbidden && (!code || COUNT.includes(criterion.check?.name));
   const partial = countable
-    ? `<label class="criteria-toggle"><input type="checkbox" id="criteria-${id}-partial" data-choice="partial"${criterion.levels.partial !== null ? " checked" : ""}><span>Có mức Một phần (chỉ khi đếm được)</span></label>${
+    ? `<label class="opt criteria-toggle"><input type="checkbox" id="criteria-${id}-partial" data-choice="partial"${criterion.levels.partial !== null ? " checked" : ""}><span>Có mức Một phần (chỉ khi đếm được)</span></label>${
         criterion.levels.partial !== null ? level("partial", "Một phần khi") : ""
       }`
-    : `<p class="small soft criteria-only">${forbidden ? "Điều cấm chỉ có phạm hoặc không phạm." : "Phép tìm chữ chỉ có đạt hoặc trượt."}</p>`;
+    : `<p class="hint criteria-toggle">${forbidden ? "Điều cấm chỉ có phạm hoặc không phạm." : "Phép tìm chữ chỉ có đạt hoặc trượt."}</p>`;
   const requirements = { "": "Không từ yêu cầu nào" };
   for (const one of project.contract.requirements) requirements[one.id] = one.text;
-  const source = project.contract.requirements.find((one) => one.id === criterion.from);
   const said = ctx.view[`said.${id}`];
-  return `<div class="criteria-editor" data-criterion="${id}">
+  return `<div class="criteria-editor paper rows-inside" data-criterion="${id}">
     ${said ? `<p class="flag criteria-said" role="status">${esc(said)}</p>` : ""}
     <div data-notes>${notes(criterion)}</div>
     ${field(ctx, `${path}.name`, "Tên tiêu chí", { single: true })}
-    <div class="criteria-row">
-      ${select(`criteria-${id}-kind`, "Loại", "kind", KIND, criterion.kind)}
-      ${select(`criteria-${id}-grade`, "Ai chấm", "grade", { ai: "AI đọc và chấm", code: "Trang tự đếm" }, code ? "code" : "ai")}
-      ${select(`criteria-${id}-layer`, "Nhóm", "layer", LAYERS, criterion.layer, forbidden)}
-    </div>
-    ${code ? checkFields(ctx, criterion) : seenFields(criterion)}
     ${level("pass", forbidden ? "Không phạm khi" : "Đạt khi")}
     ${level("fail", forbidden ? "Phạm khi" : "Trượt khi")}
     ${partial}
+    ${select(`criteria-${id}-kind`, "Loại", "kind", KIND, criterion.kind)}
+    ${select(`criteria-${id}-layer`, "Nhóm", "layer", LAYERS, criterion.layer, forbidden)}
+    ${select(`criteria-${id}-grade`, "Ai chấm", "grade", { ai: "AI đọc và chấm", code: "Trang tự đếm" }, code ? "code" : "ai")}
+    ${code ? checkFields(ctx, criterion) : seenFields(criterion)}
     ${checklist(`criteria-${id}`, "Chứng minh milestone", "milestone", project.milestones.map((one) => [one.id, named(one, "Milestone chưa có tên")]), criterion.milestones)}
     ${checklist(`criteria-${id}`, "Áp dụng khi kết thúc bằng", "ending", project.endings.map((one) => [one.id, named(one, "Cách chưa có tên")]), criterion.endings)}
-    <p class="small soft criteria-source">${source ? `Suy ra từ yêu cầu: ${esc(source.text)}` : "Không suy ra từ yêu cầu nào trong đặc tả."}</p>
-    ${select(`criteria-${id}-from`, "Đổi yêu cầu gốc", "from", requirements, criterion.from ?? "")}
+    ${select(`criteria-${id}-from`, "Suy ra từ yêu cầu", "from", requirements, criterion.from ?? "")}
   </div>`;
 }
 
@@ -471,7 +467,7 @@ export const busy = (ctx) => ctx.running("draft") || ctx.running("criteria");
 
 export const draftButton = (ctx, act, label, primary = false) => {
   const off = !ctx.canAsk || !ctx.project.approved.contract || busy(ctx);
-  return `<button type="button" class="${primary ? "run" : "btn"}" data-act="${act}" data-ai${off ? " disabled" : ""}>${label}</button>`;
+  return `<button type="button" class="${primary ? "run" : "quiet"}" data-act="${act}" data-ai${off ? " disabled" : ""}>${label}</button>`;
 };
 
 export const statusBox = (ctx, key) => `<div class="criteria-status">${ctx.status(key)}</div>`;
@@ -484,14 +480,10 @@ export const fixedLine = (notes) =>
 function item(ctx, criterion) {
   const { project, view } = ctx;
   const proved = project.milestones.filter((one) => criterion.milestones.includes(one.id));
-  const chips = [
-    `<span class="criteria-kind" data-kind="${criterion.kind}">${KIND[criterion.kind]}</span>`,
-    `<span>${graderName(criterion)}</span>`,
-    `<span>${esc(proved.length ? proved.map((one) => named(one, "Milestone chưa có tên")).join(", ") : "Chưa gắn milestone")}</span>`,
-  ];
+  const proves = proved.length ? `Chấm milestone: ${proved.map((one) => named(one, "Milestone chưa có tên")).join(", ")}.` : "Chưa gắn milestone.";
   const id = `criteria-item-${criterion.id}`;
-  return `<li class="criteria-item"><details id="${id}"${view.open === criterion.id ? " open" : ""}><summary><span class="criteria-head"><b data-title>${esc(named(criterion, "Tiêu chí chưa có tên"))}</b><span class="criteria-chips">${chips.join("")}<em data-short${criterionProblems(criterion).length ? "" : " hidden"}>Còn thiếu</em></span></span></summary>
-    <div class="criteria-inside">${criterionEditor(ctx, criterion.id)}<button type="button" class="btn criteria-drop" data-act="criterion-delete" data-v="${criterion.id}">Bỏ tiêu chí này</button></div></details></li>`;
+  return `<li class="criteria-item"><details id="${id}"${view.open === criterion.id ? " open" : ""}><summary><b data-title>${esc(named(criterion, "Tiêu chí chưa có tên"))}</b><span class="side"><em data-short${criterionProblems(criterion).length ? "" : " hidden"}>Còn thiếu</em><span data-kind="${criterion.kind}">${KIND[criterion.kind]}</span></span><span class="more-of">${graderName(criterion)}. ${esc(proves)}</span></summary>
+    ${criterionEditor(ctx, criterion.id)}<div class="rows-end"><button type="button" class="quiet" data-act="criterion-delete" data-v="${criterion.id}">Bỏ tiêu chí này</button></div></details></li>`;
 }
 
 export default {
@@ -520,10 +512,12 @@ export default {
         )
       : "";
     const redraft = total || project.milestones.length ? draftButton(ctx, "redraft", total ? "AI soạn lại tiêu chí" : "AI soạn tiêu chí") : "";
-    return `<h2>Tiêu chí chấm</h2><p class="small soft">Mỗi tiêu chí được chấm riêng trên từng câu trả lời. Bấm vào một dòng để xem và sửa.</p>
-      ${statusBox(ctx, "criteria")}${fixedLine(view.notes)}${range}${bare}
-      ${total ? `<ul class="criteria-list">${each(project.criteria, (one) => item(ctx, one))}</ul>` : none("Chưa có tiêu chí nào.")}
-      <div class="criteria-acts"><button type="button" class="btn" data-act="add">Thêm tiêu chí</button>${redraft}</div>`;
+    const list = total ? `<ul class="rows">${each(project.criteria, (one) => item(ctx, one))}</ul>` : none("Chưa có tiêu chí nào.");
+    return group(
+      "Tiêu chí chấm",
+      `${statusBox(ctx, "criteria")}${fixedLine(view.notes)}${range}${bare}${list}<div class="criteria-acts"><button type="button" class="quiet" data-act="add">Thêm tiêu chí</button>${redraft}</div>`,
+      "Mỗi tiêu chí được chấm riêng trên từng câu trả lời.",
+    );
   },
   input: editorInput,
   change: editorChange,

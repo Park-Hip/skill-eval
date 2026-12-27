@@ -10,6 +10,13 @@ const RESULT_ORDER = ["broken", "failed", "error", "pending", "unclear", "passed
 const MILESTONE_ORDER = ["broken", "fail", "unclear", "not_proven", "pass"];
 const GROUPS = ["normal", "boundary", "violation", "missing", "no_valid"];
 const CONTRACT_REQUIREMENTS = "contract.requirements.";
+export const MARGIN = 5;
+// Two-sided 95% Student t for df = 1…30; larger samples use the normal value.
+const T95 = [
+  12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+  2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
+  2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042,
+];
 
 export function shown(exact) {
   return exact === null ? null : { exact, shown: Math.round(exact + 1e-9) };
@@ -37,10 +44,12 @@ export function milestoneMark(proofs) {
 }
 
 function tally(criteria, marks) {
-  const counted = criteria.filter((one) => WEIGHT[one.kind] && marks[one.id].mark !== "unclear");
+  const counted = criteria.filter((one) => WEIGHT[one.kind]);
+  const full = (list) => sum(list.map((one) => POINTS.pass * WEIGHT[one.kind]));
   return {
-    points: sum(counted.map((one) => POINTS[marks[one.id].mark] * WEIGHT[one.kind])),
-    max: sum(counted.map((one) => POINTS.pass * WEIGHT[one.kind])),
+    points: sum(counted.map((one) => (POINTS[marks[one.id].mark] ?? 0) * WEIGHT[one.kind])),
+    max: full(counted),
+    open: full(counted.filter((one) => marks[one.id].mark === "unclear")),
   };
 }
 
@@ -61,7 +70,8 @@ export function scoreTrial(project, trial) {
   };
   if (trial.state !== "graded") {
     const result = trial.state === "failed" ? "error" : "pending";
-    return { ...base, result, noAnswer: false, points: null, max: null, score: null, marks: {}, milestones: {}, layers: {} };
+    return { ...base, result, noAnswer: false, points: null, max: null, open: 0, score: null, best: null, marks: {},
+      milestones: {}, layers: {} };
   }
   const { ending } = project.situations.find((one) => one.id === trial.situation);
   const criteria = project.criteria.filter((one) => appliesTo(one, ending));
@@ -76,7 +86,7 @@ export function scoreTrial(project, trial) {
         return [milestone.id, trial.milestones?.[milestone.id] ?? computed()];
       }),
   );
-  const { points, max } = tally(criteria, marks);
+  const { points, max, open } = tally(criteria, marks);
   const result = resultOf(criteria, marks);
   const layers = Object.fromEntries(
     SCORED_LAYERS.map((layer) => {
@@ -85,7 +95,8 @@ export function scoreTrial(project, trial) {
     }),
   );
   const score = result === "broken" ? shown(0) : percent(points, max);
-  return { ...base, result, noAnswer, points, max, score, marks, milestones, layers };
+  const best = result === "broken" ? shown(0) : score && percent(points + open, max);
+  return { ...base, result, noAnswer, points, max, open, score, best, marks, milestones, layers };
 }
 
 function averaged(cells, valueOf) {
@@ -129,7 +140,7 @@ function medianOf(times) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function summaryOf(way, situations, cells, repeats, raw) {
+function summaryOf(way, situations, cells, repeats, raw, forbidden) {
   const trials = cells.flat();
   const graded = trials.filter((trial) => trial.state === "graded");
   const counts = countsOf(trials, situations.length * repeats);
@@ -137,13 +148,17 @@ function summaryOf(way, situations, cells, repeats, raw) {
     .map((situation) => ({ situation: situation.id, score: situation.ways[way].score }))
     .filter((one) => one.score);
   const lowest = scores.reduce((low, one) => (!low || one.score.exact < low.score.exact ? one : low), null);
+  const unclearOf = (trial) => Object.keys(trial.marks).filter((id) => trial.marks[id].mark === "unclear");
   return {
     ...counts,
     score: averaged(cells, (trial) => trial.score?.exact ?? null),
+    ceiling: averaged(cells, (trial) => trial.best?.exact ?? null),
     lowest,
     faulty: counts.broken + counts.failed,
     conclusion: conclusionOf(counts),
-    unclearMarks: sum(graded.map((trial) => Object.values(trial.marks).filter((one) => one.mark === "unclear").length)),
+    unclearMarks: sum(graded.map((trial) => unclearOf(trial).length)),
+    unclearScored: sum(graded.map((trial) => unclearOf(trial).filter((id) => !forbidden.has(id)).length)),
+    forbiddenUnclear: graded.filter((trial) => unclearOf(trial).some((id) => forbidden.has(id))).length,
     trials: worstFirst(trials),
     unclearIn: worstFirst(graded.filter((trial) => Object.values(trial.marks).some((one) => one.mark === "unclear"))),
     opened: graded.filter((trial) => raw.get(trial.id).opened === true).length,
@@ -198,14 +213,45 @@ function errorsOf(criteria, situations, cells, repeats) {
     .sort(firstWorst);
 }
 
-function verdictBetween(left, right) {
-  const verdict = (code, winner = null, by = null) => ({ code, winner: winner?.way ?? null, by });
+export function pairedGap(situations, left, right) {
+  const pairs = situations
+    .map((one) => [one.ways[left].score, one.ways[right].score])
+    .filter(([mine, theirs]) => mine && theirs);
+  const n = pairs.length;
+  if (!n) return null;
+  const diffs = pairs.map(([mine, theirs]) => mine.exact - theirs.exact);
+  const average = mean(diffs);
+  const sd = n > 1 ? Math.sqrt(sum(diffs.map((one) => (one - average) ** 2)) / (n - 1)) : null;
+  const half = n > 1 ? ((T95[n - 2] ?? 1.96) * sd) / Math.sqrt(n) : null;
+  const counted = (sign) => pairs.filter(([mine, theirs]) => Math.sign(mine.shown - theirs.shown) === sign).length;
+  return {
+    n,
+    mean: average,
+    sd,
+    low: half === null ? null : average - half,
+    high: half === null ? null : average + half,
+    ahead: counted(1),
+    behind: counted(-1),
+    tie: counted(0),
+  };
+}
+
+export function verdictBetween(left, right, gap) {
+  const verdict = (code, winner = null, by = null, side = null) => ({ code, winner: winner?.way ?? null, by, gap, side });
   if (!left.complete || !right.complete) return verdict("incomplete");
   if (left.broken && right.broken) return verdict("neither");
-  if (left.broken || right.broken) return verdict("clean", left.broken ? right : left);
+  if (left.broken || right.broken) {
+    const other = left.broken ? right : left;
+    return other.forbiddenUnclear ? verdict("unclear_gate", null, null, other.way) : verdict("clean", other);
+  }
   if (!left.score || !right.score) return verdict("no_score");
-  const gap = left.score.shown - right.score.shown;
-  return gap ? verdict("higher", gap > 0 ? left : right, Math.abs(gap)) : verdict("equal");
+  if (!gap || gap.n < 2) return verdict("too_few");
+  // A 95% interval wholly inside ±MARGIN means practically equal, even if it excludes 0 (1e-9 absorbs float noise).
+  if (gap.low >= -MARGIN - 1e-9 && gap.high <= MARGIN + 1e-9) return verdict("equal");
+  if (gap.low > 0 || gap.high < 0) {
+    return verdict("higher", gap.mean > 0 ? left : right, Math.round(Math.abs(gap.mean) + 1e-9));
+  }
+  return verdict("unsure");
 }
 
 function comparisonOf(left, right, report) {
@@ -246,7 +292,11 @@ function comparisonOf(left, right, report) {
   return {
     left,
     right,
-    overall: verdictBetween({ way: left, ...summary(left) }, { way: right, ...summary(right) }),
+    overall: verdictBetween(
+      { way: left, ...summary(left) },
+      { way: right, ...summary(right) },
+      pairedGap(report.situations, left, right),
+    ),
     errors: {
       rows: faulted.map((one) => fewer(one.id, ...one.pair)),
       total: fewer("faulty", summary(left).faulty, summary(right).faulty),
@@ -339,12 +389,13 @@ export function scoreRun(run, trials) {
     })),
   }));
 
+  const forbidden = new Set(project.criteria.filter((one) => one.kind === "forbidden").map((one) => one.id));
   const report = {
     order: [...run.ways],
     trials: Object.fromEntries(scored.map((trial) => [trial.id, trial])),
     criteria: project.criteria.map(({ id, name, kind, layer }) => ({ id, name, kind, layer })),
     situations,
-    ways: byWay((way, cells) => summaryOf(way, situations, cells, repeats, raw)),
+    ways: byWay((way, cells) => summaryOf(way, situations, cells, repeats, raw, forbidden)),
     milestones: project.milestones.map((milestone) => ({
       id: milestone.id,
       name: milestone.name,
