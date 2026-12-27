@@ -1,6 +1,6 @@
 import { VERSION, migrateProject } from "./v4-project.js";
 
-export { ANSWER_QUESTIONS, MILESTONE_CHECKS, VERSION, editingProject, isLegacyEditing, isLegacyRun, legacySnapshot, sameScoring, storedProject, syncEditingProject } from "./v4-project.js";
+export { ANSWER_QUESTIONS, MILESTONE_CHECKS, VERSION, editingProject, isLegacyEditing, isLegacyRun, legacySnapshot, runnableV4, sameScoring, storedProject, syncEditingProject } from "./v4-project.js";
 export const PARTS = ["contract", "milestones", "situations"];
 export const RUN = "run";
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
