@@ -97,7 +97,7 @@ def test_opening_an_old_project_migrates_its_data_without_inventing_a_new_answer
 
 def test_the_legacy_bridge_freezes_its_own_approved_rubric_and_keeps_canonical_answers_unknown(mentor, page):
     opened(mentor, page, answers(), *GRADES)
-    expect(page.locator(".run-offer .legacy-scoring")).to_contain_text("Cách chấm cũ")
+    expect(page.locator(".renewal .legacy-scoring")).to_contain_text("Cách chấm cũ")
     start(page)
     done(page)
     before = page.evaluate(RAW)
@@ -125,13 +125,12 @@ def test_a_canonical_project_without_a_legacy_rubric_cannot_run_through_the_old_
         """async () => {
           const data = await import(new URL('tu-cham/project.js', document.baseURI));
           const project = data.emptyProject('Bài chấm mới');
-          delete project.legacy;
           for (const name of data.PARTS) project.approved[name] = '2026-12-24';
           return project;
         }"""
     )
     page = mentor("tu-cham-buoc-4", project)
-    expect(page.locator(".run-flag")).to_contain_text("Cách chấm mới chưa sẵn sàng để chạy")
+    expect(page.locator(".run-flag")).to_contain_text("Bài chấm còn thiếu chỗ để chấm")
     expect(page.get_by_role("button", name="Chạy thật", exact=True)).to_have_count(0)
     result = page.evaluate(
         """async (project) => {
@@ -145,7 +144,7 @@ def test_a_canonical_project_without_a_legacy_rubric_cannot_run_through_the_old_
         }""",
         project,
     )
-    assert result.startswith("Cách chấm mới chưa sẵn sàng để chạy")
+    assert result.startswith("Bài chấm còn thiếu chỗ để chấm")
     assert page.evaluate(RAW)["runs"] == []
 
 
@@ -384,7 +383,7 @@ def test_a_pending_v4_run_cannot_resume_through_the_legacy_pipeline(mentor, page
         }""",
         [identifier, again],
     )
-    assert result.startswith("Cách chấm mới chưa sẵn sàng để chạy")
+    assert result.startswith("Bài chấm còn thiếu chỗ để chấm")
     assert self_claude.calls(page) == []
     assert page.evaluate(RAW) == before
 
@@ -605,4 +604,4 @@ def test_a_project_created_through_the_page_is_stored_in_the_version_4_shape(men
     assert project["lapsed"] == {}
     assert project["locked"] is None and project["ran"] is None
     assert "criteria" not in project
-    assert project["legacy"]["version"] == 3 and project["legacy"]["criteria"] == []
+    assert "legacy" not in project and project["actionable"] is None

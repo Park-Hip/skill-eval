@@ -1,6 +1,23 @@
 import { VERSION, migrateProject } from "./v4-project.js";
 
-export { ANSWER_QUESTIONS, MILESTONE_CHECKS, VERSION, editingProject, isLegacyEditing, isLegacyRun, legacySnapshot, missingSums, runnableV4, sameScoring, storedProject, syncEditingProject, unfoundFigure } from "./v4-project.js";
+export {
+  ANSWER_QUESTIONS,
+  MILESTONE_CHECKS,
+  VERSION,
+  adoptNewScoring,
+  anchored,
+  editingProject,
+  isLegacyEditing,
+  isLegacyRun,
+  legacySnapshot,
+  missingSums,
+  needsCheck,
+  runnableV4,
+  sameScoring,
+  storedProject,
+  syncEditingProject,
+  unfoundFigure,
+} from "./v4-project.js";
 export const PARTS = ["contract", "milestones", "situations"];
 export const RUN = "run";
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
@@ -31,8 +48,8 @@ const PART_OF = {
 
 export function emptyProject(name) {
   const now = new Date().toISOString();
-  const project = {
-    version: VERSION - 1,
+  return {
+    version: VERSION,
     id: crypto.randomUUID(),
     name,
     created_at: now,
@@ -42,9 +59,10 @@ export function emptyProject(name) {
     skills: [],
     interview: { job: "", good: "", mistakes: "", never: "" },
     contract: { goal: "", input: "", output: "", requirements: [], exceptions: "", duties: "", evidence: "" },
+    actionable: null,
     endings: [],
+    forbidden: [],
     milestones: [],
-    criteria: [],
     situations: [],
     written: {},
     approved: { contract: null, milestones: null, situations: null },
@@ -52,7 +70,6 @@ export function emptyProject(name) {
     locked: null,
     ran: null,
   };
-  return { ...migrateProject(project), lapsed: {} };
 }
 
 const DIMENSIONS = {
@@ -147,6 +164,18 @@ export function removeItem(project, path, id) {
   const list = valueAt(project, path);
   list.splice(0, list.length, ...list.filter((one) => one.id !== id));
   for (const one of within(project, `${path}.${id}`)) delete project.written[one];
+}
+
+export function removeAt(project, path, index) {
+  valueAt(project, path).splice(index, 1);
+  const moved = (one) => {
+    if (!one.startsWith(`${path}.`)) return one;
+    const [at, ...rest] = one.slice(path.length + 1).split(".");
+    return Number(at) > index ? [path, Number(at) - 1, ...rest].join(".") : one;
+  };
+  const gone = `${path}.${index}.`;
+  const kept = Object.entries(project.written).filter(([one]) => !one.startsWith(gone));
+  project.written = Object.fromEntries(kept.map(([one, by]) => [moved(one), by]));
 }
 
 export function nextId(list, prefix) {

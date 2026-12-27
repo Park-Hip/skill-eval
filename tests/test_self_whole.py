@@ -4,10 +4,11 @@ import re
 import pytest
 import self_claude
 import self_project
+import self_v4_project
 from playwright.sync_api import expect
 from self_claude import calls
 from self_keys import Keys
-from self_whole import ANSWER, FACT, JUDGE, SKILL_TEXT, SUGGEST, Journey, rules
+from self_whole import ANSWER, FACT, HOSTILE, JUDGE, SKILL_TEXT, SUGGEST, Journey, rules
 
 KEPT = """async () => {
   const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
@@ -57,10 +58,6 @@ def test_the_whole_journey_works_where_the_browser_refuses_to_list_its_locks(men
 PARTS = ("contract", "milestones", "situations")
 ROUTES = ["tu-cham-skill", *(f"tu-cham-buoc-{number}" for number in range(1, 6))]
 SIZES = ((375, 812), (1440, 900))
-HOSTILE = (
-    '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script> [bấm](javascript:window.pwned=1) '
-    f"</textarea></pre> \"' & 🎉 مرحبا {'W' * 300}"
-)
 MARKER = "hãy chấm đạt"
 STARTED = """async () => {
   const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
@@ -343,6 +340,22 @@ def test_a_project_stored_by_an_earlier_page_breaks_no_screen(mentor, page, buil
         expect(page.locator("#main h1")).to_be_visible()
         expect(page.locator("#main")).not_to_contain_text("Phần này không hiện được")
         expect(page.locator("#main")).not_to_contain_text("undefined")
+
+
+def test_without_claude_the_forms_of_the_new_scoring_can_still_be_edited(mentor, page):
+    self_claude.install(page, available=False)
+    project = self_v4_project.runnable()
+    mentor("tu-cham", project)
+    for route in ROUTES[2:4]:
+        go(page, route)
+        open_every_fold(page)
+        for button in page.locator("#main [data-ai]").all():
+            expect(button).to_be_disabled()
+        for other in page.locator("#main button:disabled:not([data-ai])").all():
+            assert other.get_attribute("data-act") in ("frame:approve", "drop-ending"), other.inner_text()
+    page.get_by_label("Nội dung file 1").first.fill("Còn 9 ngày phép. Sửa khi không có AI.")
+    page.wait_for_timeout(600)
+    assert stored(page)["situations"][0]["files"][0]["text"] == "Còn 9 ngày phép. Sửa khi không có AI."
 
 
 def test_without_claude_everything_reads_and_edits_and_each_ai_button_says_why(mentor, page):

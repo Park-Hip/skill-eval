@@ -20,8 +20,8 @@ const QUESTIONS = {
   never: "Điều gì tuyệt đối không được xảy ra?",
 };
 const KIND = {
-  forbidden: ["Điều cấm", "phạm một lần là cả lượt hỏng"],
-  required: ["Bắt buộc", "phải làm đúng thì lượt mới đạt"],
+  forbidden: ["Điều cấm", "phạm một lần là phải sửa skill"],
+  required: ["Bắt buộc", "phải làm đúng, thiếu thì mất điểm"],
   flexible: ["Linh hoạt", "không bị chấm"],
 };
 

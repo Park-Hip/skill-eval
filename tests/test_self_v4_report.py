@@ -52,7 +52,7 @@ def confirm(page, name, by):
 
 def test_the_first_box_gives_the_conclusion_the_total_and_the_next_step(mixed):
     expect(cards(mixed, "v4-conclusion")).to_have_text(
-        [re.compile("Đồng nghiệp thử được"), re.compile("Chưa chia sẻ"), re.compile("Mốc so sánh")]
+        [re.compile("Đồng nghiệp thử được"), re.compile("Chưa chia sẻ"), re.compile("Chỉ để so sánh")]
     )
     expect(cards(mixed, "v4-total").locator("b")).to_have_text(["97", "82", "70"])
     expect(said(mixed, "Việc cần làm")).to_contain_text("Sửa lỗi phạm điều cấm rồi chạy lại.")
@@ -103,6 +103,17 @@ def test_a_situation_opens_on_its_faults_and_leads_to_an_answer_and_back(mixed):
 def test_the_conclusion_follows_the_trials(mentor, lost, conclusion):
     page = one_skill(mentor, lost)
     expect(cards(page, "v4-conclusion").first).to_contain_text(conclusion)
+
+
+def test_an_unclear_milestone_costs_points_with_a_warning_and_does_not_stop_the_conclusion(mentor):
+    def unclear(found):
+        found[0]["marks"]["process"]["M2"]["mark"] = "unclear"
+        found[0]["marks"]["answer"]["actionable"]["mark"] = "unclear"
+
+    page = one_skill(mentor, change=unclear)
+    expect(page.locator(".v4 .flag")).to_contain_text("2 câu chấm chưa rõ")
+    expect(page.locator(".v4 .flag")).to_contain_text("không chặn kết luận")
+    expect(page.locator(".v4-words")).not_to_contain_text("câu AI chấm chưa rõ")
 
 
 def test_unclear_marks_and_missing_traces_stop_a_good_conclusion(mentor):

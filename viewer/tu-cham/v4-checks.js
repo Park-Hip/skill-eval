@@ -13,7 +13,7 @@ export function readWhole(trace, path) {
 }
 
 export function openedAll(trial, situation) {
-  if (!situation.needs?.length) return found("unclear", "Tình huống này chưa ghi các tệp cần mở.");
+  if (!situation.needs?.length) return found("unclear", "Tình huống này chưa ghi các file cần mở.");
   if (!Array.isArray(trial.trace)) return found("unclear", "Lượt này không ghi lại các bước.");
   const missing = situation.needs.filter((path) => !readWhole(trial.trace, path));
   return missing.length

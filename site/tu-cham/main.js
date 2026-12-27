@@ -1,22 +1,25 @@
 import { availability, resume } from "./ask.js";
 import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenBy } from "./frame.js";
-import { PARTS, RUN, approve, editByMentor, editingProject, emptyProject, markChanged, syncEditingProject, valueAt } from "./project.js";
+import { PARTS, RUN, approve, editByMentor, emptyProject, isLegacyEditing, markChanged, syncEditingProject, valueAt } from "./project.js";
 import report from "./report.js";
 import { isTouched, placeSample, sampleIn } from "./samples.js";
 import * as store from "./store.js";
+import bans from "./steps/bans.js";
 import contract from "./steps/contract.js";
 import criteria from "./steps/criteria.js";
 import fix from "./steps/fix.js";
 import milestones from "./steps/milestones.js";
 import run from "./steps/run.js";
-import situations from "./steps/situations.js";
+import situationForm from "./steps/situation-form.js";
+import { situationsStep } from "./steps/situations.js";
 import skill from "./steps/skill.js";
+import situationFormV4 from "./steps/v4-situation-form.js";
 
 const PAGES = [
   { route: "tu-cham-skill", name: "Skill của bạn", lines: ["Skill", "của bạn"], intro: "Đưa lên skill bạn muốn chấm.", steps: [skill] },
   { route: "tu-cham-buoc-1", name: "Đặc tả nghiệp vụ", lines: ["Đặc tả", "nghiệp vụ"], intro: "Ghi công việc này đòi hỏi gì, để chấm theo đó.", part: "contract", steps: [contract] },
-  { route: "tu-cham-buoc-2", name: "Milestone và trách nhiệm", lines: ["Milestone và", "trách nhiệm"], intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
-  { route: "tu-cham-buoc-3", name: "Độ phức tạp và tình huống", lines: ["Độ phức tạp", "và tình huống"], intro: "Chốt tình huống thử, mức khó và đáp án trước khi chạy.", part: "situations", steps: [situations] },
+  { route: "tu-cham-buoc-2", name: "Milestone và trách nhiệm", lines: ["Milestone và", "trách nhiệm"], intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, bans], before: [milestones, criteria] },
+  { route: "tu-cham-buoc-3", name: "Độ phức tạp và tình huống", lines: ["Độ phức tạp", "và tình huống"], intro: "Chốt tình huống thử, mức khó và đáp án trước khi chạy.", part: "situations", steps: [situationsStep(situationFormV4)], before: [situationsStep(situationForm)] },
   { route: "tu-cham-buoc-4", name: "Chạy thật và chấm", lines: ["Chạy thật", "và chấm"], intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
   { route: "tu-cham-buoc-5", name: "Kết luận và cải tiến", lines: ["Kết luận", "và cải tiến"], intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
 ];
@@ -41,6 +44,7 @@ let turn = 0;
 let timer;
 let pending;
 
+const stepsOf = (project, page) => (page.before && isLegacyEditing(project) ? page.before : page.steps);
 const ours = () => /^#tu-cham(-|$)/i.test(location.hash);
 
 function remembered() {
@@ -188,16 +192,16 @@ async function open(step, context) {
   }
 }
 
-const contextsOf = (project, page, rest = "") => page.steps.map((step, index) => contextFor(project, page, index, rest));
+const contextsOf = (project, page, rest = "") => stepsOf(project, page).map((step, index) => contextFor(project, page, index, rest));
 
 const missingOf = (page, contexts) =>
-  page.steps.flatMap((step, index) => orElse(["phần không hiện được"], () => step.missing(contexts[index])));
+  stepsOf(contexts[0].project, page).flatMap((step, index) => orElse(["phần không hiện được"], () => step.missing(contexts[index])));
 
 function stateOf(project, page) {
   const { part } = page;
   if (part && project.approved[part]) return "approved";
   if (project.lapsed?.[part ?? page.lapses]) return "review";
-  if (!page.steps.some((step) => step.started(project))) return "todo";
+  if (!stepsOf(project, page).some((step) => step.started(project))) return "todo";
   return part || missingOf(page, contextsOf(project, page)).length ? "doing" : "done";
 }
 
@@ -264,7 +268,7 @@ function listPage() {
 function stepPage() {
   const { project, page, rest } = shown;
   const contexts = contextsOf(project, page, rest);
-  const sections = page.steps.map((step, index) => {
+  const sections = stepsOf(project, page).map((step, index) => {
     const html = contexts[index].view.closed ? BROKEN : orElse(BROKEN, () => step.draw(contexts[index]));
     return html ? `<section class="part" data-step="${index}">${html}</section>` : "";
   });
@@ -335,7 +339,7 @@ function paint() {
     main.querySelectorAll("[data-step]").forEach((section) => {
       const index = Number(section.dataset.step);
       const context = contextsOf(shown.project, shown.page, shown.rest)[index];
-      orElse(null, () => shown.page.steps[index].drawn?.(context, section));
+      orElse(null, () => stepsOf(shown.project, shown.page)[index].drawn?.(context, section));
     });
     explain(main);
   } else main.innerHTML = listPage();
@@ -416,7 +420,7 @@ async function show() {
   if (project) {
     remember(project.id);
     const contexts = contextsOf(project, page, rest);
-    await Promise.all(page.steps.map((one, index) => open(one, contexts[index])));
+    await Promise.all(stepsOf(project, page).map((one, index) => open(one, contexts[index])));
     if (mine !== turn) return;
   }
   const same =
@@ -458,7 +462,7 @@ const ACTIONS = {
   async create() {
     const name = shown.draft.trim();
     if (!name) return;
-    const project = editingProject(emptyProject(name));
+    const project = emptyProject(name);
     shown.draft = "";
     projects.set(project.id, project);
     remember(project.id);
@@ -491,7 +495,7 @@ const ACTIONS = {
     const contexts = contextsOf(project, page, rest);
     if (!page.part) return;
     if (missingOf(page, contexts).length || PARTS.slice(0, PARTS.indexOf(page.part)).some((part) => !project.approved[part])) return;
-    for (const [index, step] of page.steps.entries()) {
+    for (const [index, step] of stepsOf(project, page).entries()) {
       if (step.beforeApprove && !(await step.beforeApprove(contexts[index]))) return;
     }
     approve(project, page.part);
@@ -522,7 +526,7 @@ function stepAt(element) {
   const section = element.closest("[data-step]");
   if (!section || !shown?.project) return [];
   const index = Number(section.dataset.step);
-  return [shown.page.steps[index], contextsOf(shown.project, shown.page, shown.rest)[index]];
+  return [stepsOf(shown.project, shown.page)[index], contextsOf(shown.project, shown.page, shown.rest)[index]];
 }
 
 function onClick(event) {

@@ -254,9 +254,7 @@ def test_the_approve_button_says_what_is_missing(mentor):
     mentor("tu-cham-buoc-2")
     button = page.get_by_role("button", name="Duyệt milestone")
     expect(button).to_be_disabled()
-    expect(page.locator(".bar-note")).to_have_text(
-        "Còn thiếu: duyệt đặc tả nghiệp vụ, milestone, tiêu chí chấm"
-    )
+    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: duyệt đặc tả nghiệp vụ, milestone")
 
 
 def test_approving_marks_the_step_and_offers_the_next(mentor):

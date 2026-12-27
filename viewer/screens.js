@@ -11,7 +11,7 @@ const CONCLUSION = {
 
 function home(packs) {
   const line = ({ name, score, conclusion }) => {
-    const [mark, words] = CONCLUSION[conclusion] ?? ["-", "Mốc so sánh"];
+    const [mark, words] = CONCLUSION[conclusion] ?? ["-", "Chỉ để so sánh"];
     return `<li>${icon(mark)}<span>${esc(name)}</span><b>${score === null ? "Chưa có điểm" : `${score}/100 điểm`}<small>${words}</small></b></li>`;
   };
   const task = (one) => {

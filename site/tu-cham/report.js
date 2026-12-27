@@ -628,7 +628,7 @@ const reportActions = {
       run.suggestions = { ...run.suggestions, [way]: { ...run.suggestions?.[way], [criterion]: value } };
       saving = saving.then(async () => {
         const stored = await store.readRun(run.id);
-        if (stored) await store.updateRun({ ...stored, suggestions: run.suggestions });
+        if (stored) await store.keepRun({ ...stored, suggestions: run.suggestions });
       });
       return saving;
     };

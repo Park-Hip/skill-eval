@@ -16,9 +16,9 @@ import {
   when,
 } from "../history.js";
 import { scoredRun } from "../faults.js";
-import { isLegacyRun, sameScoring } from "../project.js";
+import { sameScoring } from "../project.js";
 import { headline } from "../report.js";
-import { BUSY_ELSEWHERE, V4_NOT_READY, activeRun, activity, continueRun, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
+import { BUSY_ELSEWHERE, activeRun, activity, continueRun, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
 import { scoreRun } from "../score.js";
 import * as store from "../store.js";
 import { lower } from "../words.js";
@@ -239,7 +239,6 @@ function work(ctx, found) {
       <div class="run-acts"><button type="button" class="run" data-act="again" data-ai data-v="${shown.id}"${view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
   if (!line) return `${paused}${empty("Sửa skill được khi lần chạy đang xem đã chạy xong.")}`;
-  if (!isLegacyRun(line)) return `${paused}${flag(V4_NOT_READY)}`;
   if (found.draft) return `${paused}${again}${editor(ctx, found)}`;
   const intro = paused ? "" : '<p class="soft">Sửa skill theo các lỗi ở trên, rồi chạy bản cũ và bản mới cạnh nhau trên cùng các tình huống.</p>';
   return `${paused}${again}${intro}<div class="fix-open"><button type="button" class="${paused || again ? "btn" : "run"}" data-act="open">${paused ? "Sửa một bản khác" : "Sửa rồi chạy lại"}</button></div>`;
@@ -335,7 +334,7 @@ async function drive(ctx, job) {
   const result = await ctx.task(KEY, "Đang chạy", job);
   await refresh(ctx);
   ctx.redraw();
-  if (result?.run.finished_at) toResult(ctx, result.run);
+  if (result?.run?.finished_at) toResult(ctx, result.run);
 }
 
 function launch(ctx, found, kind) {

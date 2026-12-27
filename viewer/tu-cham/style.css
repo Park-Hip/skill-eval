@@ -419,6 +419,7 @@
 
 .part select {
   width: auto;
+  word-spacing: normal;
   max-width: 100%;
   padding-right: 38px;
 }
@@ -1018,7 +1019,7 @@
   max-width: 120px;
 }
 
-.paper .pick textarea {
+.paper .pick:not(.parts-of) textarea {
   border-color: var(--edge);
 }
 
@@ -1121,8 +1122,193 @@
   padding-bottom: 12px;
 }
 
-.situations-again {
+.situations-again,
+.flag + .situations-list {
   margin-top: 16px;
+}
+
+.criteria-need:empty {
+  display: none;
+}
+
+.renewal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+  padding: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--card);
+  box-shadow: var(--raise);
+}
+
+h2 + .renewal {
+  margin-block: 16px 20px;
+  box-shadow: none;
+}
+
+.renewal p {
+  flex: 1 1 320px;
+  max-width: 64ch;
+}
+
+.milestones-how {
+  margin-left: calc(var(--margin) + 28px);
+  padding-bottom: 13px;
+}
+
+.bans-actionable {
+  display: grid;
+  gap: 12px;
+}
+
+.bans-actionable > div {
+  display: grid;
+  justify-items: start;
+}
+
+.bans-actionable input {
+  border-radius: 50%;
+}
+
+.parts-name {
+  color: var(--soft);
+}
+
+.parts-name small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.parts-of ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.parts-of ul:empty {
+  display: none;
+}
+
+.parts-of ul + .quiet {
+  margin-top: 8px;
+}
+
+.parts-of ul:empty + .quiet {
+  margin-top: 0;
+}
+
+.part-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 20px;
+}
+
+.part-top > .quiet {
+  min-height: 24px;
+}
+
+.part-sum > .part-top > .quiet {
+  min-height: 44px;
+}
+
+.part-top > .hint {
+  grid-column: 1 / -1;
+}
+
+.part-top .field-head label,
+.part-file .field-head label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.part-file,
+.part-sum {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--small-round);
+}
+
+.part-file > .field {
+  margin-top: 8px;
+}
+
+.part-top input[type="text"] {
+  font-weight: 500;
+}
+
+.part-sum > ul {
+  gap: 0;
+  margin-top: 4px;
+}
+
+.figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.2fr) auto;
+  gap: 10px 12px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.figure label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.paper .figure-path select {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding-block: 9px;
+  padding-left: 12px;
+  border-color: var(--edge);
+}
+
+.figure-value input {
+  font-variant-numeric: tabular-nums;
+}
+
+.figure-quote {
+  grid-column: 1 / 4;
+}
+
+.figure > .quiet {
+  grid-area: 1 / 4;
+  align-self: end;
+  justify-self: end;
+  margin-left: 8px;
+  min-height: 44px;
+}
+
+.figure > .criteria-need {
+  grid-column: 1 / -1;
+  padding-block: 0;
+}
+
+.part-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 20px;
+  margin-top: 8px;
+}
+
+.part-foot [data-total] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .run-count {
@@ -2610,6 +2796,7 @@ h3 + .v4-marks {
 
   .situations-go,
   .situations-because,
+  .milestones-how,
   .criteria-toggle,
   .criteria-seen,
   .criteria-count {
@@ -2620,6 +2807,10 @@ h3 + .v4-marks {
   .rows .paper > .pick,
   .rows .paper .checks {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .parts-name small {
+    margin-bottom: 8px;
   }
 
   .bc-line {
@@ -2706,6 +2897,30 @@ h3 + .v4-marks {
 
   .rows summary:not(.peek > summary) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .renewal {
+    padding: 16px;
+  }
+
+  .part-top {
+    gap: 0 12px;
+  }
+
+  .figure {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .figure-name,
+  .figure-quote {
+    grid-column: 1 / -1;
+  }
+
+  .figure > .quiet {
+    grid-area: auto / 1 / auto / -1;
+    justify-self: start;
+    margin-left: 0;
+    order: 1;
   }
 
   .side {
@@ -2955,6 +3170,8 @@ h3 + .v4-marks {
   .line-up > div > .quiet,
   .contract-need .quiet,
   .milestones-endings .quiet,
+  .part-top > .quiet,
+  .rows summary,
   .checks label {
     min-height: 44px;
   }

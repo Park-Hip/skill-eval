@@ -20,7 +20,7 @@ export const NO_TOOLS =
   "Nơi bạn đang mở trang chưa cho AI gọi công cụ, nên trang không biết skill có được mở hay không. Hãy mở trang trên claude.ai.";
 
 export const NOT_APPROVED = "Duyệt đủ đặc tả, milestone và tình huống rồi mới chạy được.";
-export const V4_NOT_READY = "Cách chấm mới chưa sẵn sàng để chạy. Bài chấm đã được giữ lại; bạn vẫn đọc được các lần chạy cũ.";
+export const V4_NOT_READY = "Bài chấm còn thiếu chỗ để chấm. Xem lại bước 2 và bước 3 rồi duyệt lại.";
 
 const sessions = new Map();
 const claiming = new Map();
@@ -139,7 +139,7 @@ export async function latestRun(project, kind = "full") {
   return run ? readProgress(run.id) : null;
 }
 
-function notReady(project) {
+export function notReady(project) {
   const lacking = missingSums(project);
   if (lacking) {
     const { milestone, situation } = lacking;
@@ -148,7 +148,7 @@ function notReady(project) {
   const unfound = unfoundFigure(project);
   if (!unfound) return V4_NOT_READY;
   const { milestone, situation, sum, item } = unfound;
-  return `${V4_NOT_READY} Tình huống "${situation.title}", milestone "${milestone.name}": không tìm thấy số "${item.name}" (${item.value}) của phép cộng "${sum.name}" trong tệp ${item.path}. Sửa câu trích cho đúng với nội dung tệp.`;
+  return `${V4_NOT_READY} Tình huống "${situation.title}", milestone "${milestone.name}": không tìm thấy số "${item.name}" (${item.value}) của phép cộng "${sum.name}" trong file ${item.path}. Sửa câu trích cho đúng với nội dung file.`;
 }
 
 async function ready() {
@@ -213,15 +213,19 @@ async function drive(run, trials, signal, say, again) {
   let failures = 0;
 
   const report = () => say?.(`Đang chạy: xong ${trials.filter(isDone).length}/${trials.length} lượt`);
+  const lost = () => {
+    session.deleted = true;
+    reason = "deleted";
+  };
   const keep = async (trial) => {
     if (signal.aborted) return;
-    await store.writeTrial(trial);
-    tell(run, trials);
+    if (await store.keepTrial(trial)) tell(run, trials);
+    else lost();
   };
   const keepRun = async () => {
     if (signal.aborted) return;
     run.elapsed = session.base + Date.now() - session.since;
-    await store.updateRun(run);
+    if (!(await store.keepRun(run))) lost();
   };
   const finished = async (trial) => {
     await keep(trial);
@@ -303,6 +307,7 @@ async function drive(run, trials, signal, say, again) {
   run.stopped = null;
   delete run.stopped_model;
   await keepRun();
+  if (session.deleted) return;
   tell(run, trials);
   report();
 
@@ -313,11 +318,11 @@ async function drive(run, trials, signal, say, again) {
       const trial = queue[next++];
       const situation = frozen.situations.find((one) => one.id === trial.situation);
       if (trial.state === "waiting") await answer(trial, situation);
-      if (trial.state === "answered" && !signal.aborted) await mark(trial, situation);
+      if (trial.state === "answered" && !signal.aborted && !session.deleted) await mark(trial, situation);
     }
   };
   await Promise.all(Array.from({ length: WORKERS }, worker));
-  if (signal.aborted) return;
+  if (signal.aborted || session.deleted) return;
   if (reason) run.stopped = reason;
   else run.finished_at = new Date().toISOString();
   await keepRun();
@@ -352,7 +357,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
         "abort",
         () => {
           run.elapsed = session.base + Date.now() - session.since;
-          store.updateRun(run);
+          store.keepRun(run);
           leave();
           resolve();
         },
@@ -360,6 +365,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
       );
     });
     await Promise.race([drive(run, trials, signal, say, again), stopped]);
+    if (session.deleted) last = null;
   };
   try {
     await alone(project, work);

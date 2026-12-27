@@ -31,6 +31,8 @@ SAMPLES = ROOT / "samples"
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     # Windows can take MIME types from the registry, so pin them.
     extensions_map = {
         ".html": "text/html; charset=utf-8",

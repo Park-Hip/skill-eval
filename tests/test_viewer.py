@@ -20,7 +20,7 @@ def test_the_first_screen_lists_the_tasks_and_what_was_concluded(mentor):
     expect(page.locator("h1")).to_have_text("Skill của bạn đã dùng được chưa?")
     expect(page.locator(".tasks h3")).to_have_text([one["title"] for one in CATALOG])
     expect(page.locator(".tasks li li small")).to_have_text(
-        ["Cần sửa", "Chưa nên dùng", "Mốc so sánh", "Cần sửa", "Cần sửa", "Mốc so sánh"]
+        ["Cần sửa", "Chưa nên dùng", "Chỉ để so sánh", "Cần sửa", "Cần sửa", "Chỉ để so sánh"]
     )
     page.get_by_role("link", name="Gợi ý câu hỏi phỏng vấn", exact=True).click()
     expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")

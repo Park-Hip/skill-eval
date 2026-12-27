@@ -13,6 +13,7 @@ const EDITING = new WeakMap();
 const LEGACY_FIELDS = new Set(["criteria", "milestones", "situations", "approved", "lapsed", "locked"]);
 const CANONICAL_FIELDS = new Set(["version", "legacy", "forbidden", ...LEGACY_FIELDS]);
 const OPTIONAL = ["sample", "fixing", "read", "fix", "requests", "seen"];
+const KEPT_ANSWER = "Y1";
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 function bansOf(project) {
@@ -95,19 +96,8 @@ export function migrateProject(project) {
 }
 
 export function editingProject(project) {
-  if (EDITING.has(project)) return project;
-  if (project.version < VERSION) return project;
-  const view = project.legacy ? structuredClone(project.legacy) : {
-    ...structuredClone(project),
-    criteria: [],
-    milestones: structuredClone(project.milestones),
-    situations: project.situations.map((one) => ({
-      ...structuredClone(one),
-      data: one.files.map((file) => `${file.path}\n${file.text}`).join("\n\n"),
-      answer: "",
-      ending: one.decision?.ending ?? "",
-    })),
-  };
+  if (EDITING.has(project) || !project.legacy) return project;
+  const view = structuredClone(project.legacy);
   for (const [key, value] of Object.entries(project)) {
     if (!CANONICAL_FIELDS.has(key)) view[key] = structuredClone(value);
   }
@@ -124,7 +114,7 @@ export function syncEditingProject(target, fresh) {
 
 export function legacySnapshot(project) {
   if (project.version < VERSION) return structuredClone(project);
-  if (!EDITING.get(project)?.legacy) return null;
+  if (!EDITING.has(project)) return null;
   const { actionable, ...rubric } = structuredClone(project);
   return { ...rubric, version: VERSION - 1 };
 }
@@ -138,11 +128,6 @@ export function storedProject(project) {
     if (CANONICAL_FIELDS.has(key)) continue;
     if (Object.hasOwn(project, key)) canonical[key] = structuredClone(project[key]);
     else delete canonical[key];
-  }
-  if (!legacy) {
-    for (const key of ["locked", "lapsed"]) canonical[key] = structuredClone(project[key]);
-    EDITING.set(project, canonical);
-    return canonical;
   }
   const bans = bansOf(legacy);
   if (!same(bansOf(before.legacy), bans)) canonical.forbidden = bans;
@@ -175,9 +160,43 @@ export function storedProject(project) {
   return canonical;
 }
 
+const MOVED = [
+  [/^criteria\.(.+)$/, "forbidden.$1"],
+  [/^(situations\.\w+)\.data$/, "$1.files.0.text"],
+  [/^(situations\.\w+)\.answer$/, `$1.must_have.${KEPT_ANSWER}.text`],
+];
+
+function movedPath(path) {
+  const [from, to] = MOVED.find(([pattern]) => pattern.test(path)) ?? [];
+  return from ? path.replace(from, to) : path;
+}
+
+const holds = (project, path) => {
+  const step = (node, key) => (Array.isArray(node) ? (node.find((one) => one?.id === key) ?? node[key]) : node?.[key]);
+  return path.split(".").reduce(step, project) !== undefined;
+};
+
+function answeredAgain(situation, before) {
+  if (situation.decision) return situation;
+  const kept = before.answer?.trim() ? [{ id: KEPT_ANSWER, text: before.answer, check: null }] : [];
+  return { ...situation, decision: { ending: before.ending, choice: "" }, must_have: [...kept, ...situation.must_have] };
+}
+
+export function adoptNewScoring(project) {
+  const { legacy, ...fresh } = structuredClone(storedProject(project));
+  fresh.situations = fresh.situations.map((one) => answeredAgain(one, legacy.situations.find((old) => old.id === one.id)));
+  const written = Object.entries(fresh.written).map(([path, by]) => [movedPath(path), by]);
+  fresh.written = Object.fromEntries(written.filter(([path]) => holds(fresh, path)));
+  Object.assign(fresh, { seen: [], locked: null, lapsed: { ...fresh.lapsed, milestones: true, situations: true } });
+  Object.assign(fresh.approved, { milestones: null, situations: null });
+  EDITING.delete(project);
+  for (const key of Object.keys(project)) delete project[key];
+  Object.assign(project, fresh);
+}
+
 export const isLegacyRun = (run) => (run?.frozen?.version ?? 3) < VERSION;
 export const sameScoring = (before, after) => isLegacyRun(before) === isLegacyRun(after);
-export const isLegacyEditing = (project) => project.version < VERSION || Boolean(EDITING.get(project)?.legacy);
+export const isLegacyEditing = (project) => project.version < VERSION || EDITING.has(project);
 
 const filled = (value) => typeof value === "string" && value.trim() !== "";
 const distinct = (values) => values.every(filled) && new Set(values).size === values.length;
@@ -229,6 +248,9 @@ function measurable(milestone, project) {
     return applied.every((one) => one.sums?.length > 0 && one.sums.every((sum) => expected(one, sum)));
   return true;
 }
+
+export const needsCheck = (project, situation, name) =>
+  project.milestones.some((one) => one.check?.name === name && one.endings?.includes(situation.decision?.ending));
 
 export function missingSums(project) {
   for (const milestone of project?.milestones ?? []) {

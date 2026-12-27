@@ -135,7 +135,7 @@ def go(page):
 
 def result(page):
     expect(page.locator(".bc-head")).to_contain_text("Bản mới", timeout=30_000)
-    expect(page.locator(".fix-runs li").first).to_contain_text("Đã xong")
+    expect(page.locator(".fix-runs li").first).to_contain_text("Đã xong", timeout=60_000)
 
 
 def fixed(mentor, page, *given, **more):

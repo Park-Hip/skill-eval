@@ -55,6 +55,25 @@ const put = (name, value) =>
     else memory[name].set(keyOf(name, value), structuredClone(value));
   });
 
+const putWithin = (name, value, run) =>
+  opened(async () => {
+    if (!db) {
+      const known = memory.runs.has(JSON.stringify([run]));
+      if (known) memory[name].set(keyOf(name, value), structuredClone(value));
+      return known;
+    }
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(["runs", "trials"], "readwrite");
+      const found = transaction.objectStore("runs").getKey(run);
+      found.onsuccess = () => {
+        if (found.result !== undefined) transaction.objectStore(name).put(value);
+        transaction.commit?.();
+      };
+      transaction.oncomplete = () => resolve(found.result !== undefined);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  });
+
 const get = (name, id) =>
   opened(async () => {
     if (db) return transact(name, "readonly", (store) => store(name).get(id));
@@ -117,6 +136,7 @@ const readable = (run) =>
 
 export const readRun = async (id) => readable(await get("runs", id));
 export const updateRun = (run) => put("runs", run);
+export const keepRun = (run) => putWithin("runs", run, run.id);
 
 export async function listRuns(project) {
   const found = await list("runs", { index: "project", range: () => IDBKeyRange.only(project), matches: (run) => run.project === project });
@@ -126,3 +146,4 @@ export async function listRuns(project) {
 export const readTrials = (run) =>
   list("trials", { range: () => IDBKeyRange.bound([run], [run, []]), matches: (trial) => trial.run === run });
 export const writeTrial = (trial) => put("trials", trial);
+export const keepTrial = (trial) => putWithin("trials", trial, trial.run);

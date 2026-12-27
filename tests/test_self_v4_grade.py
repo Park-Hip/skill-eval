@@ -785,7 +785,7 @@ def test_an_incomplete_project_does_not_start_a_version_4_run(mentor, page, path
         """const [project] = await store.listProjects();
            return runs.startRun(project, { kind: "full" }).then(() => "ran", (error) => error.say);""",
     )
-    expected = "Duyệt đủ" if path[0] == "approved" else "Cách chấm mới chưa sẵn sàng để chạy"
+    expected = "Duyệt đủ" if path[0] == "approved" else "Bài chấm còn thiếu chỗ để chấm"
     assert said.startswith(expected), said
     assert calls(page) == []
     assert evaluate(page, 'return store.listRuns("bai-cham-mau");') == []
@@ -800,7 +800,7 @@ def test_an_empty_list_of_sums_does_not_start_a_run_and_says_what_to_do(mentor, 
         """const [project] = await store.listProjects();
            return runs.startRun(project, { kind: "full" }).then(() => "ran", (error) => error.say);""",
     )
-    assert said.startswith("Cách chấm mới chưa sẵn sàng để chạy")
+    assert said.startswith("Bài chấm còn thiếu chỗ để chấm")
     assert "Tình huống 1" in said and "Cộng đúng số ngày" in said
     assert "Nhập đáp án phép cộng, hoặc bỏ áp dụng milestone này" in said
     assert calls(page) == []
@@ -820,6 +820,25 @@ def test_deleting_the_project_while_a_run_is_claimed_stops_cleanly(mentor, page)
     assert calls(page) == []
     gone = evaluate(page, 'return runs.continueRun("khong-co");')
     assert gone == {"run": None, "trials": [], "stopped": "deleted"}
+
+
+def test_deleting_the_project_in_the_middle_of_a_run_leaves_nothing_and_stops_asking(mentor, page):
+    opened(mentor, page, answers(wait=200), *graders())
+    found = evaluate(
+        page,
+        """const [project] = await store.listEditableProjects();
+           const run = await runs.startRun(project, { kind: "full" });
+           const going = runs.continueRun(run.id);
+           while (!fake.calls.length) await new Promise((done) => setTimeout(done, 5));
+           const asked = fake.calls.length;
+           await store.deleteProject(project.id);
+           const said = await going;
+           return { said, more: fake.calls.length - asked, trials: (await store.readTrials(run.id)).length,
+             left: await store.listRuns(project.id), busy: runs.activeRun(project.id) ?? null };""",
+    )
+    assert found["said"] == {"run": None, "trials": [], "stopped": "deleted"}
+    assert (found["trials"], found["left"], found["busy"]) == (0, [], None)
+    assert found["more"] == 0
 
 
 def test_opening_the_run_step_on_a_version_4_run_shows_it_done(mentor, page):
@@ -847,7 +866,7 @@ def test_a_figure_that_is_not_in_its_file_does_not_start_a_run(mentor, page, pat
         """const [project] = await store.listProjects();
            return runs.startRun(project, { kind: "full" }).then(() => "ran", (error) => error.say);""",
     )
-    assert said.startswith("Cách chấm mới chưa sẵn sàng để chạy"), said
+    assert said.startswith("Bài chấm còn thiếu chỗ để chấm"), said
     for named in ("Tình huống 2", "Cộng đúng số ngày", "Ngày nghỉ", figure, project_file(value, path)):
         assert named in said
     assert calls(page) == []

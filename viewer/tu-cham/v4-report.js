@@ -87,7 +87,7 @@ function conclusionOf(model, way) {
 
 function whyOf(model, way) {
   const { report, run } = model;
-  const { broken, expected, repeated, complete, graded, notMeasured, unclearMarks, missing, wrong, conclusion } = report.ways[way];
+  const { broken, expected, repeated, complete, graded, notMeasured, blockingUnclearMarks, missing, wrong, conclusion } = report.ways[way];
   if (conclusion === "do_not_share") return `Phạm điều cấm ở ${broken}/${expected} lượt.`;
   if (conclusion === "fix") {
     const titles = repeated.map((id) => `"${report.situations.find((one) => one.id === id).title}"`);
@@ -96,7 +96,7 @@ function whyOf(model, way) {
   }
   if (!complete) return `Mới chấm xong ${graded}/${expected} lượt.`;
   if (notMeasured.length) return `${notMeasured.length} lượt không ghi lại từng bước, nên chưa đo được Process Adherence.`;
-  if (unclearMarks) return `Còn ${unclearMarks} câu AI chấm chưa rõ.`;
+  if (blockingUnclearMarks) return `Còn ${blockingUnclearMarks} câu AI chấm chưa rõ.`;
   if (model.part) return `Mới chạy ${run.situations.length}/${run.frozen.situations.length} tình huống, chưa thấy lỗi phải sửa.`;
   const odd = wrong ? ` Còn ${wrong} lượt sai lẻ.` : "";
   const grounds = missing.length ? ` Còn thiếu ${missing.length}/4 căn cứ để chia sẻ.` : " Đủ cả bốn căn cứ.";
@@ -176,7 +176,7 @@ function cards(model) {
   const card = (way) => {
     const { score } = report.ways[way];
     const [shape, word] = way === "none" ? [] : conclusionOf(model, way);
-    const said = word ? `<p class="v4-conclusion ${shape}">${icon(shape)}<b>${word}</b></p>` : '<p class="v4-conclusion">Mốc so sánh</p>';
+    const said = word ? `<p class="v4-conclusion ${shape}">${icon(shape)}<b>${word}</b></p>` : '<p class="v4-conclusion">Chỉ để so sánh</p>';
     const total = score ? `<p class="v4-total"><b>${score.shown}</b><small>/100 điểm</small></p>${bar(score.exact, 100)}` : '<p class="v4-total soft">Chưa đủ để tính điểm</p>';
     return `<li class="v4-card" data-way="${way}"><h3>${esc(labels.both(way))}</h3>${said}${total}</li>`;
   };
@@ -199,6 +199,10 @@ function warnings(model) {
   const found = [];
   if (!model.complete) found.push(`Chưa chạy đủ. ${columns.map((way) => `${labels.short(way)}: ${report.ways[way].graded}/${report.ways[way].expected} lượt đã chấm`).join(", ")}.`);
   if (model.part) found.push(`Lần chạy này chỉ gồm ${run.situations.length}/${run.frozen.situations.length} tình huống, nên chưa kết luận được cho cả skill.`);
+  for (const way of columns.filter((one) => one !== "none")) {
+    const { nonBlockingUnclearMarks: unclear } = report.ways[way];
+    if (unclear) found.push(`${labels.two ? `${labels.short(way)}: ` : ""}${unclear} câu chấm chưa rõ ở milestone hoặc phần việc tiếp theo, đang tính là chưa đạt. Phần này không chặn kết luận.`);
+  }
   return found;
 }
 
@@ -321,7 +325,7 @@ export async function changeGround(ctx, element, run) {
     const ways = kept ? { ...others, [way]: kept } : others;
     if (Object.keys(ways).length) grounds[name] = ways;
   } else if (kept) grounds[name] = kept;
-  await store.updateRun({ ...stored, grounds });
+  await store.keepRun({ ...stored, grounds });
   run.grounds = grounds;
   ctx.redraw();
 }

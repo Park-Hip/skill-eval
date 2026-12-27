@@ -25,7 +25,7 @@ function stepOf(entry, index) {
   const output = entry.output ?? {};
   const make = STEP[entry.tool];
   const words = make?.(entry.input ?? {}, output) ?? { line: named("Gọi công cụ", entry.tool), failed: named("Công cụ bị lỗi", entry.tool) };
-  if (output.error) return `<li class="tr-failed"><div><p>${words.failed}</p><p class="tr-why">${esc(output.error)}</p></div></li>`;
+  if (output.error) return `<li class="tr-failed"><div><p>${words.failed}</p><p class="tr-why">${esc(String(output.error).replaceAll("tệp", "file"))}</p></div></li>`;
   const line = words.more ? `<details class="peek" id="tr-${index}"><summary>${words.line}</summary>${words.more}</details>` : `<p>${words.line}</p>`;
   return `<li><div>${line}${words.said ?? ""}</div></li>`;
 }

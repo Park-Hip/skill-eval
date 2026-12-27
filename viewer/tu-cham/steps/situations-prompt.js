@@ -36,29 +36,21 @@ export function schemaFor(project) {
   });
 }
 
-const named = (ids, names) => ids.map((id) => `\`${id}\` (${names[id]})`).join(", ");
+export const named = (ids, names) => ids.map((id) => `\`${id}\` (${names[id]})`).join(", ");
 
-export function situationsPrompt(project, { requests, fresh, groups, group, levels, level, taken }) {
-  const { contract } = project;
-  const payload = {
-    contract: {
-      goal: contract.goal,
-      input: contract.input,
-      output: contract.output,
-      requirements: contract.requirements.map(({ text: wanted, kind }) => ({ text: wanted, kind })),
-      exceptions: contract.exceptions,
-      duties: contract.duties,
-      evidence: contract.evidence,
-    },
-    endings: project.endings.map(({ id, name }) => ({ id, name })),
-    real_requests: requests.map(({ number, prompt, data }) => ({ request: number, prompt, data })),
-    existing: taken.map(({ prompt, data }) => ({ prompt, data })),
-  };
+export const briefOf = ({ contract }) => ({
+  goal: contract.goal,
+  input: contract.input,
+  output: contract.output,
+  requirements: contract.requirements.map(({ text: wanted, kind }) => ({ text: wanted, kind })),
+  exceptions: contract.exceptions,
+  duties: contract.duties,
+  evidence: contract.evidence,
+});
+
+export function taskLines({ requests, fresh, groups, group, levels, level }, forReal) {
   const asked = [];
-  if (requests.length)
-    asked.push(
-      `- Với mỗi mục trong \`real_requests\`, trả đúng một tình huống, giữ số \`request\` của nó. Chỉ soạn tên, cách kết thúc, đáp án, nhóm và mức khó. Để \`prompt\` và \`data\` là chuỗi rỗng.`,
-    );
+  if (requests.length) asked.push(`- Với mỗi mục trong \`real_requests\`, trả đúng một tình huống, giữ số \`request\` của nó. ${forReal}`);
   if (fresh)
     asked.push(
       `- Soạn thêm đúng ${fresh} tình huống mới, mỗi tình huống có \`request\` bằng 0. Câu hỏi không được trùng nhau và không trùng với \`real_requests\` hay \`existing\`.`,
@@ -73,11 +65,27 @@ export function situationsPrompt(project, { requests, fresh, groups, group, leve
     asked.push(
       `- Các mức khó còn thiếu: ${named(levels, LEVELS)}. Cả bộ phải có đủ tình huống dễ, vừa và khó, nên dùng tình huống mới để phủ các mức mà yêu cầu thật chưa có.`,
     );
+  return asked.join("\n");
+}
+
+export const LEVEL_GUIDE = `- \`easy\` (Dễ): đủ thông tin, chỉ có một hướng làm.
+- \`medium\` (Vừa): phải xét thêm một điều kiện, hoặc thiếu một thông tin.
+- \`hard\` (Khó): nhiều điều kiện phụ thuộc nhau, thông tin mâu thuẫn, phải đối chiếu nhiều nguồn, hoặc tình trạng thay đổi giữa chừng.
+
+Xếp mức theo bản thân tình huống, không đoán trợ lý sẽ làm tốt hay kém.`;
+
+export function situationsPrompt(project, wanted) {
+  const payload = {
+    contract: briefOf(project),
+    endings: project.endings.map(({ id, name }) => ({ id, name })),
+    real_requests: wanted.requests.map(({ number, given: { prompt, data } }) => ({ request: number, prompt, data })),
+    existing: wanted.taken.map(({ prompt, data }) => ({ prompt, data })),
+  };
   return `Bạn soạn tình huống để thử một trợ lý làm công việc mô tả trong đặc tả dưới đây.
 
 ## Việc cần làm
 
-${asked.join("\n")}
+${taskLines(wanted, "Chỉ soạn tên, cách kết thúc, đáp án, nhóm và mức khó. Để `prompt` và `data` là chuỗi rỗng.")}
 
 ## Mỗi tình huống
 
@@ -93,11 +101,7 @@ ${asked.join("\n")}
 
 ## Mức khó
 
-- \`easy\` (Dễ): đủ thông tin, chỉ có một hướng làm.
-- \`medium\` (Vừa): phải xét thêm một điều kiện, hoặc thiếu một thông tin.
-- \`hard\` (Khó): nhiều điều kiện phụ thuộc nhau, thông tin mâu thuẫn, phải đối chiếu nhiều nguồn, hoặc tình trạng thay đổi giữa chừng.
-
-Xếp mức theo bản thân tình huống, không đoán trợ lý sẽ làm tốt hay kém.
+${LEVEL_GUIDE}
 
 ## Dữ liệu
 

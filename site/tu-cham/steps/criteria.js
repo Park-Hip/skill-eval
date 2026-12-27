@@ -83,7 +83,7 @@ export const short = (list, most = 3) =>
 
 const option = (value, name, chosen) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(name)}</option>`;
 
-const select = (id, label, choice, options, chosen, locked = false) =>
+export const select = (id, label, choice, options, chosen, locked = false) =>
   `<div class="pick"><label for="${id}">${label}</label><div><select id="${id}" data-choice="${choice}"${locked ? " disabled" : ""}>${each(Object.entries(options), ([value, name]) => option(value, name, chosen))}</select></div></div>`;
 
 export const checklist = (prefix, legend, choice, items, chosen) =>
@@ -92,7 +92,7 @@ export const checklist = (prefix, legend, choice, items, chosen) =>
       ? each(
           items,
           ([value, name]) =>
-            `<label><input type="checkbox" id="${prefix}-${choice}-${value}" data-choice="${choice}" value="${value}"${chosen.includes(value) ? " checked" : ""}><span data-live="${choice === "ending" ? `endings.${value}.name` : choice === "milestone" ? `milestones.${value}.name` : ""}">${esc(name)}</span></label>`,
+            `<label><input type="checkbox" id="${esc(`${prefix}-${choice}-${value}`)}" data-choice="${choice}" value="${esc(value)}"${chosen.includes(value) ? " checked" : ""}><span data-live="${choice === "ending" ? `endings.${value}.name` : choice === "milestone" ? `milestones.${value}.name` : ""}">${esc(name)}</span></label>`,
         )
       : '<p class="soft">Chưa có mục nào để chọn.</p>'
   }</div></div>`;
