@@ -81,9 +81,9 @@ function ungraded(trial, base) {
   };
 }
 
-function resultOf(questions, broken) {
-  const marks = MUST_PASS.map((id) => questions[id].mark);
-  if (broken.length || marks.includes("fail")) return "wrong";
+function resultOf(questions, bans) {
+  const marks = [...MUST_PASS.map((id) => questions[id].mark), ...Object.values(bans).map((one) => one.mark)];
+  if (marks.includes("fail")) return "wrong";
   return marks.every((mark) => mark === "pass") ? "standard" : "unclear";
 }
 
@@ -125,7 +125,7 @@ function scored(rubric, situation, trial) {
 
   return {
     ...base,
-    result: resultOf(questions, broken),
+    result: resultOf(questions, bans),
     noAnswer,
     score: process === null ? null : shown(goal + accuracy + process),
     goal: shown(goal),
@@ -229,9 +229,8 @@ function comparisonOf(left, right, situations, ways, trials) {
     ).length,
   });
   const [mine, theirs] = [side(left), side(right)];
-  if (!mine.score || !theirs.score)
-    return { left, right, code: "incomplete", winner: null, by: null, gap: null, side: null };
-  return { left, right, ...verdictBetween(mine, theirs, pairedGap(situations, left, right)) };
+  const gap = mine.score && theirs.score ? pairedGap(situations, left, right) : null;
+  return { left, right, ...verdictBetween(mine, theirs, gap) };
 }
 
 export function scoreRun(run, trials, { grounds } = {}) {

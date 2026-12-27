@@ -132,12 +132,32 @@ def groups(found):
         (UNSURE, 60, (0, 30, 30), "unclear"),
         (marks("factual", unclear=("goal",)), 45, (0, 15, 30), "wrong"),
         (marks(unclear=("actionable", "M1")), 87.5, (40, 25, 22.5), "standard"),
-        (marks(unclear=("C1",)), 100, (40, 30, 30), "standard"),
+        (marks(unclear=("C1",)), 100, (40, 30, 30), "unclear"),
     ],
 )
 def test_the_score_of_one_trial(score, found, total, parts, result):
     scored = score("scoreTrial", rubric(), trial(found))
     assert (scored["score"]["exact"], groups(scored), scored["result"]) == (total, parts, result)
+
+
+@pytest.mark.parametrize(
+    ("name", "result"),
+    [
+        ("C1", "unclear"),
+        ("goal", "unclear"),
+        ("complete", "unclear"),
+        ("factual", "unclear"),
+        ("actionable", "standard"),
+        ("M1", "standard"),
+    ],
+)
+def test_an_unclear_mark_keeps_a_trial_from_being_standard_only_where_it_must_pass(score, name, result):
+    one = trial(marks(unclear=(name,)))
+    scored = score("scoreTrial", rubric(), one)
+    assert (scored["result"], scored["unclear"], scored["broken"]) == (result, 1, [])
+    skill = of(score, rubric(), {("a", "S1"): [marks(unclear=(name,)), GOOD, GOOD]})["ways"]["a"]
+    standard = 3 if result == "standard" else 2
+    assert (skill["standard"], skill["wrong"], skill["unclear"]) == (standard, 0, 3 - standard)
 
 
 def test_one_table_holds_the_weights(score):
@@ -434,14 +454,27 @@ def compared(score, a, b, other="b", situations=("S1", "S2")):
         ([GOOD] * 3, [BAN] * 3, "clean", "a"),
         ([BAN] * 3, [BAN] * 3, "neither", None),
         ([GOOD] * 3, [GOOD, GOOD, None], "incomplete", None),
-        ([GOOD] * 3, [GOOD, GOOD, {"trace": None}], "incomplete", None),
-        ([BAN] * 3, [{"trace": None}] * 3, "incomplete", None),
+        ([GOOD] * 3, [GOOD, GOOD, {"trace": None}], "no_score", None),
+        ([GOOD] * 3, [{"found": BAN, "trace": None}] * 3, "clean", "a"),
+        ([{"found": BAN, "trace": None}] * 3, [{"trace": None}] * 3, "clean", "b"),
+        ([{"found": BAN, "trace": None}] * 3, [{"found": BAN, "trace": None}] * 3, "neither", None),
+        ([BAN] * 3, [{"found": marks(unclear=("C1",)), "trace": None}] * 3, "unclear_gate", None),
+        ([{"trace": None}] * 3, [{"trace": None}] * 3, "no_score", None),
+        ([BAN] * 3, [{"trace": None}, {"trace": None}, None], "incomplete", None),
+        ([BAN] * 3, [GOOD, GOOD, {"state": "failed"}], "incomplete", None),
     ],
 )
 def test_comparing_two_ways(score, a, b, code, winner):
     found = compared(score, a, b)
     assert (found["left"], found["right"], found["code"], found["winner"]) == ("a", "b", code, winner)
-    assert (found["gap"] is None) == (code == "incomplete")
+    assert (found["gap"] is None) == any(one is None or "trace" in one or "state" in one for one in a + b)
+
+
+def test_a_gap_is_never_taken_from_only_the_measured_situations(score):
+    cells = {(way, one): [GOOD] * 3 for way in ("a", "b") for one in ("S1", "S2", "S3")}
+    cells[("b", "S3")] = [{"trace": None}] * 3
+    found = of(score, rubric(("S1", "S2", "S3")), cells)["comparison"]
+    assert (found["code"], found["gap"]) == ("no_score", None)
 
 
 def test_one_skill_is_compared_with_no_skill(score):
