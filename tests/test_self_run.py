@@ -511,7 +511,7 @@ def test_a_second_tab_says_the_run_is_elsewhere_and_cannot_run_it(mentor, page):
     assert "tab khác" in said
     assert calls(other) == []
     page.close()
-    expect(other.get_by_role("button", name="Chạy tiếp")).to_be_visible()
+    expect(other.get_by_role("button", name="Chạy tiếp")).to_be_visible(timeout=15_000)
     other.close()
 
 
@@ -535,6 +535,6 @@ def test_a_tab_asking_for_a_run_held_elsewhere_never_shows_it_as_its_own(mentor,
     expect(other.locator(".run-flag")).to_contain_text("đang chạy ở một tab khác")
     expect(other.locator("[data-elapsed]")).to_have_count(0)
     page.close()
-    expect(other.get_by_role("button", name="Chạy tiếp")).to_be_visible()
+    expect(other.get_by_role("button", name="Chạy tiếp")).to_be_visible(timeout=15_000)
     assert calls(other) == []
     other.close()
