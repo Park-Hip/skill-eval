@@ -103,7 +103,6 @@ function signed(value) {
   return `${value < 0 ? "−" : "+"}${text}`;
 }
 
-// The gap is stored from the left side's view; this turns it to the other side's.
 const turned = ({ n, mean, low, high, ahead, behind }) => ({ n, mean: -mean, low: -high, high: -low, ahead: behind, behind: ahead });
 
 function against(model, overall) {
@@ -135,7 +134,6 @@ function against(model, overall) {
     ];
   }
   if (code === "unsure") {
-    // Read the gap from the side that is ahead on average, so the sentence starts from a positive number.
     const [lead, view] = gap.mean < 0 ? [right, turned(gap)] : [left, gap];
     const lean = signed(view.mean) === "0" ? "" : ` nghiêng về ${name(lead)}`;
     return [
@@ -191,7 +189,6 @@ function verdictOf(model) {
   const worst = [left, right].sort((a, b) => rank.indexOf(report.ways[a].conclusion) - rank.indexOf(report.ways[b].conclusion))[0];
   const way = overall.winner ? best : worst;
   const lines = [each, `${capital(why)}.`, ...scope];
-  // No winner and nothing to fix on either side: the next step must not pick one of them.
   if (!overall.winner && report.ways[way].conclusion === "suitable") {
     const equal = overall.code === "equal";
     const onward = equal ? "Dùng bản nào cũng được trong phạm vi đã thử." : "Muốn chọn một bản, hãy thêm tình huống rồi chạy lại.";
@@ -380,7 +377,6 @@ function selfGraded({ run, trials }) {
   return same ? `AI chấm và AI trả lời cùng là ${modelLabel(grader)}, nên AI chấm có thể dễ dãi với câu trả lời của chính nó.` : null;
 }
 
-// How to read the verdict: what was not checked, and what the numbers leave out.
 function honestyOf(model) {
   const { report, run, columns, skills, labels } = model;
   const { total } = report.trust.written;
@@ -391,7 +387,6 @@ function honestyOf(model) {
     if (run.kind === "fix") return labels.inside(way);
     return labels.two ? `skill ${labels.inside(way)}` : "skill";
   };
-  // One sentence per kind, whatever the number of skills.
   const seen = skills.filter((way) => report.ways[way].openKnown);
   const opened = seen.map((way, index) => {
     const { opened: count, openKnown } = report.ways[way];

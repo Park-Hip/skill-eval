@@ -7,7 +7,6 @@ export function sampleIn(hash) {
   return IDS.includes(id) ? id : null;
 }
 
-// Bản đi kèm trang giữ nguyên updated_at. Người dùng sửa hoặc chạy lại thì mốc này đổi.
 export const isTouched = (project) => project.updated_at !== project.sample.stamp;
 
 async function keepAsCopy(project) {

@@ -29,7 +29,6 @@ async function boot() {
       );
     return;
   }
-  // Trang chấm và các ví dụ do tu-cham/main.js vẽ.
   const show = () => {
     if (selfGraded() || opensSample(packs)) return false;
     drawHome(home(packs));

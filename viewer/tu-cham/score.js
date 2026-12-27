@@ -11,7 +11,6 @@ const MILESTONE_ORDER = ["broken", "fail", "unclear", "not_proven", "pass"];
 const GROUPS = ["normal", "boundary", "violation", "missing", "no_valid"];
 const CONTRACT_REQUIREMENTS = "contract.requirements.";
 export const MARGIN = 5;
-// Two-sided 95% Student t for df = 1…30; larger samples use the normal value.
 const T95 = [
   12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
   2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
@@ -246,7 +245,6 @@ export function verdictBetween(left, right, gap) {
   }
   if (!left.score || !right.score) return verdict("no_score");
   if (!gap || gap.n < 2) return verdict("too_few");
-  // A 95% interval wholly inside ±MARGIN means practically equal, even if it excludes 0 (1e-9 absorbs float noise).
   if (gap.low >= -MARGIN - 1e-9 && gap.high <= MARGIN + 1e-9) return verdict("equal");
   if (gap.low > 0 || gap.high < 0) {
     return verdict("higher", gap.mean > 0 ? left : right, Math.round(Math.abs(gap.mean) + 1e-9));
