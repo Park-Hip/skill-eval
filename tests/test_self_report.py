@@ -214,12 +214,13 @@ def test_each_line_of_the_comparison_of_two_skills(mentor, a, b, head, why):
     page = show(mentor, small(two_skills=True), cells(a=a, b=b))
     expect(page.locator(".bc-head h2")).to_have_text(head)
     expect(page.locator(".bc-head")).to_contain_text(why)
-    expect(page.locator(".bc-head")).to_contain_text(re.compile(r"A: .+\. B: .+\."))
+    expect(page.locator(".bc-head")).to_contain_text(re.compile(r"A: .+\.\s+B: .+\."))
 
 
 def test_breaking_a_forbidden_rule_stands_out_more_than_the_score(mentor):
     page = show(mentor, small(two_skills=True), cells(a=[but(MUST), but(MUST)], b=[but(NEVER), FINE]))
-    expect(page.locator(".bc-head")).to_have_class("bc-head h")
+    expect(page.locator(".bc-head h2 svg")).to_have_count(0)
+    expect(page.locator(".bc-verdicts li")).to_have_class(["f", "h"])
     card = page.locator(".bc-card[data-way=b]")
     expect(card).to_have_class("bc-card bad")
     size = "one => parseFloat(getComputedStyle(one).fontSize)"

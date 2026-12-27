@@ -15,11 +15,13 @@ import {
   versionsOf,
   when,
 } from "../history.js";
-import { headline, lower } from "../report.js";
-import { sameScoring } from "../project.js";
-import { BUSY_ELSEWHERE, activeRun, activity, continueRun, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
+import { scoredRun } from "../faults.js";
+import { isLegacyRun, sameScoring } from "../project.js";
+import { headline } from "../report.js";
+import { BUSY_ELSEWHERE, V4_NOT_READY, activeRun, activity, continueRun, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
 import { scoreRun } from "../score.js";
 import * as store from "../store.js";
+import { lower } from "../words.js";
 import { blocker, flag, keepClock, progress, running, stopped } from "./run.js";
 import { checkSkill, classifySkill, parseSkill, readSkillFiles, refusalLine, REFUSED, skippedLine, withBlanks } from "./skill.js";
 
@@ -113,7 +115,7 @@ function choices(ctx, { line, draft, versions, version }) {
 
 function mistakes(ctx, { version }) {
   const { run, trials } = ctx.view.data.get(version.id);
-  const errors = scoreRun(run, trials).errors[version.way];
+  const errors = scoredRun(run, trials).errors[version.way];
   const hints = run.suggestions?.[version.way] ?? {};
   const one = (error) => {
     const fault = error.trials.find((trial) => trial.quote) ?? error.trials[0];
@@ -237,6 +239,7 @@ function work(ctx, found) {
       <div class="run-acts"><button type="button" class="run" data-act="again" data-ai data-v="${shown.id}"${view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
   if (!line) return `${paused}${empty("Sửa skill được khi lần chạy đang xem đã chạy xong.")}`;
+  if (!isLegacyRun(line)) return `${paused}${flag(V4_NOT_READY)}`;
   if (found.draft) return `${paused}${again}${editor(ctx, found)}`;
   const intro = paused ? "" : '<p class="soft">Sửa skill theo các lỗi ở trên, rồi chạy bản cũ và bản mới cạnh nhau trên cùng các tình huống.</p>';
   return `${paused}${again}${intro}<div class="fix-open"><button type="button" class="${paused || again ? "btn" : "run"}" data-act="open">${paused ? "Sửa một bản khác" : "Sửa rồi chạy lại"}</button></div>`;

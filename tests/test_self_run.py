@@ -186,7 +186,7 @@ def test_the_screen_shows_progress_but_no_result_while_running(mentor, page):
     expect(page.locator("h1")).to_have_text("Độ phức tạp và tình huống")
     seen = len(calls(page))
     page.wait_for_function(f"fake.calls.length > {seen + 5}")
-    page.locator("#nav nav a").filter(has_text="Bằng chứng").click()
+    page.locator("#nav nav a").filter(has_text="Chạy thật").click()
     page.get_by_role("button", name="Dừng").click()
     expect(page.locator(".run-flag")).to_contain_text("Lần chạy đang tạm dừng.")
     held = len(calls(page))

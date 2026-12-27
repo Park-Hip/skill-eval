@@ -38,16 +38,15 @@ export const sameSkill = (one, other) => {
   return whole(one) === whole(other);
 };
 
-function changesOf(report) {
+function brokenBy(report) {
+  if (!report.criteria) return ({ broken }) => broken;
   const forbidden = new Set(report.criteria.filter((one) => one.kind === "forbidden").map((one) => one.id));
-  const broke = (trials) =>
-    new Set(
-      trials.flatMap((id) =>
-        Object.entries(report.trials[id].marks)
-          .filter(([criterion, found]) => forbidden.has(criterion) && found.mark === "fail")
-          .map(([criterion]) => criterion),
-      ),
-    );
+  return ({ marks }) => Object.keys(marks).filter((id) => forbidden.has(id) && marks[id].mark === "fail");
+}
+
+function changesOf(report) {
+  const bans = brokenBy(report);
+  const broke = (trials) => new Set(trials.flatMap((id) => bans(report.trials[id])));
   const scored = report.ways.a.complete && report.ways.b.complete;
   const found = { scored, worse: [], better: [], same: [], unknown: [] };
   for (const { id, ways } of report.situations) {
@@ -57,7 +56,8 @@ function changesOf(report) {
     let change = "unknown";
     if (fresh) change = "worse";
     else if (scored && a.score && b.score) {
-      const gap = b.score.shown - a.score.shown;
+      const gate = report.criteria ? 0 : a.broken - b.broken;
+      const gap = gate || b.score.shown - a.score.shown;
       change = gap < 0 ? "worse" : gap > 0 ? "better" : "same";
     }
     found[change].push(id);

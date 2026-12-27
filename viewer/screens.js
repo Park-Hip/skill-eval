@@ -4,6 +4,9 @@ const CONCLUSION = {
   fix: ["f", "Cần sửa"],
   inconclusive: ["u", "Chưa kết luận được"],
   suitable: ["p", "Phù hợp trong phạm vi đã thử"],
+  do_not_share: ["h", "Chưa chia sẻ"],
+  colleague_can_try: ["p", "Đồng nghiệp thử được"],
+  ready_to_share: ["p", "Chia sẻ được"],
 };
 
 function home(packs) {
@@ -12,7 +15,7 @@ function home(packs) {
     return `<li>${icon(mark)}<span>${esc(name)}</span><b>${score === null ? "Chưa có điểm" : `${score}/100 điểm`}<small>${words}</small></b></li>`;
   };
   const task = (one) => {
-    const state = one.ways ? `Chạy ngày ${day(one.started_at)}` : "Chưa chạy. Đọc và duyệt được đặc tả, milestone, tình huống.";
+    const state = one.ways ? `Chạy ngày ${day(one.started_at)}${one.version >= 4 ? "" : ", cách chấm cũ"}` : "Chưa chạy. Đọc và duyệt được đặc tả, milestone, tình huống.";
     return `<li><div><h3><a href="#${esc(one.id)}">${esc(one.title)}</a></h3><p>${esc(one.summary)}</p><p class="small soft">${state}</p></div>${one.ways ? `<ul>${each(one.ways, line)}</ul>` : ""}</li>`;
   };
   return `<div class="hero"><h1 tabindex="-1">Skill của bạn đã dùng được chưa?</h1>

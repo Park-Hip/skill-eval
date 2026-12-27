@@ -313,7 +313,7 @@ def test_a_check_of_a_locked_project_asks_and_goes_back_when_refused(mentor):
     page.keyboard.type("0")
     page.locator("dialog").get_by_role("button", name="Sửa").click()
     expect(most).to_have_value("1800")
-    expect(page.locator("#nav nav a").filter(has_text="Bằng chứng").locator("small")).to_have_text(
+    expect(page.locator("#nav nav a").filter(has_text="Chạy thật").locator("small")).to_have_text(
         "Cần xem lại"
     )
     project = stored(page)

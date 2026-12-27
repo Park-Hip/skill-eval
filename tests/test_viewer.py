@@ -10,7 +10,7 @@ PAGES = [
     ("tu-cham-buoc-1", "Đặc tả nghiệp vụ"),
     ("tu-cham-buoc-2", "Milestone và trách nhiệm"),
     ("tu-cham-buoc-3", "Độ phức tạp và tình huống"),
-    ("tu-cham-buoc-4", "Bằng chứng và năm lớp"),
+    ("tu-cham-buoc-4", "Chạy thật và chấm"),
     ("tu-cham-buoc-5", "Kết luận và cải tiến"),
 ]
 

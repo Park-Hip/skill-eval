@@ -17,7 +17,7 @@ const PAGES = [
   { route: "tu-cham-buoc-1", name: "Đặc tả nghiệp vụ", lines: ["Đặc tả", "nghiệp vụ"], intro: "Ghi công việc này đòi hỏi gì, để chấm theo đó.", part: "contract", steps: [contract] },
   { route: "tu-cham-buoc-2", name: "Milestone và trách nhiệm", lines: ["Milestone và", "trách nhiệm"], intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
   { route: "tu-cham-buoc-3", name: "Độ phức tạp và tình huống", lines: ["Độ phức tạp", "và tình huống"], intro: "Chốt tình huống thử, mức khó và đáp án trước khi chạy.", part: "situations", steps: [situations] },
-  { route: "tu-cham-buoc-4", name: "Bằng chứng và năm lớp", lines: ["Bằng chứng", "và năm lớp"], intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
+  { route: "tu-cham-buoc-4", name: "Chạy thật và chấm", lines: ["Chạy thật", "và chấm"], intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
   { route: "tu-cham-buoc-5", name: "Kết luận và cải tiến", lines: ["Kết luận", "và cải tiến"], intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
 ];
 const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-5])(?:-(.*))?)?$/i;
