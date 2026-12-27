@@ -244,8 +244,10 @@ async function drive(run, trials, signal, say, again) {
 
   const redone = run.stopped === "failures" ? trials.filter((one) => one.state === "failed") : again ? faultsOf(trials) : [];
   for (const trial of redone) {
-    if (trial.state === "failed") Object.assign(trial, blank(run.id, trial));
-    else {
+    if (trial.state === "failed") {
+      Object.assign(trial, blank(run.id, trial));
+      delete trial.trace;
+    } else {
       trial.state = "answered";
       trial.marks = Object.fromEntries(Object.entries(trial.marks).filter(([, one]) => !faulty(one)));
     }

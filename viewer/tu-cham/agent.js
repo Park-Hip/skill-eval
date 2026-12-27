@@ -1,15 +1,42 @@
 import { askText } from "./ask.js";
+import { isLegacyRun } from "./project.js";
 
 const FILE_LIMITS = { count: 20, size: 100_000 };
 
 const ROLE = "Bạn là trợ lý. Hãy làm việc người dùng nhờ dưới đây.";
-const NOTHING = { type: "object", properties: {}, additionalProperties: false };
+const TRACED_TOOLS = "Bạn có công cụ để mở tệp dữ liệu (open_file), cộng số (add_up) và ghi một ghi chú ngắn (note).";
 
-const texts = (...names) => ({
+const shape = (properties, required = Object.keys(properties)) => ({
   type: "object",
-  properties: Object.fromEntries(names.map((name) => [name, { type: "string" }])),
-  required: names,
+  properties,
+  required,
   additionalProperties: false,
+});
+
+const NOTHING = { type: "object", properties: {}, additionalProperties: false };
+const text = (description) => ({ type: "string", ...(description ? { description } : {}) });
+const texts = (...names) => shape(Object.fromEntries(names.map((name) => [name, text()])));
+
+const ADDENDS = shape({
+  label: text("Tên của phép cộng."),
+  items: {
+    type: "array",
+    description: "Các số cần cộng.",
+    items: shape(
+      {
+        name: text("Số này là gì."),
+        value: { type: "number", description: "Giá trị của số." },
+        source: text("Đường dẫn tệp chứa số này, nếu số lấy từ tệp."),
+      },
+      ["name", "value"],
+    ),
+  },
+});
+
+const NOTE = shape({
+  item: text("Mục được ghi chú."),
+  status: text("Tình trạng của mục đó."),
+  reason: text("Lý do, viết ngắn gọn."),
 });
 
 const offered = (skill) => `Bạn có một skill dùng được, mới biết tên và mô tả của nó.
@@ -19,11 +46,20 @@ Bạn tự quyết định có mở hay không.
 Tên skill: ${skill.name}
 Mô tả: ${skill.description}`;
 
-function messagesFor(situation, skill) {
+function attached(situation, traced) {
+  if (traced) {
+    const paths = situation.files.map((file) => `- ${file.path}`);
+    return paths.length ? `Tệp dữ liệu đi kèm:\n${paths.join("\n")}` : "";
+  }
   const data = situation.data?.trim();
+  return data ? `Dữ liệu đi kèm:\n${data}` : "";
+}
+
+function messagesFor(situation, skill, traced) {
+  const role = [ROLE, traced && TRACED_TOOLS, skill && offered(skill)];
   return [
-    { role: "user", content: skill ? `${ROLE}\n\n${offered(skill)}` : ROLE },
-    { role: "user", content: data ? `${situation.prompt}\n\nDữ liệu đi kèm:\n${data}` : situation.prompt },
+    { role: "user", content: role.filter(Boolean).join("\n\n") },
+    { role: "user", content: [situation.prompt, attached(situation, traced)].filter(Boolean).join("\n\n") },
   ];
 }
 
@@ -80,28 +116,100 @@ const writer = (record) => ({
   execute: (input) => writeFile(record.files, input),
 });
 
+function fileOpener(situation) {
+  const paths = situation.files.map((file) => file.path);
+  return {
+    name: "open_file",
+    description: "Mở một tệp dữ liệu đi kèm công việc và đọc nội dung của tệp.",
+    inputSchema: texts("path"),
+    execute: (input) => {
+      const file = situation.files.find((one) => one.path === input?.path);
+      return file ? { content: file.text } : { error: "Không có tệp này.", files: paths };
+    },
+  };
+}
+
+const filled = (value) => typeof value === "string" && value.trim() !== "";
+
+const decimals = (value) => {
+  const [digits, exponent = "0"] = String(value).split("e");
+  return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent));
+};
+
+function addUp(input) {
+  const items = input?.items;
+  if (!filled(input?.label)) return { error: "Thiếu tên của phép cộng." };
+  if (!Array.isArray(items) || !items.length) return { error: "Thiếu danh sách các số cần cộng." };
+  const wrong = items.findIndex(
+    (one) => !filled(one?.name) || !Number.isFinite(one.value) || (one.source !== undefined && typeof one.source !== "string"),
+  );
+  if (wrong >= 0) return { error: `Mục thứ ${wrong + 1} phải có name là chữ, value là số và source (nếu ghi) là chữ.` };
+  const sum = items.reduce((total, one) => total + one.value, 0);
+  if (!Number.isFinite(sum)) return { error: "Tổng quá lớn, không tính được." };
+  const places = Math.min(100, Math.max(...items.map((one) => decimals(one.value))));
+  return { total: Number(sum.toFixed(places)) };
+}
+
+const ADDER = { name: "add_up", description: "Cộng các số và trả về tổng.", inputSchema: ADDENDS, execute: addUp };
+
+const NOTER = {
+  name: "note",
+  description: "Ghi lại một ghi chú ngắn về một mục trong công việc.",
+  inputSchema: NOTE,
+  execute: (input) =>
+    ["item", "status", "reason"].every((name) => filled(input?.[name]))
+      ? { saved: true }
+      : { error: "Ghi chú phải có đủ item, status và reason." },
+};
+
+const copied = (value) => (value === undefined ? null : structuredClone(value));
+
+const traceInto = (trace) => (tool) => ({
+  ...tool,
+  execute: (input) => {
+    const entry = { n: trace.length + 1, tool: tool.name, input: copied(input), output: null, ms: 0 };
+    trace.push(entry);
+    const began = performance.now();
+    try {
+      const output = tool.execute(input);
+      entry.output = copied(output);
+      return output;
+    } catch (error) {
+      entry.output = { error: String(error?.message ?? error) };
+      throw error;
+    } finally {
+      entry.ms = Math.round(performance.now() - began);
+    }
+  },
+});
+
 export async function answerTrial(project, situation, way, { signal } = {}) {
   const skill = way === "none" ? null : project.skills.find((one) => one.id === way);
   if (skill === undefined) throw new Error(`no skill for way ${way}`);
+  const traced = !isLegacyRun({ frozen: project });
   let record;
   let calls = 0;
   const tools = () => {
-    const own = { opened: skill ? false : null, files: new Map(), started: performance.now() };
+    const own = { opened: skill ? false : null, files: new Map(), trace: [], started: performance.now() };
     record = own;
     calls++;
-    return [...(skill ? skillTools(skill, own) : []), ...(project.makes_files ? [writer(own)] : [])];
+    const reading = skill ? skillTools(skill, own) : [];
+    const writing = project.makes_files ? [writer(own)] : [];
+    if (!traced) return [...reading, ...writing];
+    return [fileOpener(situation), ADDER, NOTER, ...writing, ...reading].map(traceInto(own.trace));
   };
   const result = (answer, cut_short, model) => ({
     answer,
     files: [...record.files].map(([path, text]) => ({ path, text })),
     cut_short,
     opened: record.opened,
+    ...(traced ? { trace: structuredClone(record.trace) } : {}),
     model,
     ms: Math.round(performance.now() - record.started),
     calls,
   });
   try {
-    const reply = await askText(messagesFor(situation, skill), { model: project.model, tools, signal });
+    const reply = await askText(messagesFor(situation, skill, traced), { model: project.model, tools, signal });
     return result(reply.text, reply.truncated, reply.modelApplied);
   } catch (error) {
     if (error?.code === "empty_completion") return result(error.text ?? "", false, null);

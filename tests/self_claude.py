@@ -14,9 +14,11 @@ A rule answers with `text`, with `value` (a JSON value) or with an `error` code,
 the answer. `wait` is in milliseconds, `times` limits the uses, `model` is what `modelApplied` says.
 
 `calls(page)` lists every call: kind ("text" or "json"), input, prompt (all turns joined), options
-(tools as names), remembered, and tools (name, input, result or error). `fake.peak` is the highest
-number of calls at once. `fake.clear()` forgets the rules, the calls and the remembered answers.
-An answer is remembered and given again, as the platform does, unless `cache: false` was passed.
+(tools as names), offered (name, description and input schema of each tool), remembered, and tools
+(name, input, result or error). `fake.kits` keeps, for each call with tools, the `execute` functions
+by name, so a test can call a tool itself. `fake.peak` is the highest number of calls at once.
+`fake.clear()` forgets the rules, the calls and the remembered answers. An answer is remembered and
+given again, as the platform does, unless `cache: false` was passed.
 """
 
 import json
@@ -28,6 +30,7 @@ SCRIPT = """
   const fake = (window.fake = {
     ...given,
     calls: [],
+    kits: [],
     running: 0,
     peak: 0,
     on(...rules) {
@@ -36,6 +39,7 @@ SCRIPT = """
     clear() {
       this.rules.length = 0;
       this.calls.length = 0;
+      this.kits.length = 0;
       this.peak = 0;
       memory.clear();
     },
@@ -57,10 +61,12 @@ SCRIPT = """
       input,
       prompt,
       options: { ...rest, ...(tools ? { tools: tools.map((tool) => tool.name) } : {}) },
+      offered: (tools ?? []).map(({ execute, ...described }) => described),
       remembered: false,
       tools: [],
     };
     fake.calls.push(call);
+    if (tools) fake.kits.push(Object.fromEntries(tools.map((tool) => [tool.name, tool.execute])));
     fake.peak = Math.max(fake.peak, ++fake.running);
     try {
       if (tools && options.cache !== false) throw { code: "invalid_request", message: "cache with tools" };
