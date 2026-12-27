@@ -828,3 +828,79 @@ def test_opening_the_run_step_on_a_version_4_run_shows_it_done(mentor, page):
     page.reload()
     page.wait_for_selector(".run-done")
     assert page.locator(".run-done b").inner_text() == "Đã chạy xong 12 lượt."
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "figure"),
+    [
+        ("quote", "Câu này không có trong tệp.", '"xin thêm" (4)'),
+        ("path", "phep.txt", '"xin thêm" (4)'),
+        ("path", "khong-co.txt", '"xin thêm" (4)'),
+    ],
+)
+def test_a_figure_that_is_not_in_its_file_does_not_start_a_run(mentor, page, path, value, figure):
+    project = runnable(2)
+    project["situations"][1]["sums"][0]["items"][1][path] = value
+    opened(mentor, page, answers(), *graders(), project=project)
+    said = evaluate(
+        page,
+        """const [project] = await store.listProjects();
+           return runs.startRun(project, { kind: "full" }).then(() => "ran", (error) => error.say);""",
+    )
+    assert said.startswith("Cách chấm mới chưa sẵn sàng để chạy"), said
+    for named in ("Tình huống 2", "Cộng đúng số ngày", "Ngày nghỉ", figure, project_file(value, path)):
+        assert named in said
+    assert calls(page) == []
+
+
+def project_file(value, path):
+    return value if path == "path" else "don.txt"
+
+
+@pytest.mark.parametrize("way", ["a", "none"])
+def test_a_source_that_is_not_a_file_of_the_situation_never_reaches_a_grader(mentor, page, way):
+    items = [
+        {"name": "a", "value": 9, "source": "phep.txt"},
+        {"name": "b", "value": 4, "source": "mau-don.md"},
+        {"name": "c", "value": 1, "source": "trong skill xin-nghi"},
+    ]
+    trace = [
+        {"n": 1, "tool": "add_up", "input": {"label": "x", "items": items}, "output": {"total": 14}, "ms": 0}
+    ]
+    opened(mentor, page, *grouped_graders())
+    found = evaluate(
+        page,
+        """const { gradeGroups } = await load("v4-grade");
+           const [project] = await store.listProjects();
+           const trial = { way: given.way, answer: "Đơn xin nghỉ.", trace: given.trace };
+           Object.assign(trial, { files: [], marks: {} });
+           await gradeGroups(project, project.situations[0], trial, { grouped: true });
+           return trial.trace;""",
+        {"way": way, "trace": trace},
+    )
+    assert found == trace
+    traces = [sent(one)["trace"] for one in graded_calls(page) if "trace" in sent(one)]
+    assert len(traces) == 2
+    for seen in traces:
+        assert seen[0]["input"]["items"] == [
+            {"name": "a", "value": 9, "source": "phep.txt"},
+            {"name": "b", "value": 4},
+            {"name": "c", "value": 1},
+        ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "quote", "mark"),
+    [
+        ("B", "B", "pass"),
+        (" 4 ", "4", "pass"),
+        ("B", "C", "unclear"),
+        ("B.", "B", "unclear"),
+        ("QY", "Q", "unclear"),
+        ("Chọn B", "B", "unclear"),
+    ],
+)
+def test_a_very_short_answer_may_be_quoted_whole(mentor, page, answer, quote, mark):
+    opened(mentor, page, rule(FINAL, value=replies(item("goal", "pass", quote))))
+    found = graded_once(page, {"answer": answer, "trace": []}, groups=["answer"])
+    assert found["marks"]["answer"]["goal"]["mark"] == mark

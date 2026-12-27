@@ -1,7 +1,7 @@
 import { answerTrial } from "./agent.js";
 import { ASKING_MODEL, availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
-import { approvedAll, isLegacyEditing, isLegacyRun, legacySnapshot, lock, missingSums, runnableV4, storedProject } from "./project.js";
+import { approvedAll, isLegacyEditing, isLegacyRun, legacySnapshot, lock, missingSums, runnableV4, storedProject, unfoundFigure } from "./project.js";
 import * as store from "./store.js";
 import { GROUPED_GRADING, gradeGroups, gradingCalls, missingMarks } from "./v4-grade.js";
 
@@ -141,9 +141,14 @@ export async function latestRun(project, kind = "full") {
 
 function notReady(project) {
   const lacking = missingSums(project);
-  if (!lacking) return V4_NOT_READY;
-  const { milestone, situation } = lacking;
-  return `${V4_NOT_READY} Tình huống "${situation.title}" chưa có phép cộng nào cho milestone "${milestone.name}". Nhập đáp án phép cộng, hoặc bỏ áp dụng milestone này cho tình huống đó.`;
+  if (lacking) {
+    const { milestone, situation } = lacking;
+    return `${V4_NOT_READY} Tình huống "${situation.title}" chưa có phép cộng nào cho milestone "${milestone.name}". Nhập đáp án phép cộng, hoặc bỏ áp dụng milestone này cho tình huống đó.`;
+  }
+  const unfound = unfoundFigure(project);
+  if (!unfound) return V4_NOT_READY;
+  const { milestone, situation, sum, item } = unfound;
+  return `${V4_NOT_READY} Tình huống "${situation.title}", milestone "${milestone.name}": không tìm thấy số "${item.name}" (${item.value}) của phép cộng "${sum.name}" trong tệp ${item.path}. Sửa câu trích cho đúng với nội dung tệp.`;
 }
 
 async function ready() {

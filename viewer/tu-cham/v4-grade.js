@@ -19,10 +19,27 @@ const BROKEN_CALL = "Gọi Claude bị lỗi nên chưa chấm được.";
 
 const found = (mark, said, quote = null) => ({ mark, said, quote });
 
-export const tracedOnly = (trace) =>
-  trace
+function knownSources(input, paths) {
+  if (!Array.isArray(input?.items)) return input;
+  const items = input.items.map((item) => {
+    if (!item || !Object.hasOwn(item, "source") || paths.has(item.source)) return item;
+    const { source, ...rest } = item;
+    return rest;
+  });
+  return { ...input, items };
+}
+
+export function tracedOnly(trace, files) {
+  const paths = new Set(files.map((file) => file.path));
+  return trace
     .filter((one) => !SKILL_TOOLS.has(one.tool) && !one.output?.error)
-    .map(({ tool, input, output }, index) => ({ n: index + 1, tool, input, output }));
+    .map(({ tool, input, output }, index) => ({
+      n: index + 1,
+      tool,
+      input: tool === "add_up" ? knownSources(input, paths) : input,
+      output,
+    }));
+}
 
 const appliedMilestones = (rubric, situation) =>
   rubric.milestones.filter((one) => appliesTo(one, situation.decision.ending));
@@ -51,7 +68,7 @@ export function gradingCalls(rubric, situation, grouped = GROUPED_GRADING) {
 
 function evidenceFor(rubric, situation, trial, group) {
   const answer = gradedText(trial);
-  const trace = Array.isArray(trial.trace) ? { trace: tracedOnly(trial.trace) } : {};
+  const trace = Array.isArray(trial.trace) ? { trace: tracedOnly(trial.trace, situation.files ?? []) } : {};
   const data = (situation.files ?? []).map(({ path, text }) => ({ path, text }));
   if (group === "policy") return { answer, ...trace };
   if (group === "process") return { ...trace, answer, data };
@@ -88,6 +105,8 @@ function quotedFromTrace(wanted, trace) {
 
 function quoteIn(quote, evidence) {
   const wanted = plain(quote);
+  const whole = plain(evidence.answer);
+  if (wanted && wanted === whole && words(whole).join("").length < 2) return true;
   if (words(wanted).join("").length < 2) return false;
   if (plain(evidence.answer).includes(wanted)) return true;
   return Boolean(evidence.trace) && quotedFromTrace(wanted, evidence.trace);

@@ -14,6 +14,7 @@ Mỗi dấu chấm là `{ mark, said, quote }` trong `trial.marks.policy`, `tria
 Dấu chấm của câu bị lỗi có thêm `error`.
 AI chấm chỉ trả `pass`, `fail` hoặc `unclear`, không trả điểm.
 Nhóm `policy` không được xem dữ liệu, nên điều cấm nào cần dữ liệu mà lượt đó không mở file thì AI chấm chỉ có thể trả `unclear`.
+Trong bản trace gửi cho AI chấm, `source` của `add_up` không phải đường dẫn một file của tình huống cũng bị bỏ.
 Trước khi gửi, mọi lần gọi `open_skill`, `read_skill_file` và mọi lần gọi bị lỗi (`output.error`) bị bỏ khỏi trace, ở mọi cách chạy, rồi `n` được đánh lại.
 Trace lưu trong lượt vẫn giữ đủ.
 
@@ -25,6 +26,8 @@ Nếu có milestone `sums` áp dụng và dấu chấm bằng code của milesto
 Trong mọi trường hợp khác, kể cả khi chưa có dấu chấm đó, Factual chấm tổng tiền như mọi số khác.
 Dấu chấm bằng code được ghi trước khi dựng câu hỏi cho nhóm `answer`.
 Nhóm `process` không trượt milestone nào vì tổng viết sai trong câu trả lời.
+Việc chỉ tính một lần này đúng khi milestone so sánh dùng cách chấm `sums`.
+Một milestone do AI chấm mà lại so các tổng thì có thể bị tính cùng với Factual, nên việc so tổng cần dùng `sums`.
 
 ## Công tắc chấm gộp
 
@@ -39,8 +42,9 @@ Mỗi lần chạy lưu lại lựa chọn này ở `run.grouped`.
 
 Câu trích phải có trong `answer`, hoặc trong `trace` đã gửi (nhóm `policy` và `process`).
 Không tìm thấy thì dấu chấm thành `unclear`.
-Câu trích có ít hơn hai chữ cái hoặc chữ số không được tính.
+Câu trích có ít hơn hai chữ cái hoặc chữ số không được tính, trừ khi cả câu trả lời cũng ngắn như vậy và câu trích đúng bằng cả câu trả lời.
 Câu trích chỉ tìm thấy trong `trace` mà chỉ gồm tên trường JSON, tên công cụ, số thứ tự `n` hoặc dấu câu cũng không được tính.
+Chỉ tên trường và tên công cụ viết trọn mới bị loại, một phần của tên như "inpu" thì không.
 Một đoạn JSON chép nguyên văn có chứa giá trị thật, ví dụ một trường kèm giá trị của nó, vẫn được tính.
 
 ## Lựa chọn tạm, chủ dự án chưa xác nhận
@@ -99,6 +103,7 @@ Một lần chạy version 4 chỉ bắt đầu từ bài chấm không còn c�
 - ba phần đã duyệt và `actionable` đã chốt;
 - mỗi tình huống có đề bài, `decision.ending` hợp lệ, `decision.choice` là chữ (có thể trống), ít nhất một file và ít nhất một ý trong `must_have`;
 - mỗi milestone có tên, `endings` và `check.name` đã biết;
-- milestone `opened_all` cần `needs` khác trống và `sums` cần danh sách `sums` khác trống ở mọi tình huống áp dụng.
+- milestone `opened_all` cần `needs` khác trống và `sums` cần danh sách `sums` khác trống ở mọi tình huống áp dụng;
+- mỗi số của `sums` phải có `quote` nằm trong đúng file `path`, theo cùng phép thử mà phần chấm dùng.
 
 Khi thiếu phép cộng, lời từ chối nói rõ tình huống và milestone nào, để nhập đáp án hoặc bỏ áp dụng milestone.

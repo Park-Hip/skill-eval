@@ -1,3 +1,5 @@
+import { anchored } from "./v4-project.js";
+
 const found = (mark, said) => ({ mark, said, quote: null });
 const PAGED = "open_file";
 
@@ -57,11 +59,6 @@ function recordedSums(trace) {
     .map((one) => ({ values: one.input?.items?.map((item) => item?.value), total: one.output.total }))
     .filter((one) => one.values?.length && one.values.every(Number.isFinite));
 }
-
-const anchored = (item, situation) => {
-  const file = situation.files?.find((one) => one.path === item.path);
-  return Boolean(file && plain(item.quote) && plain(file.text).includes(plain(item.quote)));
-};
 
 function oneSum(sum, calls, situation) {
   if (!sum.items?.length || !sum.items.every((item) => Number.isFinite(item.value) && anchored(item, situation)))
