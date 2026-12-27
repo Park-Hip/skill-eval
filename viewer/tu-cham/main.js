@@ -376,7 +376,9 @@ async function openSample(id, mine) {
   }
   if (mine !== turn) return;
   remember(project.id);
-  const reading = project.ran ? PAGES.at(-1) : firstOpen(await projectFor(project.id));
+  const current = await projectFor(project.id);
+  const reading = current.ran && !isTouched(current) ? PAGES.at(-1) : firstOpen(current);
+  if (mine !== turn) return;
   location.replace(`#${reading.route}`);
 }
 

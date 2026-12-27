@@ -340,6 +340,7 @@ function launch(ctx, found, kind) {
   reset(ctx.view);
   const project = {
     ...line.frozen,
+    id: ctx.project.id,
     fix: { line: line.id, skill: draft.skill, base: version.id },
     makes_files: [base.kind, kind].includes("text_files"),
   };

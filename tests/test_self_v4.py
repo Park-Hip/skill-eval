@@ -3,6 +3,7 @@ import json
 import pytest
 import self_claude
 import self_project
+import test_self_fix as fixing
 from playwright.sync_api import expect
 from preview import VIEWER
 from test_self_run import GRADES, answers, done, opened, start
@@ -454,3 +455,85 @@ def test_the_old_grader_refuses_a_v4_project_before_any_model_call(mentor, page)
     )
     assert result == "Cách chấm mới chưa sẵn sàng để chấm."
     assert self_claude.calls(page) == []
+
+
+def serve_newer_example(page):
+    newer = json.loads((VIEWER / "data/vi-du/bao-gia.json").read_text(encoding="utf-8"))
+    newer["project"]["updated_at"] = "2026-12-27T00:00:00.000Z"
+    page.route(
+        "**/data/vi-du/bao-gia.json",
+        lambda route: route.fulfill(content_type="application/json", body=json.dumps(newer)),
+    )
+
+
+def test_a_fix_run_started_from_a_copied_example_belongs_to_the_copy(mentor, page):
+    self_claude.install(page, *fixing.rules())
+    mentor("bao-gia")
+    mentor()
+    page.get_by_role("button", name="Đổi tên Ví dụ: Chọn báo giá", exact=True).click()
+    page.locator("dialog input").fill("Ví dụ đã sửa")
+    page.locator("dialog").get_by_role("button", name="Lưu", exact=True).click()
+    expect(page.locator(".projects .open")).to_have_text(["Ví dụ đã sửa"])
+    serve_newer_example(page)
+    mentor("bao-gia")
+    expect(page.locator(".bc-card")).to_have_count(3)
+    mentor()
+    page.get_by_role("link", name="Ví dụ đã sửa (bản bạn đã sửa)", exact=True).click()
+    fixing.open_editor(page)
+    fixing.edit(page)
+    fixing.go(page)
+    page.wait_for_function(
+        f"async () => (await ({RAW})()).runs.some((run) => run.kind === 'fix' && run.finished_at)",
+        timeout=30_000,
+    )
+    raw = page.evaluate(RAW)
+    copy = next(one for one in raw["projects"] if one["name"] == "Ví dụ đã sửa (bản bạn đã sửa)")
+    [fix] = [run for run in raw["runs"] if run["kind"] == "fix"]
+    assert fix["project"] == copy["id"]
+    assert [run["kind"] for run in raw["runs"] if run["project"] == "vi-du-bao-gia"] == ["full"]
+    fixing.result(page)
+    page.reload()
+    fixing.result(page)
+    expect(page.locator(".fix-runs li")).to_have_count(2)
+
+
+def test_an_untouched_example_reopens_on_its_report(mentor, page):
+    mentor("bao-gia")
+    expect(page.locator(".bc-card")).to_have_count(3)
+    mentor()
+    mentor("bao-gia")
+    expect(page.locator(".bc-card")).to_have_count(3)
+    assert page.url.endswith("#tu-cham-buoc-5")
+
+
+def test_an_edited_example_reopens_on_the_step_that_needs_approval_again(mentor, page):
+    mentor("bao-gia")
+    expect(page.locator(".bc-card")).to_have_count(3)
+    mentor("tu-cham-buoc-1")
+    page.get_by_label("Mục tiêu").fill("Mục tiêu người dùng đã sửa.")
+    page.locator("dialog").get_by_role("button", name="Sửa", exact=True).click()
+    expect(page.locator("dialog")).to_be_hidden()
+    page.get_by_label("Mục tiêu").fill("Mục tiêu người dùng đã sửa.")
+    page.wait_for_function(
+        f"async () => (await ({RAW})()).projects[0].legacy.contract.goal === 'Mục tiêu người dùng đã sửa.'"
+    )
+    mentor()
+    mentor("bao-gia")
+    expect(page.get_by_label("Mục tiêu")).to_have_value("Mục tiêu người dùng đã sửa.")
+    assert page.url.endswith("#tu-cham-buoc-1")
+
+
+def test_a_project_created_through_the_page_is_stored_in_the_version_4_shape(mentor):
+    page = mentor()
+    page.get_by_label("Tên bài chấm mới").fill("Bài chấm mới tinh")
+    page.get_by_role("button", name="Tạo bài chấm").click()
+    expect(page.get_by_label("Dán nội dung file SKILL.md")).to_be_visible()
+    [project] = page.evaluate(RAW)["projects"]
+    assert project["name"] == "Bài chấm mới tinh"
+    assert project["version"] == 4
+    assert project["forbidden"] == project["milestones"] == project["situations"] == []
+    assert project["approved"] == {"contract": None, "milestones": None, "situations": None}
+    assert project["lapsed"] == {}
+    assert project["locked"] is None and project["ran"] is None
+    assert "criteria" not in project
+    assert project["legacy"]["version"] == 3 and project["legacy"]["criteria"] == []
