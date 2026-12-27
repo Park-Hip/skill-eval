@@ -42,14 +42,14 @@ Trên GitHub Pages bạn đọc và sửa được, nhưng các nút cần AI b�
 Trang có một ví dụ: "Kiểm tra hoàn chi phí công tác".
 Nhân viên nhờ AI đọc hồ sơ công tác rồi cho biết được hoàn bao nhiêu tiền.
 Ví dụ có 6 tình huống và hai bản skill: A là bản đủ, B là bản cố ý cắt phần dặn hỏi lại khi hồ sơ còn thiếu thông tin.
-Trên trang công khai, ví dụ chưa kèm kết quả: bạn đọc được đặc tả, milestone và tình huống.
+Ví dụ kèm kết quả lần chạy thật: bạn đọc được điểm, từng câu trả lời, các bước AI làm và lý do chấm.
 Hai ví dụ cũ, chấm theo cách cũ, được cất ở [archive/vi-du-cach-cham-cu/](archive/vi-du-cach-cham-cu/).
 
 ### Kết quả lần chạy thật đầu tiên
 
 Chạy ngày 27/12/2026, AI trả lời là Claude Haiku 5.5, AI chấm là Claude Sonnet 5.6.
 Tổng cộng 54 lượt: 6 tình huống, 3 cách, mỗi cách 3 lượt.
-Số liệu dưới đây được chép từ lần chạy đó, repo không kèm dữ liệu của lần chạy.
+Toàn bộ dữ liệu của lần chạy nằm ở [viewer/data/vi-du/hoan-cong-tac-phi.json](viewer/data/vi-du/hoan-cong-tac-phi.json).
 
 | Cách chạy | Điểm | Lượt đúng chuẩn | Kết luận | Tình huống "Hồ sơ thiếu hai thông tin" |
 |-|-|-|-|-|

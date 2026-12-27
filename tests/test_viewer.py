@@ -20,9 +20,11 @@ def test_the_first_screen_lists_only_the_travel_refund_example(mentor):
     page = mentor("")
     expect(page.locator("h1")).to_have_text("Skill của bạn đã dùng được chưa?")
     expect(page.locator(".tasks h3")).to_have_text(["Kiểm tra hoàn chi phí công tác"])
-    expect(page.locator(".tasks li li")).to_have_count(0)
+    expect(page.locator(".tasks li li small")).to_have_text(
+        ["Đồng nghiệp thử được", "Cần sửa", "Chỉ để so sánh"]
+    )
     page.get_by_role("link", name="Kiểm tra hoàn chi phí công tác", exact=True).click()
-    expect(page.locator("h1")).to_have_text("Đặc tả nghiệp vụ")
+    expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")
     page.locator(".brand").click()
     expect(page.locator(".tasks h3")).to_have_count(1)
     expect(page.locator("#nav nav")).to_have_count(0)
@@ -76,7 +78,8 @@ def test_the_first_screen_shows_the_conclusions_of_every_listed_run(retired_exam
     expect(page.locator("h1")).to_have_text("Skill của bạn đã dùng được chưa?")
     expect(page.locator(".tasks h3")).to_have_text([one["title"] for one in CATALOG + ARCHIVED])
     expect(page.locator(".tasks li li small")).to_have_text(
-        ["Cần sửa", "Chưa nên dùng", "Chỉ để so sánh", "Cần sửa", "Cần sửa", "Chỉ để so sánh"]
+        ["Đồng nghiệp thử được", "Cần sửa", "Chỉ để so sánh"]
+        + ["Cần sửa", "Chưa nên dùng", "Chỉ để so sánh", "Cần sửa", "Cần sửa", "Chỉ để so sánh"]
     )
     page.get_by_role("link", name="Gợi ý câu hỏi phỏng vấn", exact=True).click()
     expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")
