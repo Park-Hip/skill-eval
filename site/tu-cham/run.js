@@ -1,8 +1,9 @@
 import { answerTrial } from "./agent.js";
 import { ASKING_MODEL, availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
-import { approvedAll, isLegacyRun, legacySnapshot, lock } from "./project.js";
+import { approvedAll, isLegacyEditing, isLegacyRun, legacySnapshot, lock, runnableV4, storedProject } from "./project.js";
 import * as store from "./store.js";
+import { GROUPED_GRADING, gradeGroups, gradingCalls, missingMarks } from "./v4-grade.js";
 
 const REPEATS = 3;
 const WORKERS = 2;
@@ -31,7 +32,15 @@ const no = (say) => ({ say });
 export const waysOf = (project) => [...project.skills.map((skill) => skill.id), "none"];
 export const isDone = (trial) => DONE.has(trial.state);
 const faulty = (one) => PASSING.has(one.error);
-export const faultsOf = (trials) => trials.filter((trial) => faulty(trial) || Object.values(trial.marks).some(faulty));
+const marksOf = (trial) => Object.values(trial.marks).flatMap((one) => ("mark" in one ? [one] : Object.values(one)));
+export const faultsOf = (trials) => trials.filter((trial) => faulty(trial) || marksOf(trial).some(faulty));
+
+const sound = (marks) =>
+  Object.fromEntries(
+    Object.entries(marks)
+      .filter(([, one]) => !faulty(one))
+      .map(([name, one]) => [name, "mark" in one ? one : sound(one)]),
+  );
 export const sameModel = (applied, wanted) => applied === wanted || applied.startsWith(`${wanted}-`);
 
 export function plan(situations, ways, repeats) {
@@ -59,10 +68,13 @@ function chosen(project, { kind = "full", ways, situations, repeats = REPEATS })
 }
 
 export function estimate(project, options = {}) {
-  const { ways, situations, repeats } = chosen(project, options);
+  const legacy = isLegacyEditing(project);
+  const rubric = legacy ? project : storedProject(project);
+  const { ways, situations, repeats } = chosen(rubric, options);
   const each = ways.length * repeats;
   const trials = situations.length * each;
-  const grading = situations.reduce((sum, one) => sum + criteriaFor(project, one).ai.length * each, 0);
+  const perTrial = (one) => (legacy ? criteriaFor(rubric, one).ai.length : gradingCalls(rubric, one));
+  const grading = situations.reduce((sum, one) => sum + perTrial(one) * each, 0);
   return { situations: situations.length, ways: ways.length, repeats, trials, grading, calls: trials + grading };
 }
 
@@ -151,8 +163,12 @@ const blank = (run, one) => ({
 export async function startRun(project, options = {}) {
   const { kind, ways, situations, repeats } = chosen(project, options);
   if (!approvedAll(project)) throw no(NOT_APPROVED);
-  const frozen = legacySnapshot(project);
-  if (!frozen) throw no(V4_NOT_READY);
+  let frozen = legacySnapshot(project);
+  if (!frozen) {
+    const canonical = storedProject(project);
+    if (!runnableV4(canonical)) throw no(V4_NOT_READY);
+    frozen = structuredClone(canonical);
+  }
   if (options.skills) frozen.skills = options.skills.map((skill, index) => ({ ...structuredClone(skill), id: "ab"[index] }));
   if (!situations.length) throw no("Chưa có tình huống nào để chạy.");
   if (ways.some((way) => way !== "none" && !frozen.skills.some((skill) => skill.id === way)))
@@ -169,6 +185,7 @@ export async function startRun(project, options = {}) {
     stopped: null,
     elapsed: 0,
     grader: ASKING_MODEL,
+    ...(isLegacyRun({ frozen }) ? {} : { grouped: GROUPED_GRADING }),
   });
   const trials = plan(run.situations, ways, repeats).map((one) => blank(run.id, one));
   await Promise.all(trials.map(store.writeTrial));
@@ -226,7 +243,25 @@ async function drive(run, trials, signal, say, again) {
     await keep(trial);
   }
 
+  async function markGroups(trial, situation) {
+    const { stopped } = await gradeGroups(frozen, situation, trial, {
+      grouped: run.grouped,
+      signal,
+      keep: () => keep(trial),
+    });
+    if (stopped && stopped !== "cancelled") reason ??= stopped;
+    if (signal.aborted || missingMarks(frozen, situation, trial).length) return;
+    await graded(trial);
+  }
+
+  async function graded(trial) {
+    trial.state = "graded";
+    failures = 0;
+    await finished(trial);
+  }
+
   async function mark(trial, situation) {
+    if (!isLegacyRun(run)) return markGroups(trial, situation);
     const wanted = criteriaFor(frozen, situation).all.filter((one) => !trial.marks[one.id]);
     await Promise.all(
       wanted.map(async ({ id }) => {
@@ -238,9 +273,7 @@ async function drive(run, trials, signal, say, again) {
       }),
     );
     if (signal.aborted || !criteriaFor(frozen, situation).all.every((one) => trial.marks[one.id])) return;
-    trial.state = "graded";
-    failures = 0;
-    await finished(trial);
+    await graded(trial);
   }
 
   const redone = run.stopped === "failures" ? trials.filter((one) => one.state === "failed") : again ? faultsOf(trials) : [];
@@ -250,7 +283,7 @@ async function drive(run, trials, signal, say, again) {
       delete trial.trace;
     } else {
       trial.state = "answered";
-      trial.marks = Object.fromEntries(Object.entries(trial.marks).filter(([, one]) => !faulty(one)));
+      trial.marks = sound(trial.marks);
     }
     await keep(trial);
   }
@@ -280,7 +313,8 @@ async function drive(run, trials, signal, say, again) {
 
 export async function continueRun(id, { signal = new AbortController().signal, say, again = false } = {}) {
   const found = await store.readRun(id);
-  if (!isLegacyRun(found)) throw no(V4_NOT_READY);
+  if (!found) return { run: null, trials: [], stopped: "deleted" };
+  if (!isLegacyRun(found) && !runnableV4(found.frozen)) throw no(V4_NOT_READY);
   await ready();
   const { project } = found;
   if (sessions.has(project) || claiming.has(project)) throw no(BUSY_HERE);
@@ -296,6 +330,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
   const work = async () => {
     sessions.set(project, session);
     last = await readProgress(id);
+    if (!last) return;
     const { run, trials } = last;
     session.base = run.elapsed ?? 0;
     session.since = Date.now();
@@ -320,6 +355,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
     leave();
     if (!sessions.has(project)) holding.delete(project);
   }
+  if (!last) return { run: null, trials: [], stopped: "deleted" };
   const { run, trials } = last;
   return { run, trials, stopped: signal.aborted ? "cancelled" : run.stopped };
 }
