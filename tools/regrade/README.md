@@ -1,7 +1,7 @@
 # Thử chấm gộp
 
 Trang nội bộ, không nằm trong trang được publish.
-Trang chấm lại 108 câu trả lời trong `viewer/data/vi-du/` bằng bộ câu hỏi mới theo hai cách: mỗi câu hỏi một lần gọi, và mỗi nhóm một lần gọi.
+Trang chấm lại 108 câu trả lời trong `archive/vi-du-cach-cham-cu/` bằng bộ câu hỏi mới theo hai cách: mỗi câu hỏi một lần gọi, và mỗi nhóm một lần gọi.
 
 ## Cách chạy
 

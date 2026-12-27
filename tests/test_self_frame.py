@@ -119,7 +119,7 @@ def test_the_full_example_project_covers_what_the_rules_need():
 
 def test_the_first_screen_leads_to_a_new_project_with_five_steps(mentor):
     page = mentor("")
-    expect(page.locator(".tasks h3")).to_have_count(3)
+    expect(page.locator(".tasks h3")).to_have_count(1)
     page.get_by_role("link", name="Chấm skill của bạn").click()
     expect(page.locator("h1")).to_have_text("Chấm skill của bạn")
     expect(page.locator(".empty")).to_have_text("Chưa có bài chấm nào.")

@@ -28,6 +28,7 @@ from skill_eval.publish import EARLIER, data_files, data_of, read_folder
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "viewer"
 SAMPLES = ROOT / "samples"
+RETIRED = ROOT / "archive" / "vi-du-cach-cham-cu"
 
 
 class Handler(SimpleHTTPRequestHandler):
