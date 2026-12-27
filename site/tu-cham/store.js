@@ -135,6 +135,7 @@ const readable = (run) =>
   run?.frozen ? { ...run, frozen: { ...run.frozen, situations: run.frozen.situations.map(withLevel) } } : run;
 
 export const readRun = async (id) => readable(await get("runs", id));
+export const readStoredRun = (id) => get("runs", id);
 export const updateRun = (run) => put("runs", run);
 export const keepRun = (run) => putWithin("runs", run, run.id);
 
