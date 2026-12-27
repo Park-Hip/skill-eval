@@ -2,7 +2,7 @@ import { availability, resume } from "./ask.js";
 import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenBy } from "./frame.js";
 import { PARTS, RUN, approve, editByMentor, emptyProject, isLegacyEditing, markChanged, syncEditingProject, valueAt } from "./project.js";
 import report from "./report.js";
-import { isTouched, placeSample, sampleIn } from "./samples.js";
+import { isBundled, isTouched, placeSample, sampleIn } from "./samples.js";
 import * as store from "./store.js";
 import bans from "./steps/bans.js";
 import contract from "./steps/contract.js";
@@ -239,7 +239,7 @@ function drawBar() {
 }
 
 function sampleNote({ sample, ran, ...project }) {
-  const own = ran && isTouched({ sample, ...project }) ? " Bạn đã sửa hoặc chạy lại ví dụ này. Muốn xem bản gốc thì xóa nó trong danh sách bài chấm rồi mở lại từ trang đầu." : "";
+  const own = isBundled(sample) && ran && isTouched({ sample, ...project }) ? " Bạn đã sửa hoặc chạy lại ví dụ này. Muốn xem bản gốc thì xóa nó trong danh sách bài chấm rồi mở lại từ trang đầu." : "";
   return `<p class="flag plain"><b>Ví dụ có sẵn.</b> ${esc([...sample.limits, sample.cut].join(" "))}${own}</p>`;
 }
 

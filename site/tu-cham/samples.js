@@ -1,11 +1,13 @@
 import * as store from "./store.js";
 
-const IDS = ["hoan-cong-tac-phi", "bao-gia", "phong-van"];
+const IDS = ["hoan-cong-tac-phi"];
 
 export function sampleIn(hash) {
   const id = hash.slice(1).split("/")[0].toLowerCase();
   return IDS.includes(id) ? id : null;
 }
+
+export const isBundled = (sample) => IDS.includes(sample.id);
 
 export const isTouched = (project) => project.updated_at !== project.sample.stamp;
 
