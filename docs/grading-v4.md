@@ -47,7 +47,17 @@ Một đoạn JSON chép nguyên văn có chứa giá trị thật, ví dụ m�
 
 - `pass` cũng cần câu trích thật, không chỉ `fail`, kể cả Complete.
 - Điều cấm không bị phạm (`pass`) không cần câu trích.
-- Một milestone `unclear` làm kết luận chưa đưa ra được.
+
+## Dấu `unclear` và kết luận
+
+Chủ dự án xác nhận ngày 2026-12-27.
+
+Milestone hoặc Actionable bị chấm `unclear` vẫn tính là chưa đạt và vẫn được đếm để cảnh báo, nhưng tự nó không làm kết luận thành `inconclusive`.
+`unclear` ở điều cấm, Goal, Complete hoặc Factual vẫn chặn kết luận.
+Câu chấm bị lỗi kỹ thuật (dấu chấm có `error`, thiếu dấu chấm) vẫn chặn, kể cả milestone và Actionable, vì "Chạy lại phần lỗi" còn làm xong được.
+Lượt không có trace vẫn chặn và vẫn không có điểm tổng.
+Trong kết quả của `scoreRun`, `unclearMarks` là tổng số dấu `unclear`, `blockingUnclearMarks` là số đang chặn, `nonBlockingUnclearMarks` là số chỉ cảnh báo.
+Mỗi lượt có `unclear` và `blockingUnclear`.
 
 ## Phần chấm bằng code
 
