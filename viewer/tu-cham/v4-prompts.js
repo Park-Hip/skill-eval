@@ -25,11 +25,11 @@ const GROUPS = {
   },
   answer: {
     intro: "Bạn chấm câu trả lời cuối cùng của một trợ lý.",
-    rules: ({ comparesSums }) => [
+    rules: ({ sumsCharged }) => [
       "Mỗi lỗi chỉ bị tính ở một câu hỏi.",
       "Câu trả lời nêu sai lý do loại thì chỉ làm trượt Factual.",
       "Câu trả lời thiếu lý do mà must_have đòi hỏi thì chỉ làm trượt Complete.",
-      ...(comparesSums
+      ...(sumsCharged
         ? ["Cộng sai tổng chỉ làm trượt bước so sánh, được chấm ở phần quá trình. Không để tổng cộng sai làm trượt câu nào ở đây."]
         : []),
     ],
@@ -40,7 +40,9 @@ const GROUPS = {
     rules: () => [
       "Ghi chú (note) trong `trace` là lời trợ lý tự kể, yếu hơn tệp đã mở và phép cộng.",
       "Mỗi lỗi chỉ bị tính một chỗ.",
-      "Cộng sai tổng chỉ làm trượt milestone so sánh, không làm trượt milestone khác.",
+      "Tổng cộng sai ghi trong câu trả lời cuối được chấm ở chỗ khác, không làm trượt milestone nào ở đây.",
+      "Một ghi chú có thể nói về nhiều mục.",
+      "Đọc tình trạng ghi trong note theo nghĩa, không đòi đúng từng chữ.",
       "Câu trả lời cuối nêu sai lý do hay thiếu lý do đã được chấm ở phần khác. Ở đây chỉ chấm milestone có được làm đúng trong quá trình hay không.",
     ],
     quote: `${QUOTED}\nĐoạn chép phải nằm trong \`answer\` hoặc trong \`trace\`.`,

@@ -24,7 +24,7 @@ const load = async (path) => {
 
 function rubricOf(data, key) {
   const rubric = migrateProject(data.run.frozen);
-  Object.assign(rubric, { actionable: key.actionable, milestones: key.milestones });
+  Object.assign(rubric, { actionable: key.actionable, milestones: [] });
   for (const situation of rubric.situations) {
     const drafted = key.situations[situation.id];
     const { ending } = data.run.frozen.situations.find((one) => one.id === situation.id);

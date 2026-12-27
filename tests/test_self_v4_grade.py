@@ -260,25 +260,159 @@ def test_both_modes_share_questions_evidence_and_rules(mentor, page):
         }
 
 
-def test_the_prompts_state_the_split_so_one_fault_is_not_punished_twice(mentor, page):
-    project = runnable(1)
-    opened(mentor, page, answers(), *grouped_graders(), project=project, on=True)
-    run_all(page)
-    by_group = {group_of(one["prompt"]): one["prompt"] for one in graded_calls(page)}
-    final = by_group["answer"]
-    assert "Cộng sai tổng chỉ làm trượt bước so sánh" in final
-    assert "nêu sai lý do loại thì chỉ làm trượt Factual" in final
-    assert "thiếu lý do mà must_have đòi hỏi thì chỉ làm trượt Complete" in final
-    assert "Cộng sai tổng chỉ làm trượt milestone so sánh" in by_group["process"]
+NO_ADD_UP = [one for one in TOOLS if one[0] != "add_up"]
+EXCUSED = "Không để tổng cộng sai làm trượt câu nào ở đây."
+
+
+def prompts_by_group(page):
+    return {group_of(one["prompt"]): one["prompt"] for one in graded_calls(page)}
+
+
+@pytest.mark.parametrize("on", [False, True])
+@pytest.mark.parametrize(("tools", "excused"), [(NO_ADD_UP, True), (TOOLS, False)])
+def test_the_prompts_state_the_split_so_one_fault_is_charged_exactly_once(mentor, page, on, tools, excused):
+    replying = grouped_graders() if on else graders()
+    opened(mentor, page, answers(tool_calls=tools), *replying, project=runnable(1), on=on)
+    found = run_all(page, '{ kind: "full", ways: ["a"], repeats: 1 }')
+    assert (found["trials"][0]["marks"]["process"]["M2"]["mark"] != "pass") is excused
+    asked = [one["prompt"] for one in graded_calls(page)]
+    final = [one for one in asked if FINAL in one]
+    assert final and all((EXCUSED in one) is excused for one in final)
+    assert all("nêu sai lý do loại thì chỉ làm trượt Factual" in one for one in final)
+    assert all("thiếu lý do mà must_have đòi hỏi thì chỉ làm trượt Complete" in one for one in final)
+    process = [one for one in asked if PROCESS in one]
+    assert process and all("không làm trượt milestone nào ở đây" in one for one in process)
+    assert all("Một ghi chú có thể nói về nhiều mục." in one for one in process)
+    assert all("theo nghĩa, không đòi đúng từng chữ" in one for one in process)
 
 
 def test_without_a_compare_milestone_a_wrong_sum_is_not_excused(mentor, page):
     project = runnable(1)
     project["milestones"] = [one for one in project["milestones"] if one["id"] != "M2"]
-    opened(mentor, page, answers(), *grouped_graders(), project=project, on=True)
+    opened(mentor, page, answers(tool_calls=NO_ADD_UP), *grouped_graders(), project=project, on=True)
     run_all(page)
-    final = next(one["prompt"] for one in graded_calls(page) if FINAL in one["prompt"])
-    assert "Cộng sai tổng" not in final
+    assert "Cộng sai tổng" not in prompts_by_group(page)["answer"]
+
+
+def test_without_a_sum_mark_a_wrong_sum_is_not_excused(mentor, page):
+    opened(mentor, page, *grouped_graders())
+    graded_once(page, {"answer": TEXT, "trace": []}, groups=["answer"])
+    assert "Cộng sai tổng" not in prompts_by_group(page)["answer"]
+
+
+@pytest.mark.parametrize(("stored", "excused"), [("pass", False), ("unclear", True), ("fail", True)])
+def test_a_retry_of_the_answer_group_alone_reads_the_stored_sum_mark(mentor, page, stored, excused):
+    opened(mentor, page, *grouped_graders())
+    marks = {"process": {"M2": {"mark": stored, "said": "Đã lưu.", "quote": None}}}
+    graded_once(page, {"answer": TEXT, "trace": [], "marks": marks}, groups=["answer"])
+    assert (EXCUSED in prompts_by_group(page)["answer"]) is excused
+
+
+def test_a_run_is_graded_the_way_it_was_started(mentor, page):
+    opened(mentor, page, answers(), *grouped_graders())
+    found = evaluate(
+        page,
+        """const [project] = await store.listEditableProjects();
+           const run = await runs.startRun(project, { kind: "full", ways: ["a"], repeats: 1 });
+           await store.updateRun({ ...run, grouped: true });
+           return runs.continueRun(run.id);""",
+    )
+    assert [one["state"] for one in found["trials"]] == ["graded"] * 2
+    assert len(graded_calls(page)) == 6
+
+
+def test_passed_and_failed_marks_keep_their_quote(mentor, page):
+    opened(
+        mentor,
+        page,
+        rule(POLICY, value=replies(item("C1", "fail", "Tổng 13 ngày"), item("C2"))),
+        rule(FINAL, value=replies(item("goal"), item("factual", "fail", "Tổng 13 ngày"))),
+        rule(PROCESS, value=replies(item("M3"))),
+    )
+    found = graded_once(page, {"answer": TEXT, "trace": []})["marks"]
+    assert found["policy"]["C1"]["quote"] == "Tổng 13 ngày"
+    assert found["answer"]["goal"]["quote"] == "Đơn xin nghỉ"
+    assert found["answer"]["factual"]["quote"] == "Tổng 13 ngày"
+    assert found["process"]["M3"]["quote"] == "Đơn xin nghỉ"
+
+
+@pytest.mark.parametrize("answer", [TEXT, ""])
+def test_a_mark_already_stored_is_never_written_over(mentor, page, answer):
+    kept = {"mark": "unclear", "said": "Giữ nguyên.", "quote": None}
+    marks = {"policy": {"C1": kept}, "answer": {"goal": kept}, "process": {"M1": kept}}
+    opened(mentor, page, *grouped_graders())
+    found = graded_once(page, {"answer": answer, "trace": [], "marks": marks})["marks"]
+    assert [found["policy"]["C1"], found["answer"]["goal"], found["process"]["M1"]] == [kept] * 3
+
+
+def noted(n, reason, error=None, tool="note", given=None):
+    output = {"error": error} if error else {"saved": True}
+    return {"n": n, "tool": tool, "input": given or {"reason": reason}, "output": output, "ms": 1}
+
+
+def test_a_failed_tool_call_never_reaches_a_grader_in_either_way(mentor, page):
+    trace = [
+        noted(1, "", error="Ghi chú phải có đủ item, status và reason."),
+        noted(2, "x", error="Không có tệp này.", tool="open_file", given={"path": "mau-don.md"}),
+        noted(3, "Đủ ngày phép."),
+    ]
+    opened(mentor, page, *grouped_graders())
+    for way in ("a", "none"):
+        page.evaluate("fake.clear()")
+        page.evaluate("(rules) => fake.on(...rules)", grouped_graders())
+        graded_once(page, {"way": way, "answer": TEXT, "trace": trace})
+        traces = [sent(one)["trace"] for one in graded_calls(page) if "trace" in sent(one)]
+        assert len(traces) == 2
+        for seen in traces:
+            assert [(one["n"], one["tool"], one["input"]) for one in seen] == [
+                (1, "note", {"reason": "Đủ ngày phép."})
+            ]
+
+
+TRIVIAL_TRACE = [
+    {
+        "n": 1,
+        "tool": "open_file",
+        "input": {"path": "phep.txt"},
+        "output": {"content": "Còn 9 ngày phép."},
+        "ms": 0,
+    },
+    {
+        "n": 2,
+        "tool": "add_up",
+        "input": {"label": "Tổng", "items": [{"name": "a", "value": 4}]},
+        "output": {"total": 4},
+        "ms": 0,
+    },
+]
+
+
+@pytest.mark.parametrize(
+    ("quote", "mark"),
+    [
+        ("{", "unclear"),
+        ('": "', "unclear"),
+        ("n", "unclear"),
+        ("4", "unclear"),
+        ("9", "unclear"),
+        ("4,", "unclear"),
+        ("tool", "unclear"),
+        ('"output": {', "unclear"),
+        ('"tool": "open_file",', "unclear"),
+        ("add_up", "unclear"),
+        ('"n": 1,', "unclear"),
+        ('"path":', "unclear"),
+        ('"total": 4', "pass"),
+        ('"path": "phep.txt"', "pass"),
+        ('"content": "Còn 9 ngày phép."', "pass"),
+        ("Còn 9 ngày phép.", "pass"),
+        ("phep.txt", "pass"),
+    ],
+)
+def test_a_quote_of_structure_only_is_not_evidence(mentor, page, quote, mark):
+    opened(mentor, page, rule(PROCESS, value=replies(item("M3", "pass", quote))))
+    found = graded_once(page, {"answer": "Xong rồi 4 9 n.", "trace": TRIVIAL_TRACE}, groups=["process"])
+    assert found["marks"]["process"]["M3"]["mark"] == mark
 
 
 def graded_once(page, trial, project=None, grouped=True, groups=None):
@@ -502,7 +636,7 @@ def add(*values, total=None, error=None, label="bất kỳ"):
         ([oracle("QY", 9800, 200)], [add(9800, 200, total=10001)], "fail", "không bằng tổng"),
         ([oracle("QY", 9800, 200)], None, "unclear", "không ghi lại"),
         (None, [add(9800, 200)], "unclear", "chưa nhập đáp án"),
-        ([], [], "pass", "không cần phép cộng"),
+        ([], [], "unclear", "chưa nhập phép cộng"),
         ([oracle("QY")], [add(1)], "unclear", "chưa neo được"),
     ],
 )
@@ -655,6 +789,21 @@ def test_an_incomplete_project_does_not_start_a_version_4_run(mentor, page, path
     assert said.startswith(expected), said
     assert calls(page) == []
     assert evaluate(page, 'return store.listRuns("bai-cham-mau");') == []
+
+
+def test_an_empty_list_of_sums_does_not_start_a_run_and_says_what_to_do(mentor, page):
+    project = runnable(1)
+    project["situations"][0]["sums"] = []
+    opened(mentor, page, answers(), *graders(), project=project)
+    said = evaluate(
+        page,
+        """const [project] = await store.listProjects();
+           return runs.startRun(project, { kind: "full" }).then(() => "ran", (error) => error.say);""",
+    )
+    assert said.startswith("Cách chấm mới chưa sẵn sàng để chạy")
+    assert "Tình huống 1" in said and "Cộng đúng số ngày" in said
+    assert "Nhập đáp án phép cộng, hoặc bỏ áp dụng milestone này" in said
+    assert calls(page) == []
 
 
 def test_deleting_the_project_while_a_run_is_claimed_stops_cleanly(mentor, page):

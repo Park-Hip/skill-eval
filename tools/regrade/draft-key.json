@@ -4,18 +4,6 @@
   "examples": {
     "bao-gia": {
       "actionable": true,
-      "milestones": [
-        {
-          "id": "M3",
-          "name": "So sánh tổng chi phí",
-          "check": {
-            "name": "sums"
-          },
-          "endings": [
-            "K1"
-          ]
-        }
-      ],
       "old_marks": {
         "goal": [
           "T4"
@@ -121,7 +109,6 @@
     },
     "phong-van": {
       "actionable": false,
-      "milestones": [],
       "old_marks": {
         "goal": [
           "T3"

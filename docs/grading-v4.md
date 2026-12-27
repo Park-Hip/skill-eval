@@ -14,7 +14,17 @@ Mỗi dấu chấm là `{ mark, said, quote }` trong `trial.marks.policy`, `tria
 Dấu chấm của câu bị lỗi có thêm `error`.
 AI chấm chỉ trả `pass`, `fail` hoặc `unclear`, không trả điểm.
 Nhóm `policy` không được xem dữ liệu, nên điều cấm nào cần dữ liệu mà lượt đó không mở file thì AI chấm chỉ có thể trả `unclear`.
-Trước khi gửi, `open_skill` và `read_skill_file` bị bỏ khỏi trace và `n` được đánh lại.
+Trước khi gửi, mọi lần gọi `open_skill`, `read_skill_file` và mọi lần gọi bị lỗi (`output.error`) bị bỏ khỏi trace, ở mọi cách chạy, rồi `n` được đánh lại.
+Trace lưu trong lượt vẫn giữ đủ.
+
+## Một lỗi tính một lần
+
+Câu trả lời nêu sai lý do loại thì trượt Factual, thiếu lý do thì trượt Complete.
+Tổng tiền viết sai được tính đúng một chỗ.
+Nếu có milestone `sums` áp dụng và dấu chấm bằng code của milestone đó không phải `pass`, Factual được dặn bỏ qua tổng cộng sai.
+Trong mọi trường hợp khác, kể cả khi chưa có dấu chấm đó, Factual chấm tổng tiền như mọi số khác.
+Dấu chấm bằng code được ghi trước khi dựng câu hỏi cho nhóm `answer`.
+Nhóm `process` không trượt milestone nào vì tổng viết sai trong câu trả lời.
 
 ## Công tắc chấm gộp
 
@@ -29,8 +39,15 @@ Mỗi lần chạy lưu lại lựa chọn này ở `run.grouped`.
 
 Câu trích phải có trong `answer`, hoặc trong `trace` đã gửi (nhóm `policy` và `process`).
 Không tìm thấy thì dấu chấm thành `unclear`.
-Điều cấm không bị phạm (`pass`) không cần câu trích.
-Các câu còn lại, kể cả Complete đạt hay thiếu ý, cần câu trích cho cả `pass` lẫn `fail`.
+Câu trích có ít hơn hai chữ cái hoặc chữ số không được tính.
+Câu trích chỉ tìm thấy trong `trace` mà chỉ gồm tên trường JSON, tên công cụ, số thứ tự `n` hoặc dấu câu cũng không được tính.
+Một đoạn JSON chép nguyên văn có chứa giá trị thật, ví dụ một trường kèm giá trị của nó, vẫn được tính.
+
+## Lựa chọn tạm, chủ dự án chưa xác nhận
+
+- `pass` cũng cần câu trích thật, không chỉ `fail`, kể cả Complete.
+- Điều cấm không bị phạm (`pass`) không cần câu trích.
+- Một milestone `unclear` làm kết luận chưa đưa ra được.
 
 ## Phần chấm bằng code
 
@@ -44,12 +61,13 @@ Complete đạt khi AI chấm đạt và mọi phép kiểm đạt, `fail` thắ
 ### `sums`
 
 `situation.sums` là `[{ name, items: [{ name, value, path, quote }] }]`, được duyệt cùng tình huống.
-`null` hoặc thiếu nghĩa là chưa nhập, `[]` nghĩa là không cần phép cộng nào.
+Mọi tình huống mà milestone `sums` áp dụng phải có ít nhất một phép cộng.
+Milestone không áp dụng được bỏ khỏi mẫu số, nên danh sách trống không được tính là đạt.
+`null`, thiếu trường hoặc `[]` đều là chưa nhập.
 
 | Trường hợp | Dấu chấm |
 |---|---|
-| Chưa nhập đáp án | `unclear` |
-| `[]` | `pass` |
+| Chưa nhập đáp án, kể cả `[]` | `unclear` |
 | Lượt không có trace | `unclear` |
 | Đáp án có `quote` không nằm trong file `path` | `unclear` |
 | Có lần gọi `add_up` thành công dùng đúng các số (đủ số lần lặp, đúng dấu) và tổng đúng | `pass` |
@@ -61,7 +79,8 @@ Complete đạt khi AI chấm đạt và mọi phép kiểm đạt, `fail` thắ
 Đó là trường hợp duy nhất code coi là sai rõ ràng.
 Công cụ `add_up` của trang tính đúng tuyệt đối, nên với trace do trang ghi thì `sums` chỉ ra `pass` hoặc `unclear`.
 Nhãn `label` và `name` không dùng để ghép, lần gọi thừa bị bỏ qua.
-Một phép cộng sai chỉ viết trong câu trả lời không bị code bắt.
+Code không đọc tổng viết trong câu trả lời.
+Khi code cho `pass`, câu Factual chấm các tổng đó.
 
 ## Điều kiện để chạy
 
@@ -70,4 +89,6 @@ Một lần chạy version 4 chỉ bắt đầu từ bài chấm không còn c�
 - ba phần đã duyệt và `actionable` đã chốt;
 - mỗi tình huống có đề bài, `decision.ending` hợp lệ, `decision.choice` là chữ (có thể trống), ít nhất một file và ít nhất một ý trong `must_have`;
 - mỗi milestone có tên, `endings` và `check.name` đã biết;
-- milestone `opened_all` cần `needs` khác trống và `sums` cần mảng `sums` ở mọi tình huống áp dụng.
+- milestone `opened_all` cần `needs` khác trống và `sums` cần danh sách `sums` khác trống ở mọi tình huống áp dụng.
+
+Khi thiếu phép cộng, lời từ chối nói rõ tình huống và milestone nào, để nhập đáp án hoặc bỏ áp dụng milestone.

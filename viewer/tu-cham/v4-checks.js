@@ -82,7 +82,7 @@ function oneSum(sum, calls, situation) {
 
 export function sumsCheck(trial, situation) {
   if (!Array.isArray(situation.sums)) return found("unclear", "Tình huống này chưa nhập đáp án cho phép cộng.");
-  if (!situation.sums.length) return found("pass", "Tình huống này không cần phép cộng nào.");
+  if (!situation.sums.length) return found("unclear", "Tình huống này chưa nhập phép cộng nào.");
   if (!Array.isArray(trial.trace)) return found("unclear", "Lượt này không ghi lại các bước.");
   const calls = recordedSums(trial.trace);
   const results = situation.sums.map((sum) => oneSum(sum, calls, situation));
