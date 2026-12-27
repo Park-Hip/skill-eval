@@ -1,5 +1,6 @@
 import json
 
+import pytest
 import self_claude
 import self_project
 from self_claude import calls, rule
@@ -21,6 +22,10 @@ FILES = [
 PROMPT = self_project.SITUATIONS[0][4]
 SHARED = ["open_file", "add_up", "note"]
 SKILL_ONLY = ["open_skill", "read_skill_file"]
+PARTS_SAID = (
+    "Nội dung dài được chia thành nhiều phần: khi kết quả có parts, gọi lại với part từ 2 đến parts "
+    "để đọc đủ, có thể gọi nhiều phần cùng lúc."
+)
 
 SETUP = """const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
   const data = await load("project");
@@ -174,8 +179,182 @@ def test_add_up_takes_only_finite_numbers_and_never_turns_text_into_one(mentor, 
     )
     assert [one["kept"] for one in found[:5]] == ["NaN", "Infinity", "12", "null", "1"]
     assert found[9]["kept"] is None
-    assert [one["error"] for one in found] == [True] * 11 + [False] * 3
+    assert [one["error"] for one in found] == [True] * 10 + [False] * 4
+    assert found[10]["total"] == "2" + "0" * 308
     assert [one["total"] for one in found[11:]] == [0.1, 3e-7, 24000000]
+
+
+def test_add_up_is_exact_and_gives_the_digits_when_a_number_cannot_hold_them(mentor, page):
+    page_with(mentor, page, answers(wait=200))
+    sums = [
+        [0.1, 0.2],
+        [10000000000000.01, 0.01],
+        [90000000000000.02, 0.01],
+        [1e16, 1, -1e16],
+        [1e16, 1],
+        [9007199254740991, 2],
+        [1e21, 1e21],
+        [-2.5, 1.25],
+        [-0.5, 0.5],
+        [5e-324, 0],
+    ]
+    found = run_js(
+        page,
+        """const asking = ask("none");
+           await until(() => fake.kits.length);
+           for (const values of given.sums)
+             fake.kits[0].add_up({ label: "T", items: values.map((value) => ({ name: "a", value })) });
+           const seen = (one) => [one.input.items.map((item) => item.value), one.output.total];
+           return (await asking).trace.map(seen);""",
+        given={"sums": sums},
+    )
+    assert [kept for kept, _ in found] == sums
+    assert [total for _, total in found] == [
+        0.3,
+        10000000000000.02,
+        90000000000000.03,
+        1,
+        "10000000000000001",
+        "9007199254740993",
+        2e21,
+        -1.25,
+        0,
+        5e-324,
+    ]
+
+
+def test_an_input_that_cannot_be_copied_still_leaves_an_entry(mentor, page):
+    page_with(mentor, page, answers(wait=200))
+    trace = run_js(
+        page,
+        """const asking = ask("none");
+           await until(() => fake.kits.length);
+           try {
+             fake.kits[0].open_file({ path: () => 1 });
+           } catch {}
+           fake.kits[0].open_file({ path: "phep.txt" });
+           return (await asking).trace;""",
+    )
+    assert [(one["n"], one["input"]) for one in trace] == [(1, None), (2, {"path": "phep.txt"})]
+    assert trace[0]["output"]["error"]
+
+
+def bytes_of(value):
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+READ_ALL = """const asking = ask(given.way);
+   await until(() => fake.kits.length);
+   const tool = fake.kits[0][given.tool];
+   const first = tool(given.input);
+   const rest = Array.from({ length: (first.parts ?? 1) - 1 }, (_, index) => index + 2);
+   await Promise.all(rest.map(async (part) => tool({ ...given.input, part })));
+   return (await asking).trace;"""
+
+
+def read_all(page, tool, given_input, *, way="none", files=FILES, project=None):
+    page.evaluate("fake.clear()")
+    page.evaluate("(one) => fake.on(one)", answers(wait=1500))
+    given = {"way": way, "tool": tool, "input": given_input}
+    if project:
+        given["project"] = project
+    return run_js(page, READ_ALL, files=files, given=given)
+
+
+def assert_whole(trace, content, paths=None):
+    outputs = [one["output"] for one in sorted(trace, key=lambda one: one["output"]["part"])]
+    assert [one["part"] for one in outputs] == list(range(1, len(outputs) + 1))
+    assert {one["parts"] for one in outputs} == {len(outputs)} and len(outputs) > 1
+    assert all(bytes_of(one) <= 30_000 for one in outputs)
+    assert "".join(one["content"] for one in outputs) == content
+    if paths is not None:
+        assert [path for one in outputs for path in one["files"]] == paths
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ề" * 29_999,
+        "a" + "😀" * 29_999,
+        '\x01"\\\n' * 7_500,
+    ],
+    ids=["vietnamese", "surrogate-pairs", "escapes"],
+)
+def test_the_longest_data_a_situation_may_carry_is_read_whole_in_parts(mentor, page, text):
+    page_with(mentor, page)
+    files = [{"path": "du-lieu.txt", "text": text}]
+    trace = read_all(page, "open_file", {"path": "du-lieu.txt"}, files=files)
+    assert_whole(trace, text)
+
+
+def test_a_result_that_fits_is_not_split_and_one_byte_more_is(mentor, page):
+    page_with(mentor, page)
+    frame = bytes_of({"content": ""})
+    fits = "a" * (30_000 - frame)
+    trace = read_all(page, "open_file", {"path": "f"}, files=[{"path": "f", "text": fits}])
+    assert [one["output"] for one in trace] == [{"content": fits}]
+    trace = read_all(page, "open_file", {"path": "f"}, files=[{"path": "f", "text": fits + "a"}])
+    assert_whole(trace, fits + "a")
+
+
+def test_a_part_that_does_not_exist_is_an_error_that_is_kept(mentor, page):
+    wrong = [0, 3, -1, 1.5, "2", None]
+    used = [["open_file", {"path": "f", "part": part}] for part in wrong]
+    used += [["open_file", {"path": "phep.txt", "part": 1}], ["open_skill", {"part": 2}]]
+    page_with(mentor, page, answers(tool_calls=used))
+    files = [{"path": "f", "text": "ề" * 15_000}, FILES[0]]
+    found = run_js(page, 'return await ask("a");', files=files)
+    outputs = [one["output"] for one in found["trace"]]
+    assert outputs[:6] == [{"error": "Không có phần này. part phải là số nguyên từ 1 đến 2.", "parts": 2}] * 6
+    assert outputs[6] == {"content": FILES[0]["text"]}
+    assert outputs[7] == {"error": "Không có phần này. part phải là số nguyên từ 1 đến 1.", "parts": 1}
+    assert found["opened"] is False
+
+
+def test_a_skill_of_the_largest_size_is_read_whole_in_parts(mentor, page):
+    page_with(mentor, page)
+    project = self_project.situations_approved()
+    skill = project["skills"][0]
+    body = "Quy định nghỉ phép. " * 3_000
+    paths = [f"tham-khao/{'mục-' * 20}{number}.md" for number in range(400)]
+    skill["body"] = body
+    skill["files"] = [
+        {"path": path, "text": "ữ" * 20_000 if not index else "x"} for index, path in enumerate(paths)
+    ]
+    trace = read_all(page, "open_skill", {}, way="a", project=project)
+    assert_whole(trace, body, paths)
+    trace = read_all(page, "read_skill_file", {"path": paths[0]}, way="a", project=project)
+    assert_whole(trace, "ữ" * 20_000)
+    trace = read_all(page, "read_skill_file", {"path": "khong-co"}, way="a", project=project)
+    assert [one["output"] for one in trace] == [{"error": "Không có tệp này."}]
+
+
+def test_the_tools_say_how_to_read_parts_and_say_it_the_same_to_both_ways(mentor, page):
+    page_with(mentor, page, answers())
+    run_js(page, 'await ask("none"); await ask("a");')
+    without, with_skill = calls(page)
+    described = {one["name"]: one for one in with_skill["offered"]}
+    part = {
+        "type": "integer",
+        "description": "Số thứ tự phần cần đọc, bắt đầu từ 1. Bỏ trống thì đọc phần 1.",
+    }
+    assert (
+        without["offered"][0]
+        == described["open_file"]
+        == {
+            "name": "open_file",
+            "description": f"Mở một tệp dữ liệu đi kèm công việc và đọc nội dung của tệp. {PARTS_SAID}",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}, "part": part},
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+        }
+    )
+    assert described["open_skill"]["description"] == f"Đọc nội dung của skill xin-nghi. {PARTS_SAID}"
+    assert described["open_skill"]["inputSchema"]["properties"] == {"part": part}
+    assert described["read_skill_file"]["inputSchema"] == described["open_file"]["inputSchema"]
 
 
 def test_later_changes_to_what_went_in_or_came_out_do_not_change_the_trace(mentor, page):

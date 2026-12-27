@@ -22,6 +22,7 @@ export const NOT_APPROVED = "Duyệt đủ đặc tả, milestone và tình hu�
 export const V4_NOT_READY = "Cách chấm mới chưa sẵn sàng để chạy. Bài chấm đã được giữ lại; bạn vẫn đọc được các lần chạy cũ.";
 
 const sessions = new Map();
+const claiming = new Map();
 const holding = new Set();
 const listeners = new Set();
 const lockName = (project) => `skill-eval-tu-cham/run/${project}`;
@@ -157,7 +158,7 @@ export async function startRun(project, options = {}) {
   if (ways.some((way) => way !== "none" && !frozen.skills.some((skill) => skill.id === way)))
     throw no("Chưa đưa lên đủ skill để chạy.");
   await ready();
-  if (await activity(project.id)) throw no(BUSY_HERE);
+  if (claiming.has(project.id) || (await activity(project.id))) throw no(BUSY_HERE);
   const run = await store.createRun({
     project: project.id,
     kind,
@@ -282,16 +283,18 @@ export async function continueRun(id, { signal = new AbortController().signal, s
   if (!isLegacyRun(found)) throw no(V4_NOT_READY);
   await ready();
   const { project } = found;
-  if (sessions.has(project)) throw no(BUSY_HERE);
+  if (sessions.has(project) || claiming.has(project)) throw no(BUSY_HERE);
   const session = { run: id, base: 0, since: Date.now() };
-  sessions.set(project, session);
+  claiming.set(project, session);
   let last = null;
   const leave = () => {
+    if (claiming.get(project) === session) claiming.delete(project);
     if (sessions.get(project) !== session) return;
     sessions.delete(project);
     if (last) tell(last.run, last.trials);
   };
   const work = async () => {
+    sessions.set(project, session);
     last = await readProgress(id);
     const { run, trials } = last;
     session.base = run.elapsed ?? 0;

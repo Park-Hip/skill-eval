@@ -513,3 +513,28 @@ def test_a_second_tab_says_the_run_is_elsewhere_and_cannot_run_it(mentor, page):
     page.close()
     expect(other.get_by_role("button", name="Chạy tiếp")).to_be_visible()
     other.close()
+
+
+def test_a_tab_asking_for_a_run_held_elsewhere_never_shows_it_as_its_own(mentor, page):
+    opened(mentor, page, answers(), *GRADES, wait=8000)
+    start(page)
+    page.wait_for_function("fake.calls.length > 0")
+    other = page.context.new_page()
+    self_claude.install(other, answers(), *GRADES)
+    other.goto(f"{mentor.url}#{PLACE}")
+    expect(other.locator(".run-flag")).to_contain_text("đang chạy ở một tab khác")
+    said = evaluate(
+        other,
+        """const [run] = await store.listRuns("bai-cham-mau");
+           const found = [];
+           for (let asked = 0; asked < 4; asked++)
+             found.push(await runs.continueRun(run.id).then(() => "ran", (error) => error.say));
+           return found;""",
+    )
+    assert len(said) == 4 and all("tab khác" in one for one in said)
+    expect(other.locator(".run-flag")).to_contain_text("đang chạy ở một tab khác")
+    expect(other.locator("[data-elapsed]")).to_have_count(0)
+    page.close()
+    expect(other.get_by_role("button", name="Chạy tiếp")).to_be_visible()
+    assert calls(other) == []
+    other.close()
