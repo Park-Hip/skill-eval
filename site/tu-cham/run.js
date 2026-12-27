@@ -1,7 +1,7 @@
 import { answerTrial } from "./agent.js";
 import { ASKING_MODEL, availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
-import { approvedAll, isLegacyEditing, isLegacyRun, legacySnapshot, lock, runnableV4, storedProject } from "./project.js";
+import { approvedAll, isLegacyEditing, isLegacyRun, legacySnapshot, lock, missingSums, runnableV4, storedProject } from "./project.js";
 import * as store from "./store.js";
 import { GROUPED_GRADING, gradeGroups, gradingCalls, missingMarks } from "./v4-grade.js";
 
@@ -139,6 +139,13 @@ export async function latestRun(project, kind = "full") {
   return run ? readProgress(run.id) : null;
 }
 
+function notReady(project) {
+  const lacking = missingSums(project);
+  if (!lacking) return V4_NOT_READY;
+  const { milestone, situation } = lacking;
+  return `${V4_NOT_READY} Tình huống "${situation.title}" chưa có phép cộng nào cho milestone "${milestone.name}". Nhập đáp án phép cộng, hoặc bỏ áp dụng milestone này cho tình huống đó.`;
+}
+
 async function ready() {
   const found = await availability();
   if (!found) throw no(NO_CLAUDE);
@@ -166,7 +173,7 @@ export async function startRun(project, options = {}) {
   let frozen = legacySnapshot(project);
   if (!frozen) {
     const canonical = storedProject(project);
-    if (!runnableV4(canonical)) throw no(V4_NOT_READY);
+    if (!runnableV4(canonical)) throw no(notReady(canonical));
     frozen = structuredClone(canonical);
   }
   if (options.skills) frozen.skills = options.skills.map((skill, index) => ({ ...structuredClone(skill), id: "ab"[index] }));

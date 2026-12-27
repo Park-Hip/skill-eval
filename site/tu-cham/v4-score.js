@@ -8,6 +8,7 @@ const MUST_PASS = ["goal", "complete", "factual"];
 const GROUPS = ["goal", "accuracy", "process"];
 const GROUNDS = ["answers_confirmed", "grading_rechecked", "skill_opened", "colleague_tried"];
 const NO_SKILL = "none";
+const JUDGED = ["pass", "fail", "unclear"];
 
 const sum = (list) => list.reduce((total, one) => total + one, 0);
 const complete = (values, expected) =>
@@ -78,6 +79,7 @@ function ungraded(trial, base) {
     milestones: {},
     broken: [],
     unclear: 0,
+    blockingUnclear: 0,
   };
 }
 
@@ -122,6 +124,17 @@ function scored(rubric, situation, trial) {
       : WEIGHTS.process;
   const broken = Object.keys(bans).filter((id) => bans[id].mark === "fail");
   const marked = [bans, questions, milestones].flatMap((group) => Object.values(group));
+  const unfinished = (group, id) => {
+    const given = trial.marks?.[group]?.[id];
+    return !JUDGED.includes(given?.mark) || Boolean(given.error);
+  };
+  const blocking = (group, read, mustPass) =>
+    Object.keys(read).filter((id) => !noAnswer && read[id].mark === "unclear" && (mustPass(id) || unfinished(group, id)));
+  const blockingUnclear = [
+    ...blocking("policy", bans, () => true),
+    ...blocking("answer", questions, (id) => MUST_PASS.includes(id)),
+    ...blocking("process", milestones, () => false),
+  ].length;
 
   return {
     ...base,
@@ -136,6 +149,7 @@ function scored(rubric, situation, trial) {
     milestones,
     broken,
     unclear: marked.filter((one) => one.mark === "unclear").length,
+    blockingUnclear,
   };
 }
 
@@ -189,7 +203,7 @@ function missingGrounds(way, planned, given) {
 function conclusionOf(summary) {
   if (summary.broken) return "do_not_share";
   if (summary.repeated.length) return "fix";
-  if (!summary.complete || summary.unclearMarks || summary.notMeasured.length) return "inconclusive";
+  if (!summary.complete || summary.blockingUnclearMarks || summary.notMeasured.length) return "inconclusive";
   return summary.missing.length ? "colleague_can_try" : "ready_to_share";
 }
 
@@ -205,6 +219,8 @@ function summaryOf(way, situations, cells, repeats, raw, grounds) {
       GROUPS.map((name) => [name, meanOfAll(situations.map((one) => one.ways[way][name]?.exact ?? null))]),
     ),
     unclearMarks: sum(trials.map((one) => one.unclear)),
+    blockingUnclearMarks: sum(trials.map((one) => one.blockingUnclear)),
+    nonBlockingUnclearMarks: sum(trials.map((one) => one.unclear - one.blockingUnclear)),
     notMeasured: trials.filter((one) => one.state === "graded" && !one.traced).map((one) => one.id),
     repeated: situations.filter((one) => needsFixing(one.ways[way].wrong, repeats)).map((one) => one.id),
     notOpened: baseline

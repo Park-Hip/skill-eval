@@ -21,7 +21,7 @@ const found = (mark, said, quote = null) => ({ mark, said, quote });
 
 export const tracedOnly = (trace) =>
   trace
-    .filter((one) => !SKILL_TOOLS.has(one.tool))
+    .filter((one) => !SKILL_TOOLS.has(one.tool) && !one.output?.error)
     .map(({ tool, input, output }, index) => ({ n: index + 1, tool, input, output }));
 
 const appliedMilestones = (rubric, situation) =>
@@ -70,12 +70,27 @@ function leaves(value) {
   return Object.values(value).flatMap(leaves);
 }
 
+function keysOf(value) {
+  if (value === null || typeof value !== "object") return [];
+  const own = Array.isArray(value) ? [] : Object.keys(value);
+  return [...own, ...Object.values(value).flatMap(keysOf)];
+}
+
+const words = (text) => text.match(/[\p{L}\p{N}]+/gu) ?? [];
+const COUNTER = /(?<![\p{L}\p{N}])"?n"?\s*:\s*\d+/gu;
+
+function quotedFromTrace(wanted, trace) {
+  const values = trace.flatMap((one) => [...leaves(one.input), ...leaves(one.output)]);
+  if (![...values, JSON.stringify(trace, null, 2)].some((one) => plain(one).includes(wanted))) return false;
+  const structure = new Set([...keysOf(trace), ...trace.map((one) => one.tool)].flatMap((one) => words(plain(one))));
+  return words(wanted.replace(COUNTER, " ")).some((word) => !structure.has(word));
+}
+
 function quoteIn(quote, evidence) {
   const wanted = plain(quote);
-  if (!wanted) return false;
-  const texts = [evidence.answer];
-  if (evidence.trace) texts.push(...leaves(evidence.trace), JSON.stringify(evidence.trace, null, 2));
-  return texts.some((one) => plain(one).includes(wanted));
+  if (words(wanted).join("").length < 2) return false;
+  if (plain(evidence.answer).includes(wanted)) return true;
+  return Boolean(evidence.trace) && quotedFromTrace(wanted, evidence.trace);
 }
 
 const said = (reason, otherwise) => reason.replace(/\s+/g, " ").trim() || otherwise;
@@ -157,11 +172,15 @@ export async function gradeGroups(rubric, situation, trial, { grouped = GROUPED_
   if (blank) return { stopped };
 
   const asked = questionsFor(rubric, situation);
-  const comparesSums = appliedMilestones(rubric, situation).some((one) => one.check?.name === "sums");
+  const sumsCharged = () =>
+    appliedMilestones(rubric, situation).some((one) => {
+      const mark = trial.marks.process[one.id];
+      return one.check?.name === "sums" && mark && mark.mark !== "pass";
+    });
 
   const ask = async (group, questions) => {
     const evidence = evidenceFor(rubric, situation, trial, group);
-    const { prompt, schema, accept } = groupPrompt(group, questions, evidence, { comparesSums });
+    const { prompt, schema, accept } = groupPrompt(group, questions, evidence, { sumsCharged: sumsCharged() });
     let marks;
     try {
       const output = await askJson(prompt, schema, { accept, signal, retryInvalid: true });

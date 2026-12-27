@@ -223,8 +223,17 @@ function measurable(milestone, project) {
       (one) => one.needs?.length > 0 && one.needs.every((path) => one.files.some((file) => file.path === path)),
     );
   if (milestone.check.name === "sums")
-    return applied.every((one) => Array.isArray(one.sums) && one.sums.every((sum) => expected(one, sum)));
+    return applied.every((one) => one.sums?.length > 0 && one.sums.every((sum) => expected(one, sum)));
   return true;
+}
+
+export function missingSums(project) {
+  for (const milestone of project?.milestones ?? []) {
+    if (milestone.check?.name !== "sums") continue;
+    const situation = project.situations?.find((one) => milestone.endings?.includes(one.decision?.ending) && !one.sums?.length);
+    if (situation) return { milestone, situation };
+  }
+  return null;
 }
 
 export function runnableV4(project) {
