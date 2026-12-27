@@ -25,6 +25,7 @@ const PART_OF = {
   milestones: "milestones",
   criteria: "milestones",
   forbidden: "milestones",
+  actionable: "milestones",
   situations: "situations",
 };
 
@@ -81,6 +82,7 @@ function withoutPilot(project) {
 }
 
 export function upgraded(project) {
+  if (project.version === VERSION && !Object.hasOwn(project, "actionable")) return { ...project, actionable: null };
   if (project.version >= VERSION) return project;
   const old = structuredClone(project);
   if (old.version === 1) withoutPilot(old);

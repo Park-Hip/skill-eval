@@ -28,6 +28,21 @@ RAW = """async () => {
 }"""
 
 
+def wait_until(page, condition, arg=None, timeout=10_000):
+    assert page.evaluate(
+        """async ([source, arg, timeout]) => {
+          const check = eval(`(${source})`);
+          const end = Date.now() + timeout;
+          while (Date.now() < end) {
+            if (await check(arg)) return true;
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          return false;
+        }""",
+        [condition, arg, timeout],
+    ), "the condition never held"
+
+
 @pytest.mark.parametrize("example", ["bao-gia", "phong-van"])
 def test_a_saved_example_keeps_its_old_score_and_names_its_scoring_version(mentor, example):
     page = mentor(example)
@@ -157,19 +172,70 @@ def test_migration_is_idempotent_and_preserves_bans_and_known_deterministic_chec
     assert [one["id"] for one in found["questions"]] == ["goal", "complete", "factual", "actionable"]
 
 
-def test_the_score_facade_refuses_to_reinterpret_v4_marks_with_the_legacy_formula(mentor):
+def test_the_score_facade_never_reads_v4_marks_with_the_legacy_formula(mentor):
     result = mentor().evaluate(
         """async () => {
           const score = await import(new URL('tu-cham/score.js', document.baseURI));
           try {
-            score.scoreRun({ frozen: { version: 4 } }, []);
+            score.scoreRun({ frozen: { version: 4 }, ways: [], situations: [], repeats: 3 }, []);
             return null;
           } catch (error) {
             return error.message;
           }
         }"""
     )
-    assert result == "Cách chấm mới chưa sẵn sàng để tính điểm."
+    assert result == "Chưa tính được điểm: chưa chốt có chấm câu Actionable hay không."
+
+
+def test_actionable_starts_undecided_and_is_added_once_to_a_stored_v4_project(mentor):
+    found = mentor().evaluate(
+        """async (given) => {
+          const data = await import(new URL('tu-cham/project.js', document.baseURI));
+          const migrated = data.upgraded(given);
+          const { actionable, ...older } = migrated;
+          const added = data.upgraded(older);
+          return {
+            migrated,
+            created: data.emptyProject('Mới').actionable,
+            added,
+            again: data.upgraded(added),
+            decided: data.upgraded({ ...older, actionable: false }).actionable,
+            later: data.upgraded({ version: 5 }),
+            part: data.partOf('actionable'),
+          };
+        }""",
+        self_project.situations_approved(),
+    )
+    assert found["migrated"]["actionable"] is None and found["created"] is None
+    assert found["added"] == found["again"] == found["migrated"]
+    assert found["decided"] is False
+    assert found["later"] == {"version": 5}
+    assert found["part"] == "milestones"
+
+
+@pytest.mark.parametrize("decided", [None, True, False])
+def test_the_actionable_decision_survives_editing_and_stays_out_of_the_old_rubric(mentor, decided):
+    page = mentor("tu-cham-buoc-3", self_project.situations_approved())
+    found = page.evaluate(
+        """async (decided) => {
+          const store = await import(new URL('tu-cham/store.js', document.baseURI));
+          const data = await import(new URL('tu-cham/project.js', document.baseURI));
+          const [project] = await store.listProjects();
+          delete project.actionable;
+          if (decided !== null) project.actionable = decided;
+          await store.writeProject(project);
+          const view = await store.readEditableProject(project.id);
+          view.name = 'Tên mới';
+          await store.writeProject(view);
+          const stored = await store.readProject(project.id);
+          return { stored, frozen: data.legacySnapshot(view) };
+        }""",
+        decided,
+    )
+    assert found["stored"]["name"] == "Tên mới"
+    assert found["stored"]["actionable"] is decided
+    assert "actionable" not in found["stored"]["legacy"]
+    assert "actionable" not in found["frozen"]
 
 
 def test_refreshing_an_edited_example_preserves_the_copied_run_links(mentor, page):
@@ -256,12 +322,13 @@ def test_editing_a_situation_title_preserves_its_confirmed_canonical_answer(ment
     mentor("tu-cham-buoc-3")
     page.locator("[data-situation] > summary").first.click()
     page.get_by_label("Tên tình huống", exact=True).first.fill("Tên mới")
-    page.wait_for_function(
+    wait_until(
+        page,
         """async (id) => {
           const store = await import(new URL('tu-cham/store.js', document.baseURI));
           return (await store.readProject(id)).situations[0].title === 'Tên mới';
         }""",
-        arg=given["id"],
+        given["id"],
     )
     stored = page.evaluate(RAW)["projects"][0]["situations"][0]
     assert must_have in stored["must_have"]
@@ -482,7 +549,8 @@ def test_a_fix_run_started_from_a_copied_example_belongs_to_the_copy(mentor, pag
     fixing.open_editor(page)
     fixing.edit(page)
     fixing.go(page)
-    page.wait_for_function(
+    wait_until(
+        page,
         f"async () => (await ({RAW})()).runs.some((run) => run.kind === 'fix' && run.finished_at)",
         timeout=30_000,
     )
@@ -512,10 +580,11 @@ def test_an_edited_example_reopens_on_the_step_that_needs_approval_again(mentor,
     mentor("tu-cham-buoc-1")
     page.get_by_label("Mục tiêu").fill("Mục tiêu người dùng đã sửa.")
     page.locator("dialog").get_by_role("button", name="Sửa", exact=True).click()
-    expect(page.locator("dialog")).to_be_hidden()
+    expect(page.locator("dialog")).to_have_count(0)
     page.get_by_label("Mục tiêu").fill("Mục tiêu người dùng đã sửa.")
-    page.wait_for_function(
-        f"async () => (await ({RAW})()).projects[0].legacy.contract.goal === 'Mục tiêu người dùng đã sửa.'"
+    wait_until(
+        page,
+        f"async () => (await ({RAW})()).projects[0].legacy.contract.goal === 'Mục tiêu người dùng đã sửa.'",
     )
     mentor()
     mentor("bao-gia")
