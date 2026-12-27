@@ -79,7 +79,7 @@ def test_the_draft_key_takes_its_items_word_for_word_from_the_written_answers():
     key = json.loads((TOOL / "draft-key.json").read_text(encoding="utf-8"))
     assert "CẦN NGƯỜI XÁC NHẬN" in key["status"]
     for name, example in key["examples"].items():
-        data = json.loads((ROOT / f"viewer/data/vi-du/{name}.json").read_text(encoding="utf-8"))
+        data = json.loads((ROOT / f"archive/vi-du-cach-cham-cu/{name}.json").read_text(encoding="utf-8"))
         written = {one["id"]: one["answer"] for one in data["run"]["frozen"]["situations"]}
         assert set(example["situations"]) == set(written)
         for situation, drafted in example["situations"].items():

@@ -5,7 +5,7 @@ import self_claude
 import self_project
 import test_self_fix as fixing
 from playwright.sync_api import expect
-from preview import VIEWER
+from preview import RETIRED
 from test_self_run import GRADES, answers, done, opened, start
 
 RAW = """async () => {
@@ -44,7 +44,7 @@ def wait_until(page, condition, arg=None, timeout=10_000):
 
 
 @pytest.mark.parametrize("example", ["bao-gia", "phong-van"])
-def test_a_saved_example_keeps_its_old_score_and_names_its_scoring_version(mentor, example):
+def test_a_saved_example_keeps_its_old_score_and_names_its_scoring_version(retired_examples, mentor, example):
     page = mentor(example)
     expect(page.locator(".bc-card")).to_have_count(3)
     expected = ["97", "88", "66"] if example == "bao-gia" else ["91", "78", "44"]
@@ -237,14 +237,14 @@ def test_the_actionable_decision_survives_editing_and_stays_out_of_the_old_rubri
     assert "actionable" not in found["frozen"]
 
 
-def test_refreshing_an_edited_example_preserves_the_copied_run_links(mentor, page):
+def test_refreshing_an_edited_example_preserves_the_copied_run_links(retired_examples, mentor, page):
     mentor("bao-gia")
     mentor()
     page.get_by_role("button", name="Đổi tên Ví dụ: Chọn báo giá", exact=True).click()
     page.locator("dialog input").fill("Ví dụ đã sửa")
     page.locator("dialog").get_by_role("button", name="Lưu", exact=True).click()
     expect(page.locator(".projects .open")).to_have_text(["Ví dụ đã sửa"])
-    newer = json.loads((VIEWER / "data/vi-du/bao-gia.json").read_text(encoding="utf-8"))
+    newer = json.loads((RETIRED / "bao-gia.json").read_text(encoding="utf-8"))
     newer["project"]["updated_at"] = "2026-12-26T00:00:00.000Z"
     page.route(
         "**/data/vi-du/bao-gia.json",
@@ -267,7 +267,7 @@ def test_refreshing_an_edited_example_preserves_the_copied_run_links(mentor, pag
     expect(page.locator(".run-done")).to_contain_text("Đã chạy xong 54 lượt.")
 
 
-def test_a_copied_example_keeps_its_fix_runs_and_its_draft_on_the_copied_runs(mentor, page):
+def test_a_copied_example_keeps_its_fix_runs_and_its_draft_on_the_copied_runs(retired_examples, mentor, page):
     mentor("bao-gia")
     page.evaluate(
         """async () => {
@@ -283,7 +283,7 @@ def test_a_copied_example_keeps_its_fix_runs_and_its_draft_on_the_copied_runs(me
           await store.writeProject(project);
         }"""
     )
-    newer = json.loads((VIEWER / "data/vi-du/bao-gia.json").read_text(encoding="utf-8"))
+    newer = json.loads((RETIRED / "bao-gia.json").read_text(encoding="utf-8"))
     newer["project"]["updated_at"] = "2026-12-27T00:00:00.000Z"
     page.route(
         "**/data/vi-du/bao-gia.json",
@@ -347,7 +347,7 @@ def test_editing_a_situation_title_preserves_its_confirmed_canonical_answer(ment
 
 
 @pytest.mark.parametrize("example", ["bao-gia", "phong-van"])
-def test_a_deep_link_to_an_old_answer_names_the_scoring_version(mentor, example):
+def test_a_deep_link_to_an_old_answer_names_the_scoring_version(retired_examples, mentor, example):
     page = mentor(example)
     page.locator(".bc-score > a").first.click()
     expect(page.locator(".bc-answer .legacy-scoring")).to_have_text("Cách chấm cũ")
@@ -524,7 +524,7 @@ def test_the_old_grader_refuses_a_v4_project_before_any_model_call(mentor, page)
 
 
 def serve_newer_example(page):
-    newer = json.loads((VIEWER / "data/vi-du/bao-gia.json").read_text(encoding="utf-8"))
+    newer = json.loads((RETIRED / "bao-gia.json").read_text(encoding="utf-8"))
     newer["project"]["updated_at"] = "2026-12-27T00:00:00.000Z"
     page.route(
         "**/data/vi-du/bao-gia.json",
@@ -532,7 +532,7 @@ def serve_newer_example(page):
     )
 
 
-def test_a_fix_run_started_from_a_copied_example_belongs_to_the_copy(mentor, page):
+def test_a_fix_run_started_from_a_copied_example_belongs_to_the_copy(retired_examples, mentor, page):
     self_claude.install(page, *fixing.rules())
     mentor("bao-gia")
     mentor()
@@ -564,7 +564,7 @@ def test_a_fix_run_started_from_a_copied_example_belongs_to_the_copy(mentor, pag
     expect(page.locator(".fix-runs li")).to_have_count(2)
 
 
-def test_an_untouched_example_reopens_on_its_report(mentor, page):
+def test_an_untouched_example_reopens_on_its_report(retired_examples, mentor, page):
     mentor("bao-gia")
     expect(page.locator(".bc-card")).to_have_count(3)
     mentor()
@@ -573,7 +573,7 @@ def test_an_untouched_example_reopens_on_its_report(mentor, page):
     assert page.url.endswith("#tu-cham-buoc-5")
 
 
-def test_an_edited_example_reopens_on_the_step_that_needs_approval_again(mentor, page):
+def test_an_edited_example_reopens_on_the_step_that_needs_approval_again(retired_examples, mentor, page):
     mentor("bao-gia")
     expect(page.locator(".bc-card")).to_have_count(3)
     mentor("tu-cham-buoc-1")

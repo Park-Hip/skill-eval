@@ -5,6 +5,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 VIEWER = ROOT / "viewer"
+ARCHIVE = ROOT / "archive" / "vi-du-cach-cham-cu"
+STORED = ("bao-gia.json", "phong-van.json")
 OWN = ("index.html", "harness.js", "compare.js", "draft-key.json")
 SHARED = ("parts.js", "claude.js")
 
@@ -19,7 +21,9 @@ def make(folder: Path) -> None:
     for name in SHARED:
         shutil.copy2(VIEWER / name, folder / name)
     shutil.copytree(VIEWER / "tu-cham", folder / "tu-cham", dirs_exist_ok=True)
-    shutil.copytree(VIEWER / "data" / "vi-du", folder / "data" / "vi-du", dirs_exist_ok=True)
+    (folder / "data" / "vi-du").mkdir(parents=True, exist_ok=True)
+    for name in STORED:
+        shutil.copy2(ARCHIVE / name, folder / "data" / "vi-du" / name)
 
 
 if __name__ == "__main__":

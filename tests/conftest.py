@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -35,6 +36,39 @@ def self_url(tmp_path_factory):
     preview.build(root / "site", preview.sample_data())
     with preview.serve(root) as url:
         yield f"{url}site/"
+
+
+@pytest.fixture
+def retired_examples(page):
+    """Offer the archived examples again, as the page did when people opened them."""
+    catalog = json.loads((preview.VIEWER / "data/packs.json").read_text(encoding="utf-8"))
+    catalog += json.loads((preview.RETIRED / "packs.json").read_text(encoding="utf-8"))
+    samples = (preview.VIEWER / "tu-cham/samples.js").read_text(encoding="utf-8")
+    listed = 'const IDS = ["hoan-cong-tac-phi"];'
+    assert listed in samples
+    offered = samples.replace(listed, f"const IDS = {json.dumps([one['id'] for one in catalog])};")
+    served = {
+        "**/data/packs.json": ("application/json", json.dumps(catalog)),
+        "**/tu-cham/samples.js": ("text/javascript", offered),
+    } | {
+        f"**/data/vi-du/{name}.json": (
+            "application/json",
+            (preview.RETIRED / f"{name}.json").read_text(encoding="utf-8"),
+        )
+        for name in ("bao-gia", "phong-van")
+    }
+
+    def serve(address, kind, body):
+        page.route(address, lambda route: route.fulfill(content_type=f"{kind}; charset=utf-8", body=body))
+
+    for address, (kind, body) in served.items():
+        serve(address, kind, body)
+
+    def withdraw():
+        for address in served:
+            page.unroute(address)
+
+    return withdraw
 
 
 @pytest.fixture

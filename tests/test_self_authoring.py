@@ -116,7 +116,9 @@ def test_a_milestone_can_leave_the_part_of_people_empty(mentor, page):
 
 
 @pytest.mark.parametrize("sample", ["bao-gia", "phong-van"])
-def test_a_built_in_example_moves_to_the_new_scoring_and_only_needs_approving(mentor, page, sample):
+def test_a_built_in_example_moves_to_the_new_scoring_and_only_needs_approving(
+    retired_examples, mentor, page, sample
+):
     self_claude.install(page, *rules())
     mentor("tu-cham")
     page.goto(f"{mentor.url}#{sample}")

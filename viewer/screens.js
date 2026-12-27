@@ -21,5 +21,5 @@ function home(packs) {
   return `<div class="hero"><h1 tabindex="-1">Skill của bạn đã dùng được chưa?</h1>
     <p>Đưa skill lên và chốt thế nào là làm đúng. AI làm thử nhiều lượt, rồi bạn đọc điểm, lỗi cụ thể và cách sửa.</p>
     <a class="run" href="#tu-cham">Chấm skill của bạn</a></div>
-    <section class="sec"><h2>Ví dụ có sẵn</h2><p class="soft">Mỗi ví dụ đi đúng các bước mà bạn sẽ làm với skill của mình.</p><ul class="tasks">${each(packs, task)}</ul></section>`;
+    <section class="sec"><h2>Ví dụ có sẵn</h2><p class="soft">Ví dụ đi đúng các bước mà bạn sẽ làm với skill của mình.</p><ul class="tasks">${each(packs, task)}</ul></section>`;
 }

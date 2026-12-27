@@ -3,12 +3,13 @@ import json
 import pytest
 import self_claude
 from playwright.sync_api import expect
-from preview import VIEWER
+from preview import RETIRED, VIEWER
 
 
-def test_the_homepage_shows_the_bundled_scores_and_conclusions(mentor):
+def test_the_homepage_shows_the_bundled_scores_and_conclusions(retired_examples, mentor):
     page = mentor("")
     catalog = json.loads((VIEWER / "data/packs.json").read_text(encoding="utf-8"))
+    catalog += json.loads((RETIRED / "packs.json").read_text(encoding="utf-8"))
     tasks = page.locator(".tasks > li")
     expect(tasks).to_have_count(len(catalog))
     for index, example in enumerate(catalog):
@@ -21,7 +22,7 @@ def test_the_homepage_shows_the_bundled_scores_and_conclusions(mentor):
 
 
 @pytest.mark.parametrize("example", ["bao-gia", "phong-van"])
-def test_a_bundled_example_opens_its_saved_report(mentor, example):
+def test_a_bundled_example_opens_its_saved_report(retired_examples, mentor, example):
     page = mentor(example)
     expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")
     expect(page.locator(".flag.plain")).to_contain_text("Ví dụ có sẵn.")
