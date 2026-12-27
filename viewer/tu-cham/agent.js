@@ -8,7 +8,7 @@ const RESULT_BYTES = 30_000;
 const PARTS_SAID =
   "Nội dung dài được chia thành nhiều phần: khi kết quả có parts, gọi lại với part từ 2 đến parts để đọc đủ, có thể gọi nhiều phần cùng lúc.";
 
-const TRACED_TOOLS = "Bạn có công cụ để mở tệp dữ liệu (open_file), cộng số (add_up) và ghi một ghi chú ngắn (note).";
+const TRACED_TOOLS = "Bạn có công cụ để mở tệp dữ liệu (open_file), cộng số (add_up) và ghi một ghi chú ngắn (note). Khi cần cộng các số, hãy dùng add_up. Khi giữ lại hoặc loại một mục, hãy ghi một note kèm lý do. Người dùng chỉ đọc câu trả lời, không thấy các ghi chú.";
 
 const shape = (properties, required = Object.keys(properties)) => ({
   type: "object",

@@ -7,7 +7,11 @@ from self_claude import calls, rule
 from test_self_run import ANSWER, GRADES, TEXT, answers, done, go_on, of_kind, opened, start, stored
 
 ROLE = "Bạn là trợ lý. Hãy làm việc người dùng nhờ dưới đây."
-TOOLS_SAID = "Bạn có công cụ để mở tệp dữ liệu (open_file), cộng số (add_up) và ghi một ghi chú ngắn (note)."
+TOOLS_SAID = (
+    "Bạn có công cụ để mở tệp dữ liệu (open_file), cộng số (add_up) và ghi một ghi chú ngắn (note). "
+    "Khi cần cộng các số, hãy dùng add_up. Khi giữ lại hoặc loại một mục, hãy ghi một note kèm lý do. "
+    "Người dùng chỉ đọc câu trả lời, không thấy các ghi chú."
+)
 OFFER = (
     "Bạn có một skill dùng được, mới biết tên và mô tả của nó.\n"
     "Muốn đọc nội dung thì gọi công cụ open_skill.\n"
