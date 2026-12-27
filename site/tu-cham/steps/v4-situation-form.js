@@ -1,5 +1,5 @@
 import { field } from "../frame.js";
-import { LEVELS, anchored, markChanged, needsCheck, nextId, partOf, removeAt, removeItem } from "../project.js";
+import { LEVELS, anchored, markChanged, needsCheck, nextId, openAllByDefault, partOf, removeAt, removeItem } from "../project.js";
 import { checklist, short, touch } from "./criteria.js";
 import { filled, flat, tooLong } from "./situation-text.js";
 import { schemaForV4, situationsPromptV4 } from "./v4-situations-prompt.js";
@@ -158,8 +158,8 @@ function content(project, item, given) {
     decision: { ending: item.ending, choice: text(item.choice).trim() },
     must_have: wanted.map((idea, index) => ({ id: `Y${index + 1}`, text: idea.trim(), check: null })),
   };
-  const names = paths(one);
-  one.needs = needsCheck(project, one, "opened_all") ? names.filter((path) => listOf(item.needs).includes(path)) : [];
+  const asked = paths(one).filter((path) => listOf(item.needs).includes(path));
+  one.needs = needsCheck(project, one, "opened_all") ? (asked.length ? asked : paths(one)) : [];
   one.sums = draftedSums(project, one, item);
   return one;
 }
@@ -248,6 +248,7 @@ const actions = {
       const one = find(project, id);
       removeAt(project, `situations.${id}.files`, Number(index));
       one.needs = one.needs.filter((path) => paths(one).includes(path));
+      openAllByDefault(project);
     });
   },
   "add-idea": act(
@@ -297,7 +298,10 @@ export default {
   ],
   own: (given) => ["prompt", ...(given.files ?? []).flatMap((file, index) => [`files.${index}.path`, `files.${index}.text`])],
   ending: (one) => one.decision?.ending,
-  setEnding: (one, value) => (one.decision = { choice: "", ...one.decision, ending: value }),
+  setEnding(project, one, value) {
+    one.decision = { choice: "", ...one.decision, ending: value };
+    openAllByDefault(project);
+  },
   body(ctx, one, { because, ending }) {
     const { project } = ctx;
     const path = `situations.${one.id}`;

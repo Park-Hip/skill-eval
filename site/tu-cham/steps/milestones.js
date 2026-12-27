@@ -1,6 +1,6 @@
 import { askJson } from "../ask.js";
 import { field } from "../frame.js";
-import { MILESTONE_CHECKS, isLegacyEditing, nextId, removeItem, touchedByMentor } from "../project.js";
+import { DEFAULT_CHECK, MILESTONE_CHECKS, isLegacyEditing, nextId, openAllByDefault, removeItem, touchedByMentor } from "../project.js";
 import { applyBans } from "./bans.js";
 import {
   askKeep,
@@ -40,7 +40,7 @@ const CHECKED = {
 };
 const HOW = {
   judge: "AI chấm đọc các bước và câu trả lời, rồi cho biết đã đạt hay chưa.",
-  opened_all: "Trang xem các file phải mở của từng tình huống đã được đọc hết chưa. Bạn chọn các file đó ở bước 3.",
+  opened_all: "Trang xem AI đã đọc hết các file phải mở chưa. Lúc đầu là mọi file, bạn bớt được ở bước 3.",
   sums: "Trang so phép cộng của AI với các số đúng. Bạn nhập các số đó ở bước 3.",
 };
 const criteriaOf = (project) => project.criteria ?? [];
@@ -53,9 +53,11 @@ const provedBy = (project, milestone) =>
   );
 
 function problems(project, milestone) {
-  const found = TEXTS.filter((name) => blank(milestone[name])).map((name) => NEEDS[name]);
+  const old = isLegacyEditing(project);
+  const wanted = TEXTS.filter((name) => old || name !== "outside");
+  const found = wanted.filter((name) => blank(milestone[name])).map((name) => NEEDS[name]);
   if (!milestone.endings.length) found.push("cách kết thúc");
-  if (!isLegacyEditing(project) && !measured(milestone)) found.push("cách kiểm");
+  if (!old && !measured(milestone)) found.push("cách kiểm");
   return found;
 }
 
@@ -109,13 +111,16 @@ function applyFrame(project, answer, keep) {
       proof: words(raw.proof),
       outside: words(raw.outside),
       endings: own.length ? own : [...endingIds],
-      ...(isLegacyEditing(project) ? {} : { check: MILESTONE_CHECKS.includes(raw.check) ? { name: raw.check } : null }),
+      ...(isLegacyEditing(project) ? {} : { check: { name: MILESTONE_CHECKS.includes(raw.check) ? raw.check : DEFAULT_CHECK } }),
     });
     for (const name of TEXTS) project.written[`milestones.${id}.${name}`] = "ai";
   }
   const present = new Set(project.milestones.map((one) => one.id));
   for (const one of criteriaOf(project)) one.milestones = one.milestones.filter((id) => present.has(id));
-  if (!isLegacyEditing(project)) applyBans(project, answer, keep);
+  if (!isLegacyEditing(project)) {
+    applyBans(project, answer, keep);
+    openAllByDefault(project);
+  }
   const loose = criteriaOf(project).filter((one) => beforeLinked.has(one.id) && !one.milestones.length).length;
   return [
     lost ? `bỏ ${lost} liên kết tới cách kết thúc không có` : "",
@@ -161,7 +166,7 @@ function item(ctx, milestone) {
     <div class="paper rows-inside" data-milestone="${id}">
       ${proofs || !old ? "" : '<p class="criteria-need">Chưa có tiêu chí nào chấm milestone này. Thêm tiêu chí hoặc gắn một tiêu chí bên dưới vào nó.</p>'}
       ${field(ctx, `milestones.${id}.name`, "Tên milestone", { single: true })}
-      ${each(Object.entries(FIELDS), ([name, label]) => field(ctx, `milestones.${id}.${name}`, label, { rows: 1 }))}
+      ${each(Object.entries(FIELDS), ([name, label]) => field(ctx, `milestones.${id}.${name}`, `${label}${!old && name === "outside" ? " (có thể để trống)" : ""}`, { rows: 1 }))}
       ${checklist(`milestones-${id}`, "Cần đạt khi kết thúc bằng", "ending", project.endings.map((one) => [one.id, named(one, "Cách chưa có tên")]), milestone.endings)}
       ${how}
       <button type="button" class="quiet" data-act="drop-milestone" data-v="${id}">Bỏ milestone này</button>
@@ -220,6 +225,7 @@ export default {
       if (!element.value) return;
       const kept = await ctx.change(PART, (project) => {
         milestone.check = { name: element.value };
+        openAllByDefault(project);
         touch(project, `milestones.${milestone.id}.name`);
       });
       if (!kept) ctx.redraw();
@@ -235,6 +241,7 @@ export default {
       milestone.endings = project.endings
         .map((one) => one.id)
         .filter((id) => (id === value ? checked : milestone.endings.includes(id)));
+      if (!isLegacyEditing(project)) openAllByDefault(project);
       touch(project, `milestones.${milestone.id}.name`);
     });
     if (!done) ctx.redraw();
@@ -294,7 +301,7 @@ export default {
       await ctx.change(PART, (project) => {
         const id = nextId(project.milestones, "M");
         const endings = project.endings.map((one) => one.id);
-        const check = isLegacyEditing(project) ? {} : { check: { name: "judge" } };
+        const check = isLegacyEditing(project) ? {} : { check: { name: DEFAULT_CHECK } };
         project.milestones.push({ id, name: "", duty: "", proof: "", outside: "", endings, ...check });
         ctx.view.open = id;
       });

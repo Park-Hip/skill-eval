@@ -354,7 +354,7 @@ export const situationsStep = (form) => ({
     const { value } = element;
     const done = await ctx.change(PART, () => {
       const one = project.situations.find((other) => other.id === target);
-      if (ending) form.setEnding(one, value);
+      if (ending) form.setEnding(project, one, value);
       else if (group) one.group = value;
       else one.level = value;
       const title = `situations.${target}.title`;

@@ -106,4 +106,7 @@ Một lần chạy version 4 chỉ bắt đầu từ bài chấm không còn c�
 - milestone `opened_all` cần `needs` khác trống và `sums` cần danh sách `sums` khác trống ở mọi tình huống áp dụng;
 - mỗi số của `sums` phải có `quote` nằm trong đúng file `path`, theo cùng phép thử mà phần chấm dùng.
 
+Giao diện điền sẵn các lựa chọn để người soạn không phải bấm từng cái: milestone chưa rõ cách kiểm thì dùng `judge`, `actionable` là true, và `needs` trống ở milestone `opened_all` thì lấy mọi file.
+Người soạn vẫn xem và duyệt từng phần, và đổi được các lựa chọn này.
+
 Khi thiếu phép cộng, lời từ chối nói rõ tình huống và milestone nào, để nhập đáp án hoặc bỏ áp dụng milestone.

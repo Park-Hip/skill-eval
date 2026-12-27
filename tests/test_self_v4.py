@@ -186,7 +186,7 @@ def test_the_score_facade_never_reads_v4_marks_with_the_legacy_formula(mentor):
     assert result == "Chưa tính được điểm: chưa chốt có chấm câu Actionable hay không."
 
 
-def test_actionable_starts_undecided_and_is_added_once_to_a_stored_v4_project(mentor):
+def test_actionable_is_undecided_in_old_data_and_is_added_once_to_a_stored_v4_project(mentor):
     found = mentor().evaluate(
         """async (given) => {
           const data = await import(new URL('tu-cham/project.js', document.baseURI));
@@ -205,7 +205,7 @@ def test_actionable_starts_undecided_and_is_added_once_to_a_stored_v4_project(me
         }""",
         self_project.situations_approved(),
     )
-    assert found["migrated"]["actionable"] is None and found["created"] is None
+    assert found["migrated"]["actionable"] is None and found["created"] is True
     assert found["added"] == found["again"] == found["migrated"]
     assert found["decided"] is False
     assert found["later"] == {"version": 5}
@@ -604,4 +604,4 @@ def test_a_project_created_through_the_page_is_stored_in_the_version_4_shape(men
     assert project["lapsed"] == {}
     assert project["locked"] is None and project["ran"] is None
     assert "criteria" not in project
-    assert "legacy" not in project and project["actionable"] is None
+    assert "legacy" not in project and project["actionable"] is True

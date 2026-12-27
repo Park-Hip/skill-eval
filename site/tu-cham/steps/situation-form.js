@@ -33,7 +33,7 @@ export default {
   texts: () => ["title", "prompt", "data", "answer", "level_why"],
   own: () => ["prompt", "data"],
   ending: (one) => one.ending,
-  setEnding: (one, value) => (one.ending = value),
+  setEnding: (_, one, value) => (one.ending = value),
   body(ctx, one, { because, ending }) {
     const path = `situations.${one.id}`;
     return `${field(ctx, `${path}.title`, "Tên tình huống", { single: true })}

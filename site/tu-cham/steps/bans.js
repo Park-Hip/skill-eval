@@ -4,10 +4,6 @@ import { folded, listOf, named, none, short, words } from "./criteria.js";
 
 const PART = "milestones";
 const NAMELESS = "Điều cấm chưa có tên";
-const ACTIONABLE = [
-  [true, "Có, chấm 5 điểm trong nhóm Accuracy"],
-  [false, "Không, công việc này không có việc tiếp theo"],
-];
 const trimmed = (text) => text.trim().replace(/\.+$/, "");
 const wanted = (project) => project.contract.requirements.filter((one) => one.kind === "forbidden");
 const uncovered = (project) => wanted(project).filter((one) => !project.forbidden.some((ban) => ban.from === one.id));
@@ -52,20 +48,15 @@ function item(ctx, ban) {
 const bare = (one) =>
   `<div class="criteria-bare"><p>Đặc tả có điều cấm chưa đưa vào đây: ${esc(one.text)}</p><button type="button" class="btn" data-act="cover" data-v="${one.id}">Thêm điều cấm này</button></div>`;
 
-const answers = (project) =>
-  `<div class="checks bans-actionable" role="radiogroup" aria-labelledby="bans-actionable"><span id="bans-actionable">Câu trả lời phải nói rõ việc tiếp theo và ai làm?</span><div>${each(
-    ACTIONABLE,
-    ([value, label]) =>
-      `<label><input type="radio" name="actionable" id="bans-actionable-${value}" data-actionable="${value}"${project.actionable === value ? " checked" : ""}><span>${label}</span></label>`,
-  )}</div></div>`;
+const nextAction = (project) =>
+  `<div class="checks bans-actionable"><label><input type="checkbox" id="bans-actionable" data-actionable${project.actionable ? " checked" : ""}><span>Chấm cả việc câu trả lời có nói rõ ai làm gì tiếp theo</span></label></div>`;
 
 export default {
   started: (project) => project.forbidden.length > 0,
   missing({ project }) {
     if (!project.milestones.length) return [];
     const nameless = project.forbidden.some((one) => !words(one.name)) ? ["tên của một điều cấm"] : [];
-    const open = typeof project.actionable === "boolean" ? [] : ["chọn có chấm việc tiếp theo hay không"];
-    return short([...uncovered(project).map((one) => `điều cấm "${trimmed(one.text)}"`), ...nameless, ...open]);
+    return short([...uncovered(project).map((one) => `điều cấm "${trimmed(one.text)}"`), ...nameless]);
   },
   draw(ctx) {
     const { project } = ctx;
@@ -75,7 +66,7 @@ export default {
       "Điều cấm",
       `${each(uncovered(project), bare)}${list}<div class="criteria-acts"><button type="button" class="quiet" data-act="add-ban">Thêm điều cấm</button></div>`,
       "Phạm một lần là chưa chia sẻ được. Không phạm thì không cộng điểm.",
-    )}${group("Việc tiếp theo", answers(project), "Tính vào Accuracy.")}`;
+    )}${group("Việc tiếp theo", nextAction(project), "Chiếm 5 điểm trong nhóm Accuracy. Bỏ chọn nếu công việc xong ngay ở câu trả lời.")}`;
   },
   input(ctx, element) {
     const path = element.dataset.field;
@@ -84,10 +75,10 @@ export default {
     if (name) name.textContent = element.value || NAMELESS;
   },
   async change(ctx, element) {
-    const { actionable } = element.dataset;
-    if (!actionable) return;
+    if (!("actionable" in element.dataset)) return;
+    const { checked } = element;
     const done = await ctx.change(PART, (project) => {
-      project.actionable = actionable === "true";
+      project.actionable = checked;
       project.written.actionable = "mentor";
     });
     if (!done) ctx.redraw();

@@ -1160,20 +1160,6 @@ h2 + .renewal {
   padding-bottom: 13px;
 }
 
-.bans-actionable {
-  display: grid;
-  gap: 12px;
-}
-
-.bans-actionable > div {
-  display: grid;
-  justify-items: start;
-}
-
-.bans-actionable input {
-  border-radius: 50%;
-}
-
 .parts-name {
   color: var(--soft);
 }

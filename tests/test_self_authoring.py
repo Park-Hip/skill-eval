@@ -66,13 +66,13 @@ def test_a_new_project_uses_the_new_scoring_from_the_start(mentor, page):
     project = stored(page)
     assert project["version"] == 4
     assert "legacy" not in project and "criteria" not in project
-    assert project["forbidden"] == [] and project["actionable"] is None
+    assert project["forbidden"] == [] and project["actionable"] is True
 
 
 def test_the_ai_drafts_milestones_and_bans_and_not_criteria(mentor, page):
     self_claude.install(page, *rules())
     project = unapproved("milestones", "situations", milestones=[], forbidden=[], endings=[], situations=[])
-    mentor("tu-cham-buoc-2", project | {"actionable": None})
+    mentor("tu-cham-buoc-2", project)
     page.get_by_role("button", name="AI soạn bản nháp").click()
     expect(page.locator(".milestones-item")).to_have_count(3)
     assert [FRAME_V4 in one["prompt"] for one in calls(page)] == [True]
@@ -98,16 +98,37 @@ def test_a_ban_in_the_contract_must_be_taken_over_before_approving(mentor, page)
     assert stored(page)["forbidden"][1]["from"] == "Y2"
 
 
-def test_the_next_action_question_must_be_answered_before_approving(mentor, page):
-    mentor("tu-cham-buoc-2", unapproved("milestones", actionable=None))
-    approve = page.get_by_role("button", name="Duyệt milestone")
-    expect(approve).to_be_disabled()
-    expect(page.locator("#bar-note")).to_contain_text("chọn có chấm việc tiếp theo hay không")
-    page.locator("#bans-actionable-false").check()
-    expect(approve).to_be_enabled()
+def test_the_next_action_question_is_on_and_can_be_turned_off(mentor, page):
+    mentor("tu-cham-buoc-2", unapproved("milestones"))
+    expect(page.locator("#bans-actionable")).to_be_checked()
+    expect(page.get_by_role("button", name="Duyệt milestone")).to_be_enabled()
+    page.locator("#bans-actionable").uncheck()
     page.reload()
-    expect(page.locator("#bans-actionable-false")).to_be_checked()
+    expect(page.locator("#bans-actionable")).not_to_be_checked()
     assert stored(page)["actionable"] is False
+
+
+def test_a_milestone_can_leave_the_part_of_people_empty(mentor, page):
+    project = unapproved("milestones")
+    project["milestones"][0]["outside"] = ""
+    mentor("tu-cham-buoc-2", project)
+    expect(page.get_by_role("button", name="Duyệt milestone")).to_be_enabled()
+
+
+@pytest.mark.parametrize("sample", ["bao-gia", "phong-van"])
+def test_a_built_in_example_moves_to_the_new_scoring_and_only_needs_approving(mentor, page, sample):
+    self_claude.install(page, *rules())
+    mentor("tu-cham")
+    page.goto(f"{mentor.url}#{sample}")
+    expect(page).to_have_url(re.compile("#tu-cham-buoc-5$"))
+    page.evaluate("location.hash = 'tu-cham-buoc-2'")
+    page.get_by_role("button", name="Chuyển sang cách chấm mới").click()
+    page.locator("dialog").get_by_role("button", name="Chuyển").click()
+    expect(page.locator(".renewal")).to_have_count(0)
+    for part in ("Duyệt milestone", "Duyệt tình huống"):
+        page.get_by_role("button", name=part).click()
+        page.get_by_role("link", name="Sang bước sau").click()
+    expect(page.get_by_role("button", name="Chạy thật")).to_be_enabled()
 
 
 def test_bans_can_be_added_named_and_dropped(mentor, page):
@@ -137,6 +158,18 @@ def test_changing_how_a_milestone_is_checked_says_what_step_three_needs(mentor, 
     page.locator("#milestones-M3-check").select_option("opened_all")
     expect(page.locator("#milestones-item-M3 .milestones-how")).to_contain_text("ở bước 3")
     assert stored(page)["milestones"][2]["check"] == {"name": "opened_all"}
+
+
+def test_every_file_must_be_opened_until_the_mentor_says_otherwise(mentor, page):
+    project = unapproved("milestones", "situations")
+    project["milestones"][0]["check"] = {"name": "judge"}
+    for one in project["situations"]:
+        one["needs"] = []
+    mentor("tu-cham-buoc-2", project)
+    page.locator("#milestones-item-M1 > summary").click()
+    page.locator("#milestones-M1-check").select_option("opened_all")
+    expect(page.locator("#milestones-item-M1 .milestones-how")).to_contain_text("mọi file")
+    assert [one["needs"] for one in stored(page)["situations"]] == [["phep.txt", "don.txt"]] * 2
 
 
 def test_the_ai_drafts_situations_with_files_and_keeps_the_data_of_the_mentor(mentor, page):
@@ -195,9 +228,8 @@ def test_files_can_be_added_and_dropped(mentor, page):
     found = stored(page)
     first = found["situations"][0]
     assert [one["path"] for one in first["files"]] == ["don.txt", "file-1.txt"]
-    assert first["needs"] == []
+    assert first["needs"] == ["don.txt", "file-1.txt"]
     assert found["written"]["situations.S1.files.1.text"] == "mentor"
-    expect(box.locator("[data-lacking]")).to_contain_text("file phải mở")
     expect(box.locator("[data-lacking]")).to_contain_text("các số của phép cộng")
 
 

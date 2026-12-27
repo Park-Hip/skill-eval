@@ -14,6 +14,7 @@ const LEGACY_FIELDS = new Set(["criteria", "milestones", "situations", "approved
 const CANONICAL_FIELDS = new Set(["version", "legacy", "forbidden", ...LEGACY_FIELDS]);
 const OPTIONAL = ["sample", "fixing", "read", "fix", "requests", "seen"];
 const KEPT_ANSWER = "Y1";
+export const DEFAULT_CHECK = "judge";
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 function bansOf(project) {
@@ -185,6 +186,8 @@ function answeredAgain(situation, before) {
 export function adoptNewScoring(project) {
   const { legacy, ...fresh } = structuredClone(storedProject(project));
   fresh.situations = fresh.situations.map((one) => answeredAgain(one, legacy.situations.find((old) => old.id === one.id)));
+  fresh.actionable ??= true;
+  fresh.milestones = fresh.milestones.map((one) => ({ ...one, check: one.check ?? { name: DEFAULT_CHECK } }));
   const written = Object.entries(fresh.written).map(([path, by]) => [movedPath(path), by]);
   fresh.written = Object.fromEntries(written.filter(([path]) => holds(fresh, path)));
   Object.assign(fresh, { seen: [], locked: null, lapsed: { ...fresh.lapsed, milestones: true, situations: true } });
@@ -251,6 +254,11 @@ function measurable(milestone, project) {
 
 export const needsCheck = (project, situation, name) =>
   project.milestones.some((one) => one.check?.name === name && one.endings?.includes(situation.decision?.ending));
+
+export function openAllByDefault(project) {
+  for (const one of project.situations)
+    if (!one.needs.length && needsCheck(project, one, "opened_all")) one.needs = one.files.map((file) => file.path).filter(filled);
+}
 
 export function missingSums(project) {
   for (const milestone of project?.milestones ?? []) {

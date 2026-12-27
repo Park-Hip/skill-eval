@@ -309,7 +309,7 @@ class Journey:
         self.button("AI soạn bản nháp").click()
         expect(page.locator(".milestones-item")).to_have_count(3)
         expect(page.locator("[id^=bans-item-]")).to_have_count(2)
-        expect(page.locator("#bans-actionable-true")).to_be_checked()
+        expect(page.locator("#bans-actionable")).to_be_checked()
         self.seen("31-milestones-drafted")
         self.reopen(".milestones-item")
         self.button("Duyệt milestone").click()

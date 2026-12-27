@@ -2,6 +2,7 @@ import { VERSION, migrateProject } from "./v4-project.js";
 
 export {
   ANSWER_QUESTIONS,
+  DEFAULT_CHECK,
   MILESTONE_CHECKS,
   VERSION,
   adoptNewScoring,
@@ -12,6 +13,7 @@ export {
   legacySnapshot,
   missingSums,
   needsCheck,
+  openAllByDefault,
   runnableV4,
   sameScoring,
   storedProject,
@@ -59,7 +61,7 @@ export function emptyProject(name) {
     skills: [],
     interview: { job: "", good: "", mistakes: "", never: "" },
     contract: { goal: "", input: "", output: "", requirements: [], exceptions: "", duties: "", evidence: "" },
-    actionable: null,
+    actionable: true,
     endings: [],
     forbidden: [],
     milestones: [],
