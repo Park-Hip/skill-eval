@@ -190,13 +190,16 @@ function checkable(check) {
   return Array.isArray(check.value) && check.value.length === 2 && check.value.every(Number.isFinite);
 }
 
+export const anchored = (item, situation) => {
+  const file = situation.files?.find((one) => one.path === item?.path);
+  return Boolean(file && plain(item.quote) && plain(file.text).includes(plain(item.quote)));
+};
+
 const expected = (situation, sum) =>
   filled(sum?.name) &&
   Array.isArray(sum.items) &&
   sum.items.length > 0 &&
-  sum.items.every(
-    (item) => Number.isFinite(item?.value) && filled(item.quote) && situation.files.some((file) => file.path === item.path),
-  );
+  sum.items.every((item) => Number.isFinite(item?.value) && anchored(item, situation));
 
 function specified(situation, project) {
   const { decision, files, must_have: items } = situation;
@@ -232,6 +235,20 @@ export function missingSums(project) {
     if (milestone.check?.name !== "sums") continue;
     const situation = project.situations?.find((one) => milestone.endings?.includes(one.decision?.ending) && !one.sums?.length);
     if (situation) return { milestone, situation };
+  }
+  return null;
+}
+
+export function unfoundFigure(project) {
+  for (const milestone of project?.milestones ?? []) {
+    if (milestone.check?.name !== "sums") continue;
+    for (const situation of project.situations ?? []) {
+      if (!milestone.endings?.includes(situation.decision?.ending)) continue;
+      for (const sum of situation.sums ?? []) {
+        const item = sum?.items?.find((one) => !anchored(one, situation));
+        if (item) return { milestone, situation, sum, item };
+      }
+    }
   }
   return null;
 }
