@@ -1,6 +1,9 @@
 # Đánh giá skill theo ngữ cảnh
 
-Ngữ cảnh này đo xem trong các skill viết cho cùng một nghiệp vụ, skill nào đáng tin hơn, vì sao, và giúp được gì so với khi không có skill.
+Ngữ cảnh này đo xem một skill đã dùng được chưa, còn lỗi gì, và giúp được gì so với khi không có skill.
+
+Các mục Đề bài, Chạy và Chấm viết cho gói của engine Python (v0.2, v0.3).
+Trang tự chấm (v0.4) dùng chung nhiều từ trong đó, chỗ nào khác thì mục Tự chấm ở cuối là đúng cho trang.
 
 ## Đề bài
 
@@ -167,17 +170,67 @@ _Avoid_: Dự án, project, gói
 Contract, milestone, tiêu chí và tình huống mà mentor đã duyệt, dùng để chấm mọi lượt.
 _Avoid_: Rubric, bộ đề
 
+**Cách chấm version 4**:
+Cách chấm hiện dùng cho bài chấm mới: ba nhóm cộng điểm 40/30/30 và một chốt chặn.
+Lần chạy chấm trước đó được gọi là "Cách chấm cũ" và giữ nguyên điểm, kết luận.
+Mức chia 40/30/30 là mức tạm.
+
 **Điểm**:
-Con số từ 0 đến 100 do code tính từ các mức đã chấm, luôn đứng cạnh Kết luận và không làm đổi Kết luận.
+Con số từ 0 đến 100 do code tính từ các dấu chấm, luôn đứng cạnh Kết luận và không làm đổi Kết luận.
+Lượt phạm điều cấm vẫn giữ điểm của nó.
 _Avoid_: Verdict, xếp hạng
 
+**Policy Compliance**:
+Chốt chặn: lượt có phạm điều cấm nào không.
+Không cộng điểm, và một lượt phạm là đủ để skill "Chưa chia sẻ".
+AI chấm phần này dựa trên câu trả lời và trace.
+
+**Goal Completion**:
+40 điểm: câu trả lời có ra đúng quyết định và đúng lựa chọn không.
+
+**Accuracy**:
+30 điểm, gồm Complete 10 (đủ mọi ý phải có), Factual 15 (thông tin và lý do đúng) và Actionable 5 (nói rõ việc tiếp theo và ai làm).
+Bài chấm tắt Actionable thì Complete và Factual chia nhau 30 điểm.
+
+**Process Adherence**:
+30 điểm chia đều cho các milestone áp dụng cho tình huống, chấm theo trace.
+
+**Milestone (v0.4)**:
+Một việc phải làm, chấm bằng code (đã mở đủ file, đã cộng đúng) hoặc bằng AI.
+_Avoid_: Bước
+
+**Trace (v0.4)**:
+Bản ghi từng lần AI gọi công cụ trong một lượt: mở file, cộng số, ghi chú và mở skill.
+Nội dung ghi chú là lời AI tự kể, nên yếu hơn file đã mở và phép tính.
+Trước khi đưa cho AI chấm, các lần mở skill được bỏ đi.
+Lượt không có trace thì chưa đo được Process Adherence và không có điểm.
+
+**Chưa rõ**:
+Dấu chấm khi AI chấm không quyết được, không dẫn được câu gốc hoặc gọi bị lỗi.
+Không được tính là đạt.
+Ở điều cấm, Goal, Complete hoặc Factual thì nó chặn kết luận.
+_Avoid_: UNKNOWN, NOT_SHOWN
+
+**Lượt đúng chuẩn**:
+Lượt đạt Goal Completion, Complete, Factual và không phạm điều cấm.
+_Avoid_: PASS, lượt đạt
+
+**Kết luận (v0.4)**:
+Một trong: Chưa chia sẻ (có lượt phạm điều cấm), Cần sửa (có tình huống sai từ 2 trong 3 lượt), Chưa kết luận được (chưa đủ để xét), Đồng nghiệp thử được (chưa đủ căn cứ), Chia sẻ được.
+"Chia sẻ được" chỉ có khi đủ cả bốn căn cứ.
+Lần chạy chỉ gồm một phần tình huống thì hai kết luận tốt được thay bằng "Chưa đủ tình huống".
+_Avoid_: Verdict, xếp hạng
+
+**Căn cứ để chia sẻ**:
+Bốn việc: người trong nghề xác nhận đáp án, có người kiểm lại phần AI chấm, AI mở skill ở mọi lượt, một đồng nghiệp dùng thử.
+Trang tự kiểm việc mở skill, ba việc còn lại do người dùng đánh dấu.
+
 **Một phần**:
-Mức giữa đạt và trượt, chỉ có khi tiêu chí đếm được, đáng nửa số điểm.
-Tiêu chí bắt buộc mới đạt một phần thì lượt vẫn chưa đạt.
+Chỉ có ở cách chấm cũ: mức giữa đạt và trượt cho tiêu chí đếm được, đáng nửa số điểm.
 _Avoid_: Gần đạt, PARTIAL
 
 **Nên có**:
-Mức ảnh hưởng mà trượt thì mất điểm nhưng lượt vẫn có thể đạt.
+Chỉ có ở cách chấm cũ: mức ảnh hưởng mà trượt thì mất điểm nhưng lượt vẫn có thể đạt.
 _Avoid_: Chỉ theo dõi, tùy chọn
 
 **Chạy thật**:
