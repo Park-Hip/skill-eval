@@ -460,7 +460,7 @@ function page(ctx, model, at) {
   const folded = [sections.situations, sections.milestones, sections.layers]
     .map((one) => part(one.number, one.title, totals(model, one.total), grid(model, one), at))
     .join("");
-  return `<div class="bc">${top}${fixesPart(ctx, model, allMistakes(model, sections.mistakes))}<section class="bc-parts"><h2>Điểm chi tiết</h2>${folded}${trustPart(model, at)}</section>${sharePart(ctx)}</div>`;
+  return `<div class="bc">${top}${fixesPart(ctx, model, allMistakes(model, sections.mistakes))}<section class="bc-parts"><h2>Điểm chi tiết</h2><div class="panel">${folded}${trustPart(model, at)}</div></section>${sharePart(ctx)}</div>`;
 }
 
 function sharePart(ctx) {

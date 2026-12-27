@@ -22,6 +22,10 @@ def one_skill(mentor, lost=None, change=None, **more):
     return self_v4_run.show(mentor, self_v4_run.run(False, **more), found)
 
 
+def cards(page, part):
+    return page.locator(f".v4-card .{part}")
+
+
 def cells(page, name):
     row = page.locator(".v4-board tr").filter(has=page.get_by_role("rowheader", name=name))
     return row.locator("td")
@@ -47,10 +51,10 @@ def confirm(page, name, by):
 
 
 def test_the_first_box_gives_the_conclusion_the_total_and_the_next_step(mixed):
-    expect(cells(mixed, "Kết luận")).to_have_text(
+    expect(cards(mixed, "v4-conclusion")).to_have_text(
         [re.compile("Đồng nghiệp thử được"), re.compile("Chưa chia sẻ"), re.compile("Mốc so sánh")]
     )
-    expect(cells(mixed, "Điểm tổng").locator("b")).to_have_text(["97", "82", "70"])
+    expect(cards(mixed, "v4-total").locator("b")).to_have_text(["97", "82", "70"])
     expect(said(mixed, "Việc cần làm")).to_contain_text("Sửa lỗi phạm điều cấm rồi chạy lại.")
     expect(said(mixed, "Vì sao")).to_contain_text("Phạm điều cấm ở 2/9 lượt.")
     expect(said(mixed, "So sánh")).to_contain_text("A tốt hơn B")
@@ -98,7 +102,7 @@ def test_a_situation_opens_on_its_faults_and_leads_to_an_answer_and_back(mixed):
 )
 def test_the_conclusion_follows_the_trials(mentor, lost, conclusion):
     page = one_skill(mentor, lost)
-    expect(cells(page, "Kết luận").first).to_contain_text(conclusion)
+    expect(cards(page, "v4-conclusion").first).to_contain_text(conclusion)
 
 
 def test_unclear_marks_and_missing_traces_stop_a_good_conclusion(mentor):
@@ -106,7 +110,7 @@ def test_unclear_marks_and_missing_traces_stop_a_good_conclusion(mentor):
         found[0]["marks"]["answer"]["goal"]["mark"] = "unclear"
 
     page = one_skill(mentor, change=unclear)
-    expect(cells(page, "Kết luận").first).to_contain_text("Chưa kết luận được")
+    expect(cards(page, "v4-conclusion").first).to_contain_text("Chưa kết luận được")
     expect(said(page, "Vì sao")).to_contain_text("Còn 1 câu AI chấm chưa rõ.")
 
 
@@ -116,7 +120,7 @@ def test_a_trial_without_a_trace_leaves_process_unmeasured(mentor):
 
     page = one_skill(mentor, change=untraced)
     expect(cells(page, "Process Adherence").first).to_contain_text("Chưa đo")
-    expect(cells(page, "Điểm tổng").first).to_contain_text("Chưa đủ để tính")
+    expect(cards(page, "v4-total").first).to_contain_text("Chưa đủ để tính điểm")
     expect(said(page, "Vì sao")).to_contain_text("không ghi lại từng bước")
 
 
@@ -124,7 +128,7 @@ def test_a_run_of_some_situations_never_reads_as_a_whole_verdict(mentor):
     found = trials({}, ONE, ("S1",))
     page = self_v4_run.show(mentor, self_v4_run.run(False, situations=["S1"]), found)
     expect(page.locator(".v4 .flag")).to_contain_text("chỉ gồm 1/3 tình huống")
-    expect(cells(page, "Kết luận").first).to_contain_text("Chưa đủ tình huống")
+    expect(cards(page, "v4-conclusion").first).to_contain_text("Chưa đủ tình huống")
     expect(page.locator(".v4")).not_to_contain_text("Chia sẻ được skill")
 
 
@@ -133,14 +137,14 @@ def test_the_grounds_are_named_kept_and_turn_the_conclusion(mentor):
     names = ("Người trong nghề", "Đã có người kiểm lại", "Một đồng nghiệp đã dùng thử")
     for name in names:
         confirm(page, name, "Chị Mai")
-    expect(cells(page, "Kết luận").first).to_contain_text("Chia sẻ được")
+    expect(cards(page, "v4-conclusion").first).to_contain_text("Chia sẻ được")
     page.reload()
     page.wait_for_selector(".v4")
-    expect(cells(page, "Kết luận").first).to_contain_text("Chia sẻ được")
+    expect(cards(page, "v4-conclusion").first).to_contain_text("Chia sẻ được")
     expect(page.locator("#bc-can-cu")).to_contain_text("Chị Mai, ")
     ground(page, names[1]).click()
     expect(ground(page, names[1])).not_to_be_checked()
-    expect(cells(page, "Kết luận").first).to_contain_text("Đồng nghiệp thử được")
+    expect(cards(page, "v4-conclusion").first).to_contain_text("Đồng nghiệp thử được")
     expect(said(page, "Vì sao")).to_contain_text("Còn thiếu 1/4 căn cứ")
 
 

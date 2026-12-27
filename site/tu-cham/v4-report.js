@@ -146,14 +146,8 @@ const bar = (value, max) => `<span class="v4-bar" aria-hidden="true" style="--at
 function linesOf(model) {
   const { report, labels, columns } = model;
   const short = (way) => `<i>${esc(labels.short(way))}</i>`;
-  const line = (label, sub, make, kind = "") =>
-    `<tr class="${kind}"><th scope="row">${label}${sub ? `<small>${sub}</small>` : ""}</th>${columns.map((way) => `<td data-way="${way}">${short(way)}${make(report.ways[way], way)}</td>`).join("")}</tr>`;
-  const conclude = (_, way) => {
-    if (way === "none") return '<span class="soft">Mốc so sánh</span>';
-    const [shape, word] = conclusionOf(model, way);
-    return `<span class="v4-conclusion ${shape}">${icon(shape)}<b>${word}</b></span>`;
-  };
-  const total = ({ score }) => (score ? `<b class="v4-total">${score.shown}</b>` : '<span class="soft">Chưa đủ để tính</span>');
+  const line = (label, sub, make) =>
+    `<tr><th scope="row">${label}${sub ? `<small>${sub}</small>` : ""}</th>${columns.map((way) => `<td data-way="${way}">${short(way)}${make(report.ways[way], way)}</td>`).join("")}</tr>`;
   const gate = ({ broken, expected, graded, forbiddenUnclear }) => {
     if (broken) return `<span class="v4-broken">${icon("h")}<span>Phạm ở ${broken}/${expected} lượt</span></span>`;
     if (!graded) return '<span class="soft">Chưa chấm</span>';
@@ -169,14 +163,24 @@ function linesOf(model) {
     const value = gainOf(model, way);
     return value === null ? "" : `<span>${signed(value)} điểm</span>`;
   };
-  const head = [line("Kết luận", "", conclude, "v4-first"), line("Điểm tổng", "Thang 100", total)];
-  const groups = [
+  return [
     line("Policy Compliance", "Chốt chặn, không cộng điểm", gate),
     ...MEASURES.map(([id, name, sub, max]) => line(name, sub, measure(id, max))),
     line("Lượt đúng chuẩn", "Đúng, đủ và không phạm điều cấm", standard),
     gains ? line("Nhờ có skill", "So với không dùng skill", gain) : "",
   ];
-  return { head, groups };
+}
+
+function cards(model) {
+  const { report, labels, columns } = model;
+  const card = (way) => {
+    const { score } = report.ways[way];
+    const [shape, word] = way === "none" ? [] : conclusionOf(model, way);
+    const said = word ? `<p class="v4-conclusion ${shape}">${icon(shape)}<b>${word}</b></p>` : '<p class="v4-conclusion">Mốc so sánh</p>';
+    const total = score ? `<p class="v4-total"><b>${score.shown}</b><small>/100 điểm</small></p>${bar(score.exact, 100)}` : '<p class="v4-total soft">Chưa đủ để tính điểm</p>';
+    return `<li class="v4-card" data-way="${way}"><h3>${esc(labels.both(way))}</h3>${said}${total}</li>`;
+  };
+  return `<ul class="v4-cards" style="--ways:${columns.length}" aria-label="Kết luận và điểm tổng">${columns.map(card).join("")}</ul>`;
 }
 
 function board({ columns, labels }, rows) {
@@ -255,7 +259,7 @@ function groundsPart(model) {
     return `<li class="v4-auto">${icon(done ? "p" : "n")}<div><span>AI mở skill${labels.two ? ` ${esc(labels.inside(way))}` : ""} ở mọi lượt</span>${missed.length ? `<div class="bc-chips">${missed.join("")}</div>` : ""}</div><p>${answered - notOpened.length}/${expected} lượt</p></li>`;
   };
   return `<section class="v4-grounds" id="bc-can-cu"><h2>Căn cứ để chia sẻ</h2><p class="soft">Đủ cả bốn căn cứ và không còn lỗi phải sửa thì kết luận mới là Chia sẻ được. Trang tự kiểm việc mở skill, ba việc còn lại do bạn đánh dấu.</p>
-    <ul>${box("answers_confirmed")}${box("grading_rechecked")}${skills.map(opened).join("")}${skills.map((way) => box("colleague_tried", way)).join("")}</ul></section>`;
+    <ul class="panel">${box("answers_confirmed")}${box("grading_rechecked")}${skills.map(opened).join("")}${skills.map((way) => box("colleague_tried", way)).join("")}</ul></section>`;
 }
 
 function recordedOf(model) {
@@ -292,15 +296,14 @@ function trustPart(model, at) {
 }
 
 export function pageV4(ctx, model, at, share) {
-  const { head, groups } = linesOf(model);
   const flags = warnings(model).map((one) => `<p class="flag">${esc(one)}</p>`).join("");
   const extra = model.extra ? `<div class="bc-extra fix-extra">${model.extra.split("\n").map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : "";
-  return `<div class="bc v4"><section class="bc-top" id="bc-tong">${flags}<div class="bc-sheet">${board(model, head)}${verdict(model)}</div>${extra}</section>
-    <section class="bc-parts" id="bc-nhom"><h2>Điểm theo bốn nhóm</h2>${board(model, groups)}</section>
+  return `<div class="bc v4"><section class="bc-top" id="bc-tong">${flags}${cards(model)}${verdict(model)}${extra}</section>
+    <section class="bc-parts" id="bc-nhom"><h2>Điểm theo bốn nhóm</h2><div class="panel">${board(model, linesOf(model))}</div></section>
     ${fixesPart(ctx, model)}
-    <section class="bc-parts"><h2>Từng tình huống</h2><p class="v4-heads" aria-hidden="true"><span></span>${model.columns.map((way) => `<span>${esc(model.labels.short(way))}</span>`).join("")}</p>${model.order.map((id) => situationRow(model, id, at)).join("")}</section>
+    <section class="bc-parts"><h2>Từng tình huống</h2><div class="panel"><p class="v4-heads" aria-hidden="true"><span></span>${model.columns.map((way) => `<span>${esc(model.labels.short(way))}</span>`).join("")}</p>${model.order.map((id) => situationRow(model, id, at)).join("")}</div></section>
     ${groundsPart(model)}
-    <section class="bc-parts v4-trust">${trustPart(model, at)}</section>${share}</div>`;
+    <section class="bc-parts v4-trust"><div class="panel">${trustPart(model, at)}</div></section>${share}</div>`;
 }
 
 export async function changeGround(ctx, element, run) {
