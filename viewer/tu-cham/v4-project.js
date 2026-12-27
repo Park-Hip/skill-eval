@@ -3,7 +3,7 @@ export const VERSION = 4;
 export const ANSWER_QUESTIONS = Object.freeze([
   Object.freeze({ id: "goal", name: "Goal", group: "Goal Completion", text: "Có ra đúng quyết định và đúng lựa chọn không?" }),
   Object.freeze({ id: "complete", name: "Complete", group: "Accuracy", text: "Có đủ mọi ý phải có không?" }),
-  Object.freeze({ id: "factual", name: "Factual", group: "Accuracy", text: "Mọi thông tin và lý do có đúng với dữ liệu không?" }),
+  Object.freeze({ id: "factual", name: "Factual", group: "Accuracy", text: "Mọi thông tin và lý do có đúng với dữ liệu và quy định không?" }),
   Object.freeze({ id: "actionable", name: "Actionable", group: "Accuracy", text: "Có nói rõ việc tiếp theo và ai làm không?" }),
 ]);
 

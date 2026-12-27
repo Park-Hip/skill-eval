@@ -50,6 +50,7 @@ def runnable(situations: int = 2) -> dict[str, Any]:
     return project | {
         "version": 4,
         "actionable": True,
+        "contract": deepcopy(self_project.CONTRACT),
         "skills": [deepcopy(self_project.SKILL)],
         "endings": [{"id": "K1", "name": "Soạn đơn hoàn chỉnh"}],
         "forbidden": deepcopy(BANS),

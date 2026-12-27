@@ -215,9 +215,32 @@ def test_no_grading_prompt_tells_the_way_or_the_skill(mentor, page, on):
     groups = {group_of(one["prompt"]): set(sent(one)) for one in graded_calls(page)}
     assert groups == {
         "policy": {"answer", "trace"},
-        "answer": {"question", "answer", "decision", "must_have", "data"},
-        "process": {"trace", "answer", "data"},
+        "answer": {"question", "answer", "decision", "must_have", "data", "rules"},
+        "process": {"trace", "answer", "data", "rules"},
     }
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_the_approved_rules_reach_the_graders_alike_with_and_without_the_skill(mentor, page, on):
+    opened(mentor, page, answers(), *(grouped_graders() if on else graders()), project=runnable(1), on=on)
+    run_all(page)
+    contract = runnable()["contract"]
+    rules = [one["text"] for one in contract["requirements"] if one["kind"] == "required"]
+    expected = [*rules, contract["exceptions"]]
+    assert len(expected) == 3
+    asked = graded_calls(page)
+    given = [sent(one)["rules"] for one in asked if group_of(one["prompt"]) != "policy"]
+    assert len(given) == 2 * (2 if on else 5)
+    assert all(one == expected for one in given)
+    assert not any("rules" in sent(one) for one in asked if group_of(one["prompt"]) == "policy")
+
+
+def test_without_approved_rules_the_field_is_left_out(mentor, page):
+    project = runnable(1)
+    project["contract"] |= {"requirements": [], "exceptions": " "}
+    opened(mentor, page, *grouped_graders(), project=project)
+    graded_once(page, {"answer": TEXT, "trace": []}, project)
+    assert not any("rules" in sent(one) for one in graded_calls(page))
 
 
 def test_the_answering_ai_is_never_told_the_answer_key(mentor, page):

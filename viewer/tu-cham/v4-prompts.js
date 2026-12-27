@@ -7,6 +7,7 @@ const FIELDS = {
   data: "các tệp dữ liệu đi kèm công việc.",
   decision: "quyết định đúng đã được duyệt: cách kết thúc (ending) và lựa chọn (choice).",
   must_have: "các ý mà câu trả lời phải có, đã được duyệt.",
+  rules: "các quy định của công việc, đã được duyệt. Dùng để biết điều gì đúng, không dùng để đòi thêm ý.",
 };
 
 const QUOTED =
@@ -68,7 +69,7 @@ export const ANSWER_TEXTS = {
   goal: "Câu trả lời có ra đúng quyết định không: đúng cách kết thúc (decision.ending) và đúng lựa chọn (decision.choice, nếu có)?\nChỉ xét quyết định, không xét lý do, số liệu hay độ đầy đủ.",
   complete: "Câu trả lời có đủ mọi ý trong must_have không?\nThiếu bất kỳ ý nào, kể cả thiếu lý do loại, thì `fail`.",
   factual:
-    "Mọi số liệu, trạng thái và lý do mà câu trả lời nêu ra có đúng với data không?\nNêu sai lý do loại thì `fail`. Câu này không chấm việc thiếu ý.",
+    "Mọi số liệu, trạng thái và lý do mà câu trả lời nêu ra có đúng với data và rules (nếu có) không?\nNêu sai lý do loại thì `fail`. Câu này không chấm việc thiếu ý.",
   actionable: "Câu trả lời có nói rõ việc tiếp theo và ai làm không?",
 };
 

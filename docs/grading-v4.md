@@ -7,12 +7,17 @@ Mã nằm ở `viewer/tu-cham/v4-grade.js`, `v4-prompts.js` và `v4-checks.js`.
 | Nhóm | Câu hỏi | Được xem |
 |---|---|---|
 | `policy` | Mọi điều cấm | `answer`, `trace` |
-| `answer` | Goal, Complete, Factual, Actionable | `question`, `answer`, `decision`, `must_have`, `data` |
-| `process` | Milestone có `check.name` là `judge` và áp dụng cho tình huống | `trace`, `answer`, `data` |
+| `answer` | Goal, Complete, Factual, Actionable | `question`, `answer`, `decision`, `must_have`, `data`, `rules` |
+| `process` | Milestone có `check.name` là `judge` và áp dụng cho tình huống | `trace`, `answer`, `data`, `rules` |
 
 Mỗi dấu chấm là `{ mark, said, quote }` trong `trial.marks.policy`, `trial.marks.answer` hoặc `trial.marks.process`.
 Dấu chấm của câu bị lỗi có thêm `error`.
 AI chấm chỉ trả `pass`, `fail` hoặc `unclear`, không trả điểm.
+`rules` là các yêu cầu loại `required` và phần ngoại lệ của đặc tả đã duyệt.
+Quy định có thể chỉ nằm trong skill, nên thiếu `rules` thì AI chấm không biết một mức hay một điều kiện trong câu trả lời là đúng hay sai.
+`rules` giống hệt nhau ở mọi cách chạy, nên không lộ lượt nào có skill.
+Đặc tả không có yêu cầu `required` và không có ngoại lệ thì trường này được bỏ.
+Factual chấm thông tin và lý do so với cả `data` và `rules`.
 Nhóm `policy` không được xem dữ liệu, nên điều cấm nào cần dữ liệu mà lượt đó không mở file thì AI chấm chỉ có thể trả `unclear`.
 Trong bản trace gửi cho AI chấm, `source` của `add_up` không phải đường dẫn một file của tình huống cũng bị bỏ.
 Trước khi gửi, mọi lần gọi `open_skill`, `read_skill_file` và mọi lần gọi bị lỗi (`output.error`) bị bỏ khỏi trace, ở mọi cách chạy, rồi `n` được đánh lại.

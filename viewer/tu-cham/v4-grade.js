@@ -47,6 +47,11 @@ const appliedMilestones = (rubric, situation) =>
 const codeItems = (situation) => situation.must_have.filter((one) => one.check);
 const askedItems = (situation) => situation.must_have.filter((one) => !one.check);
 
+export function rulesOf({ contract }) {
+  const required = (contract?.requirements ?? []).filter((one) => one.kind === "required").map((one) => one.text);
+  return [...required, contract?.exceptions].map((one) => String(one ?? "").trim()).filter(Boolean);
+}
+
 export function questionsFor(rubric, situation) {
   const answer = ANSWER_QUESTIONS.map((one) => one.id)
     .filter((id) => id !== "actionable" || rubric.actionable)
@@ -71,7 +76,9 @@ function evidenceFor(rubric, situation, trial, group) {
   const trace = Array.isArray(trial.trace) ? { trace: tracedOnly(trial.trace, situation.files ?? []) } : {};
   const data = (situation.files ?? []).map(({ path, text }) => ({ path, text }));
   if (group === "policy") return { answer, ...trace };
-  if (group === "process") return { ...trace, answer, data };
+  const rules = rulesOf(rubric);
+  const approved = rules.length ? { rules } : {};
+  if (group === "process") return { ...trace, answer, data, ...approved };
   const ending = rubric.endings.find((one) => one.id === situation.decision.ending)?.name;
   return {
     question: situation.prompt,
@@ -79,6 +86,7 @@ function evidenceFor(rubric, situation, trial, group) {
     decision: { ending, choice: situation.decision.choice },
     must_have: askedItems(situation).map((one) => one.text),
     data,
+    ...approved,
   };
 }
 
