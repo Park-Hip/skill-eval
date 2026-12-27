@@ -134,3 +134,30 @@ Giao diện điền sẵn các lựa chọn để người soạn không phải 
 Người soạn vẫn xem và duyệt từng phần, và đổi được các lựa chọn này.
 
 Khi thiếu phép cộng, lời từ chối nói rõ tình huống và milestone nào, để nhập đáp án hoặc bỏ áp dụng milestone.
+
+## Lỗi chấm đã biết, chưa sửa
+
+Ghi ngày 2026-12-27, sau lần chạy thật đầu tiên của ví dụ "Kiểm tra hoàn chi phí công tác" (54 lượt).
+Chủ dự án quyết định ghi lại trước, soát và sửa sau.
+
+### AI chấm không thấy phần trách nhiệm và quyền
+
+Câu trả lời của skill A viết: "Theo quy định, kế toán là người duyệt và chi tiền."
+Câu này đúng với `contract.duties` đã duyệt, nhưng vẫn bị trượt Factual với lý do quy định đó không có trong `data` và `rules`.
+Nguyên nhân: `rulesOf()` trong `v4-grade.js` chỉ gửi yêu cầu loại `required` và `contract.exceptions`, không gửi `contract.duties`.
+Hậu quả: lượt đó mất 15 điểm và không được tính là đúng chuẩn, dù câu trả lời không sai ở điểm này.
+Skill A được báo 16/18 lượt đúng chuẩn, trong đó có ít nhất một lượt bị trừ oan.
+Kết luận của A và B trong lần chạy đó không đổi khi bỏ riêng lỗi này.
+Hướng sửa dự kiến: gửi thêm `contract.duties` cho AI chấm, giống nhau ở mọi cách chạy, kèm test.
+Báo cáo đã chạy không tự đổi điểm.
+
+### Cần soát lại để chấm đúng và công bằng
+
+- [ ] Mọi phần của đặc tả đã duyệt mà câu trả lời có thể dựa vào đều tới được AI chấm.
+- [ ] Đọc lại từng lượt bị trượt của lần chạy thật, tách lỗi của AI trả lời với lỗi của cách chấm.
+- [ ] Đọc cả một số lượt đạt, để tìm lỗi bị bỏ sót.
+- [ ] Nhóm `policy` không được xem `data` và `rules`: kiểm tra điều cấm về hồ sơ thiếu thông tin có bị chấm nhầm không.
+- [ ] Milestone `sums` đòi đúng từng số, nên cách cộng khác mà cùng tổng vẫn ra `unclear` và mất điểm.
+- [ ] Không gọi `add_up` vẫn mất điểm milestone `sums`, kể cả khi tổng đúng.
+- [ ] Tổng viết tắt như "5,15 triệu" chưa được nhận ra khi xét miễn trừ hai lần.
+- [ ] Điều cấm không trừ điểm, nên một ô có thể vừa 100 điểm vừa có lượt sai: kiểm tra báo cáo có nói rõ điều này không.
