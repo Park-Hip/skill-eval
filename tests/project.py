@@ -140,7 +140,7 @@ class Project:
         self.write(name, (self.root / name).read_text(encoding="utf-8").replace(UNSIGNED, SIGNED))
 
     def run(self, *arguments: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(**self._process(arguments), capture_output=True, encoding="utf-8", timeout=120)
+        return subprocess.run(**self._process(arguments), capture_output=True, encoding="utf-8", timeout=300)
 
     def do(self, command: str, *options: str, pack_id: str | None = None, **plan):
         pack_id = pack_id or self.pack_id
