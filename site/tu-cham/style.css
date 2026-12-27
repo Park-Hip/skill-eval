@@ -338,6 +338,10 @@
   margin-top: 48px;
 }
 
+.part > h2 + .empty {
+  margin-top: 16px;
+}
+
 .part > h2 {
   font-size: 20px;
 }

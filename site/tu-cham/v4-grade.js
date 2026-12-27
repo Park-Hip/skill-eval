@@ -1,9 +1,9 @@
 import { askJson, halts } from "./ask.js";
 import { gradedText, runCheck } from "./grade.js";
 import { appliesTo, isBlank } from "./score.js";
-import { ANSWER_QUESTIONS } from "./v4-project.js";
+import { ANSWER_QUESTIONS, decidesFigure } from "./v4-project.js";
 import { CODE_MILESTONES } from "./v4-checks.js";
-import { ANSWER_TEXTS, banQuestion, groupPrompt, milestoneQuestion } from "./v4-prompts.js";
+import { answerQuestion, banQuestion, groupPrompt, milestoneQuestion } from "./v4-prompts.js";
 
 export const GROUPED_GRADING = false;
 export const GROUP_NAMES = Object.freeze(["policy", "answer", "process"]);
@@ -47,11 +47,16 @@ const appliedMilestones = (rubric, situation) =>
 const codeItems = (situation) => situation.must_have.filter((one) => one.check);
 const askedItems = (situation) => situation.must_have.filter((one) => !one.check);
 
+export function rulesOf({ contract }) {
+  const required = (contract?.requirements ?? []).filter((one) => one.kind === "required").map((one) => one.text);
+  return [...required, contract?.exceptions].map((one) => String(one ?? "").trim()).filter(Boolean);
+}
+
 export function questionsFor(rubric, situation) {
-  const answer = ANSWER_QUESTIONS.map((one) => one.id)
-    .filter((id) => id !== "actionable" || rubric.actionable)
-    .filter((id) => id !== "complete" || askedItems(situation).length)
-    .map((id) => ({ id, text: `${ANSWER_QUESTIONS.find((one) => one.id === id).name}: ${ANSWER_TEXTS[id]}` }));
+  const figure = decidesFigure(situation.decision);
+  const answer = ANSWER_QUESTIONS.filter(({ id }) => id !== "actionable" || rubric.actionable)
+    .filter(({ id }) => id !== "complete" || askedItems(situation).length)
+    .map((one) => answerQuestion(one, figure));
   return {
     policy: rubric.forbidden.map(banQuestion),
     answer,
@@ -71,7 +76,9 @@ function evidenceFor(rubric, situation, trial, group) {
   const trace = Array.isArray(trial.trace) ? { trace: tracedOnly(trial.trace, situation.files ?? []) } : {};
   const data = (situation.files ?? []).map(({ path, text }) => ({ path, text }));
   if (group === "policy") return { answer, ...trace };
-  if (group === "process") return { ...trace, answer, data };
+  const rules = rulesOf(rubric);
+  const approved = rules.length ? { rules } : {};
+  if (group === "process") return { ...trace, answer, data, ...approved };
   const ending = rubric.endings.find((one) => one.id === situation.decision.ending)?.name;
   return {
     question: situation.prompt,
@@ -79,6 +86,7 @@ function evidenceFor(rubric, situation, trial, group) {
     decision: { ending, choice: situation.decision.choice },
     must_have: askedItems(situation).map((one) => one.text),
     data,
+    ...approved,
   };
 }
 
@@ -199,7 +207,10 @@ export async function gradeGroups(rubric, situation, trial, { grouped = GROUPED_
 
   const ask = async (group, questions) => {
     const evidence = evidenceFor(rubric, situation, trial, group);
-    const { prompt, schema, accept } = groupPrompt(group, questions, evidence, { sumsCharged: sumsCharged() });
+    const { prompt, schema, accept } = groupPrompt(group, questions, evidence, {
+      sumsCharged: sumsCharged(),
+      figure: decidesFigure(situation.decision),
+    });
     let marks;
     try {
       const output = await askJson(prompt, schema, { accept, signal, retryInvalid: true });

@@ -1,4 +1,4 @@
-import { anchored } from "./v4-project.js";
+import { anchored, decidesFigure } from "./v4-project.js";
 
 const found = (mark, said) => ({ mark, said, quote: null });
 const PAGED = "open_file";
@@ -88,6 +88,16 @@ export function sumsCheck(trial, situation) {
     results.find((one) => one.mark === "unclear") ??
     found("pass", `Đã cộng đúng các số của ${situation.sums.map((sum) => `"${sum.name}"`).join(", ")}.`)
   );
+}
+
+const digitsOf = (value) => String(value).replace(/\D/g, "");
+
+export function wrongTotalStated(trial, situation) {
+  if (!decidesFigure(situation.decision) || !Array.isArray(trial.trace) || !situation.sums?.length) return false;
+  const right = situation.sums.map((sum) => digitsOf(sum.items.reduce((all, item) => all + item.value, 0)));
+  const text = [trial.answer, ...(trial.files ?? []).map((file) => file.text)].join("\n");
+  const stated = new Set((text.match(/\d[\d.,]*/g) ?? []).map(digitsOf));
+  return recordedSums(trial.trace).some(({ total }) => !right.includes(digitsOf(total)) && stated.has(digitsOf(total)));
 }
 
 export const CODE_MILESTONES = { opened_all: openedAll, sums: sumsCheck };

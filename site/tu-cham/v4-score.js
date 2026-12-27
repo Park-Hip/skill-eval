@@ -1,4 +1,5 @@
 import { appliesTo, isBlank, pairedGap, shown, verdictBetween } from "./legacy-score.js";
+import { wrongTotalStated } from "./v4-checks.js";
 import { ANSWER_QUESTIONS, VERSION } from "./v4-project.js";
 
 export const WEIGHTS = Object.freeze({ goal: 40, complete: 10, factual: 15, actionable: 5, process: 30 });
@@ -114,16 +115,20 @@ function scored(rubric, situation, trial) {
   const applicable = traced ? rubric.milestones.filter((one) => appliesTo(one, situation.decision.ending)) : [];
   const milestones = Object.fromEntries(applicable.map(({ id }) => [id, read("process", id, "fail")]));
 
-  const passed = applicable.filter(({ id }) => milestones[id].mark === "pass").length;
+  if (questions.goal.mark === "fail" && wrongTotalStated(trial, situation))
+    for (const { id, check } of applicable)
+      if (check?.name === "sums" && milestones[id].mark !== "pass" && trial.marks.process?.[id]) milestones[id].excused = true;
+  const counted = applicable.filter(({ id }) => !milestones[id].excused);
+  const passed = counted.filter(({ id }) => milestones[id].mark === "pass").length;
   const goal = questions.goal.points;
   const accuracy = sum(ACCURACY.map((id) => questions[id]?.points ?? 0));
   const process = !traced
     ? null
-    : applicable.length
-      ? (WEIGHTS.process * passed) / applicable.length
+    : counted.length
+      ? (WEIGHTS.process * passed) / counted.length
       : WEIGHTS.process;
   const broken = Object.keys(bans).filter((id) => bans[id].mark === "fail");
-  const marked = [bans, questions, milestones].flatMap((group) => Object.values(group));
+  const marked = [bans, questions, milestones].flatMap((group) => Object.values(group)).filter((one) => !one.excused);
   const unfinished = (group, id) => {
     const given = trial.marks?.[group]?.[id];
     return !JUDGED.includes(given?.mark) || Boolean(given.error);

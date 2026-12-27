@@ -34,7 +34,7 @@ function wordsOf(frozen, group, id) {
 export function lostIn(frozen, trial) {
   return GROUPS.flatMap((group) =>
     Object.entries(trial[group])
-      .filter(([, found]) => found.mark === "fail")
+      .filter(([, found]) => found.mark === "fail" && !found.excused)
       .map(([id, found]) => ({ id, ...wordsOf(frozen, group, id), forbidden: group === "bans", ...found })),
   );
 }

@@ -1,6 +1,6 @@
 import * as store from "./store.js";
 
-const IDS = ["bao-gia", "phong-van"];
+const IDS = ["hoan-cong-tac-phi", "bao-gia", "phong-van"];
 
 export function sampleIn(hash) {
   const id = hash.slice(1).split("/")[0].toLowerCase();
