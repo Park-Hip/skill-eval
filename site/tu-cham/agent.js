@@ -4,6 +4,10 @@ import { isLegacyRun } from "./project.js";
 const FILE_LIMITS = { count: 20, size: 100_000 };
 
 const ROLE = "Bạn là trợ lý. Hãy làm việc người dùng nhờ dưới đây.";
+const RESULT_BYTES = 30_000;
+const PARTS_SAID =
+  "Nội dung dài được chia thành nhiều phần: khi kết quả có parts, gọi lại với part từ 2 đến parts để đọc đủ, có thể gọi nhiều phần cùng lúc.";
+
 const TRACED_TOOLS = "Bạn có công cụ để mở tệp dữ liệu (open_file), cộng số (add_up) và ghi một ghi chú ngắn (note).";
 
 const shape = (properties, required = Object.keys(properties)) => ({
@@ -32,6 +36,10 @@ const ADDENDS = shape({
     ),
   },
 });
+
+const PART = { type: "integer", description: "Số thứ tự phần cần đọc, bắt đầu từ 1. Bỏ trống thì đọc phần 1." };
+const OPENING = shape({ path: text(), part: PART }, ["path"]);
+const SKILL_OPENING = shape({ part: PART }, []);
 
 const NOTE = shape({
   item: text("Mục được ghi chú."),
@@ -82,6 +90,65 @@ function writeFile(files, input) {
   return { saved: path };
 }
 
+const weight = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+function partsOf(content, files) {
+  const whole = files ? { content, files } : { content };
+  if (weight(whole) <= RESULT_BYTES) return [whole];
+  const empty = () => ({ content: "", ...(files ? { files: [] } : {}) });
+  const frame = weight({ ...empty(), part: 1_000_000, parts: 1_000_000 });
+  const pages = [empty()];
+  let used = frame;
+  const place = (cost) => {
+    if (used + cost > RESULT_BYTES) {
+      pages.push(empty());
+      used = frame;
+    }
+    used += cost;
+    return pages.at(-1);
+  };
+  for (const character of content) place(weight(character) - 2).content += character;
+  for (const path of files ?? []) place(weight(path) + 1).files.push(path);
+  return pages.map((page, index) => ({ ...page, part: index + 1, parts: pages.length }));
+}
+
+function partOf(pages, part = 1) {
+  if (Number.isInteger(part) && part >= 1 && part <= pages.length) return pages[part - 1];
+  return { error: `Không có phần này. part phải là số nguyên từ 1 đến ${pages.length}.`, parts: pages.length };
+}
+
+function missingFile(files) {
+  const listed = { error: "Không có tệp này.", files };
+  return weight(listed) <= RESULT_BYTES ? listed : { error: listed.error };
+}
+
+function pagedSkillTools(skill, record) {
+  const files = skill.files ?? [];
+  const paths = files.map((file) => file.path);
+  const opening = (pages, part) => {
+    const found = partOf(pages, part);
+    if (!found.error) record.opened = true;
+    return found;
+  };
+  const open = {
+    name: "open_skill",
+    description: `Đọc nội dung của skill ${skill.name}. ${PARTS_SAID}`,
+    inputSchema: SKILL_OPENING,
+    execute: (input) => opening(partsOf(skill.body, paths), input?.part),
+  };
+  if (!files.length) return [open];
+  const read = {
+    name: "read_skill_file",
+    description: `Đọc một tệp đi kèm skill ${skill.name}. ${PARTS_SAID}`,
+    inputSchema: OPENING,
+    execute: (input) => {
+      const file = files.find((one) => one.path === input?.path);
+      return file ? opening(partsOf(file.text), input.part) : missingFile(paths);
+    },
+  };
+  return [open, read];
+}
+
 function skillTools(skill, record) {
   const files = skill.files ?? [];
   const paths = files.map((file) => file.path);
@@ -120,21 +187,41 @@ function fileOpener(situation) {
   const paths = situation.files.map((file) => file.path);
   return {
     name: "open_file",
-    description: "Mở một tệp dữ liệu đi kèm công việc và đọc nội dung của tệp.",
-    inputSchema: texts("path"),
+    description: `Mở một tệp dữ liệu đi kèm công việc và đọc nội dung của tệp. ${PARTS_SAID}`,
+    inputSchema: OPENING,
     execute: (input) => {
       const file = situation.files.find((one) => one.path === input?.path);
-      return file ? { content: file.text } : { error: "Không có tệp này.", files: paths };
+      return file ? partOf(partsOf(file.text), input.part) : missingFile(paths);
     },
   };
 }
 
 const filled = (value) => typeof value === "string" && value.trim() !== "";
 
-const decimals = (value) => {
-  const [digits, exponent = "0"] = String(value).split("e");
-  return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent));
-};
+function decimal(value) {
+  const [, whole, fraction = "", exponent = "0"] = /^(-?\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value));
+  return { digits: BigInt(whole + fraction), places: fraction.length - Number(exponent) };
+}
+
+function written(digits, places) {
+  const sign = digits < 0n ? "-" : "";
+  const all = String(digits < 0n ? -digits : digits).padStart(places + 1, "0");
+  const whole = all.slice(0, all.length - places);
+  const fraction = all.slice(all.length - places).replace(/0+$/, "");
+  return `${sign}${whole}${fraction ? `.${fraction}` : ""}`;
+}
+
+function exactSum(values) {
+  const terms = values.map(decimal);
+  const places = Math.max(0, ...terms.map((one) => one.places));
+  const digits = terms.reduce((sum, one) => sum + one.digits * 10n ** BigInt(places - one.places), 0n);
+  return written(digits, places);
+}
+
+function asNumber(exact) {
+  const near = Number(exact);
+  return Number.isFinite(near) && exactSum([near]) === exact ? near : exact;
+}
 
 function addUp(input) {
   const items = input?.items;
@@ -144,10 +231,7 @@ function addUp(input) {
     (one) => !filled(one?.name) || !Number.isFinite(one.value) || (one.source !== undefined && typeof one.source !== "string"),
   );
   if (wrong >= 0) return { error: `Mục thứ ${wrong + 1} phải có name là chữ, value là số và source (nếu ghi) là chữ.` };
-  const sum = items.reduce((total, one) => total + one.value, 0);
-  if (!Number.isFinite(sum)) return { error: "Tổng quá lớn, không tính được." };
-  const places = Math.min(100, Math.max(...items.map((one) => decimals(one.value))));
-  return { total: Number(sum.toFixed(places)) };
+  return { total: asNumber(exactSum(items.map((one) => one.value))) };
 }
 
 const ADDER = { name: "add_up", description: "Cộng các số và trả về tổng.", inputSchema: ADDENDS, execute: addUp };
@@ -167,10 +251,11 @@ const copied = (value) => (value === undefined ? null : structuredClone(value));
 const traceInto = (trace) => (tool) => ({
   ...tool,
   execute: (input) => {
-    const entry = { n: trace.length + 1, tool: tool.name, input: copied(input), output: null, ms: 0 };
+    const entry = { n: trace.length + 1, tool: tool.name, input: null, output: null, ms: 0 };
     trace.push(entry);
     const began = performance.now();
     try {
+      entry.input = copied(input);
       const output = tool.execute(input);
       entry.output = copied(output);
       return output;
@@ -193,7 +278,7 @@ export async function answerTrial(project, situation, way, { signal } = {}) {
     const own = { opened: skill ? false : null, files: new Map(), trace: [], started: performance.now() };
     record = own;
     calls++;
-    const reading = skill ? skillTools(skill, own) : [];
+    const reading = skill ? (traced ? pagedSkillTools : skillTools)(skill, own) : [];
     const writing = project.makes_files ? [writer(own)] : [];
     if (!traced) return [...reading, ...writing];
     return [fileOpener(situation), ADDER, NOTER, ...writing, ...reading].map(traceInto(own.trace));
