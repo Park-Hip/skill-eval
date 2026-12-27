@@ -1,8 +1,9 @@
 import { answerTrial } from "./agent.js";
-import { availability, halts } from "./ask.js";
+import { ASKING_MODEL, availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
-import { approvedAll, lock } from "./project.js";
+import { approvedAll, isLegacyEditing, isLegacyRun, legacySnapshot, lock, missingSums, runnableV4, storedProject, unfoundFigure } from "./project.js";
 import * as store from "./store.js";
+import { GROUPED_GRADING, gradeGroups, gradingCalls, missingMarks } from "./v4-grade.js";
 
 const REPEATS = 3;
 const WORKERS = 2;
@@ -14,13 +15,15 @@ const WAYS = { full: (project) => waysOf(project), fix: () => ["a", "b"] };
 
 const BUSY_HERE = "Bài chấm này đang có một lần chạy. Chờ xong hoặc dừng nó đã.";
 export const BUSY_ELSEWHERE = "Bài chấm này đang chạy ở một tab khác. Theo dõi hoặc dừng ở tab đó.";
-export const NO_CLAUDE = "Trang này chưa gọi được AI. Hãy mở trang trên claude.ai.";
+export const NO_CLAUDE = "Trang này chưa gọi được AI. Hãy làm theo hướng dẫn ở đầu trang.";
 export const NO_TOOLS =
   "Nơi bạn đang mở trang chưa cho AI gọi công cụ, nên trang không biết skill có được mở hay không. Hãy mở trang trên claude.ai.";
 
 export const NOT_APPROVED = "Duyệt đủ đặc tả, milestone và tình huống rồi mới chạy được.";
+export const V4_NOT_READY = "Bài chấm còn thiếu chỗ để chấm. Xem lại bước 2 và bước 3 rồi duyệt lại.";
 
 const sessions = new Map();
+const claiming = new Map();
 const holding = new Set();
 const listeners = new Set();
 const lockName = (project) => `skill-eval-tu-cham/run/${project}`;
@@ -29,7 +32,15 @@ const no = (say) => ({ say });
 export const waysOf = (project) => [...project.skills.map((skill) => skill.id), "none"];
 export const isDone = (trial) => DONE.has(trial.state);
 const faulty = (one) => PASSING.has(one.error);
-export const faultsOf = (trials) => trials.filter((trial) => faulty(trial) || Object.values(trial.marks).some(faulty));
+const marksOf = (trial) => Object.values(trial.marks).flatMap((one) => ("mark" in one ? [one] : Object.values(one)));
+export const faultsOf = (trials) => trials.filter((trial) => faulty(trial) || marksOf(trial).some(faulty));
+
+const sound = (marks) =>
+  Object.fromEntries(
+    Object.entries(marks)
+      .filter(([, one]) => !faulty(one))
+      .map(([name, one]) => [name, "mark" in one ? one : sound(one)]),
+  );
 export const sameModel = (applied, wanted) => applied === wanted || applied.startsWith(`${wanted}-`);
 
 export function plan(situations, ways, repeats) {
@@ -57,10 +68,13 @@ function chosen(project, { kind = "full", ways, situations, repeats = REPEATS })
 }
 
 export function estimate(project, options = {}) {
-  const { ways, situations, repeats } = chosen(project, options);
+  const legacy = isLegacyEditing(project);
+  const rubric = legacy ? project : storedProject(project);
+  const { ways, situations, repeats } = chosen(rubric, options);
   const each = ways.length * repeats;
   const trials = situations.length * each;
-  const grading = situations.reduce((sum, one) => sum + criteriaFor(project, one).ai.length * each, 0);
+  const perTrial = (one) => (legacy ? criteriaFor(rubric, one).ai.length : gradingCalls(rubric, one));
+  const grading = situations.reduce((sum, one) => sum + perTrial(one) * each, 0);
   return { situations: situations.length, ways: ways.length, repeats, trials, grading, calls: trials + grading };
 }
 
@@ -125,6 +139,18 @@ export async function latestRun(project, kind = "full") {
   return run ? readProgress(run.id) : null;
 }
 
+export function notReady(project) {
+  const lacking = missingSums(project);
+  if (lacking) {
+    const { milestone, situation } = lacking;
+    return `${V4_NOT_READY} Tình huống "${situation.title}" chưa có phép cộng nào cho milestone "${milestone.name}". Nhập đáp án phép cộng, hoặc bỏ áp dụng milestone này cho tình huống đó.`;
+  }
+  const unfound = unfoundFigure(project);
+  if (!unfound) return V4_NOT_READY;
+  const { milestone, situation, sum, item } = unfound;
+  return `${V4_NOT_READY} Tình huống "${situation.title}", milestone "${milestone.name}": không tìm thấy số "${item.name}" (${item.value}) của phép cộng "${sum.name}" trong file ${item.path}. Sửa câu trích cho đúng với nội dung file.`;
+}
+
 async function ready() {
   const found = await availability();
   if (!found) throw no(NO_CLAUDE);
@@ -149,13 +175,18 @@ const blank = (run, one) => ({
 export async function startRun(project, options = {}) {
   const { kind, ways, situations, repeats } = chosen(project, options);
   if (!approvedAll(project)) throw no(NOT_APPROVED);
-  const frozen = structuredClone(project);
+  let frozen = legacySnapshot(project);
+  if (!frozen) {
+    const canonical = storedProject(project);
+    if (!runnableV4(canonical)) throw no(notReady(canonical));
+    frozen = structuredClone(canonical);
+  }
   if (options.skills) frozen.skills = options.skills.map((skill, index) => ({ ...structuredClone(skill), id: "ab"[index] }));
   if (!situations.length) throw no("Chưa có tình huống nào để chạy.");
   if (ways.some((way) => way !== "none" && !frozen.skills.some((skill) => skill.id === way)))
     throw no("Chưa đưa lên đủ skill để chạy.");
   await ready();
-  if (await activity(project.id)) throw no(BUSY_HERE);
+  if (claiming.has(project.id) || (await activity(project.id))) throw no(BUSY_HERE);
   const run = await store.createRun({
     project: project.id,
     kind,
@@ -165,6 +196,8 @@ export async function startRun(project, options = {}) {
     situations: situations.map((one) => one.id),
     stopped: null,
     elapsed: 0,
+    grader: ASKING_MODEL,
+    ...(isLegacyRun({ frozen }) ? {} : { grouped: GROUPED_GRADING }),
   });
   const trials = plan(run.situations, ways, repeats).map((one) => blank(run.id, one));
   await Promise.all(trials.map(store.writeTrial));
@@ -180,15 +213,19 @@ async function drive(run, trials, signal, say, again) {
   let failures = 0;
 
   const report = () => say?.(`Đang chạy: xong ${trials.filter(isDone).length}/${trials.length} lượt`);
+  const lost = () => {
+    session.deleted = true;
+    reason = "deleted";
+  };
   const keep = async (trial) => {
     if (signal.aborted) return;
-    await store.writeTrial(trial);
-    tell(run, trials);
+    if (await store.keepTrial(trial)) tell(run, trials);
+    else lost();
   };
   const keepRun = async () => {
     if (signal.aborted) return;
     run.elapsed = session.base + Date.now() - session.since;
-    await store.updateRun(run);
+    if (!(await store.keepRun(run))) lost();
   };
   const finished = async (trial) => {
     await keep(trial);
@@ -222,7 +259,25 @@ async function drive(run, trials, signal, say, again) {
     await keep(trial);
   }
 
+  async function markGroups(trial, situation) {
+    const { stopped } = await gradeGroups(frozen, situation, trial, {
+      grouped: run.grouped,
+      signal,
+      keep: () => keep(trial),
+    });
+    if (stopped && stopped !== "cancelled") reason ??= stopped;
+    if (signal.aborted || missingMarks(frozen, situation, trial).length) return;
+    await graded(trial);
+  }
+
+  async function graded(trial) {
+    trial.state = "graded";
+    failures = 0;
+    await finished(trial);
+  }
+
   async function mark(trial, situation) {
+    if (!isLegacyRun(run)) return markGroups(trial, situation);
     const wanted = criteriaFor(frozen, situation).all.filter((one) => !trial.marks[one.id]);
     await Promise.all(
       wanted.map(async ({ id }) => {
@@ -234,17 +289,17 @@ async function drive(run, trials, signal, say, again) {
       }),
     );
     if (signal.aborted || !criteriaFor(frozen, situation).all.every((one) => trial.marks[one.id])) return;
-    trial.state = "graded";
-    failures = 0;
-    await finished(trial);
+    await graded(trial);
   }
 
   const redone = run.stopped === "failures" ? trials.filter((one) => one.state === "failed") : again ? faultsOf(trials) : [];
   for (const trial of redone) {
-    if (trial.state === "failed") Object.assign(trial, blank(run.id, trial));
-    else {
+    if (trial.state === "failed") {
+      Object.assign(trial, blank(run.id, trial));
+      delete trial.trace;
+    } else {
       trial.state = "answered";
-      trial.marks = Object.fromEntries(Object.entries(trial.marks).filter(([, one]) => !faulty(one)));
+      trial.marks = sound(trial.marks);
     }
     await keep(trial);
   }
@@ -252,6 +307,7 @@ async function drive(run, trials, signal, say, again) {
   run.stopped = null;
   delete run.stopped_model;
   await keepRun();
+  if (session.deleted) return;
   tell(run, trials);
   report();
 
@@ -262,31 +318,36 @@ async function drive(run, trials, signal, say, again) {
       const trial = queue[next++];
       const situation = frozen.situations.find((one) => one.id === trial.situation);
       if (trial.state === "waiting") await answer(trial, situation);
-      if (trial.state === "answered" && !signal.aborted) await mark(trial, situation);
+      if (trial.state === "answered" && !signal.aborted && !session.deleted) await mark(trial, situation);
     }
   };
   await Promise.all(Array.from({ length: WORKERS }, worker));
-  if (signal.aborted) return;
+  if (signal.aborted || session.deleted) return;
   if (reason) run.stopped = reason;
   else run.finished_at = new Date().toISOString();
   await keepRun();
 }
 
 export async function continueRun(id, { signal = new AbortController().signal, say, again = false } = {}) {
-  await ready();
   const found = await store.readRun(id);
+  if (!found) return { run: null, trials: [], stopped: "deleted" };
+  if (!isLegacyRun(found) && !runnableV4(found.frozen)) throw no(V4_NOT_READY);
+  await ready();
   const { project } = found;
-  if (sessions.has(project)) throw no(BUSY_HERE);
+  if (sessions.has(project) || claiming.has(project)) throw no(BUSY_HERE);
   const session = { run: id, base: 0, since: Date.now() };
-  sessions.set(project, session);
+  claiming.set(project, session);
   let last = null;
   const leave = () => {
+    if (claiming.get(project) === session) claiming.delete(project);
     if (sessions.get(project) !== session) return;
     sessions.delete(project);
     if (last) tell(last.run, last.trials);
   };
   const work = async () => {
+    sessions.set(project, session);
     last = await readProgress(id);
+    if (!last) return;
     const { run, trials } = last;
     session.base = run.elapsed ?? 0;
     session.since = Date.now();
@@ -296,7 +357,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
         "abort",
         () => {
           run.elapsed = session.base + Date.now() - session.since;
-          store.updateRun(run);
+          store.keepRun(run);
           leave();
           resolve();
         },
@@ -304,6 +365,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
       );
     });
     await Promise.race([drive(run, trials, signal, say, again), stopped]);
+    if (session.deleted) last = null;
   };
   try {
     await alone(project, work);
@@ -311,6 +373,7 @@ export async function continueRun(id, { signal = new AbortController().signal, s
     leave();
     if (!sessions.has(project)) holding.delete(project);
   }
+  if (!last) return { run: null, trials: [], stopped: "deleted" };
   const { run, trials } = last;
   return { run, trials, stopped: signal.aborted ? "cancelled" : run.stopped };
 }

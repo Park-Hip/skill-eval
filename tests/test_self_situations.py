@@ -60,7 +60,7 @@ def stored(page):
     return page.evaluate(
         """async () => {
           const store = await import(new URL("tu-cham/store.js", document.baseURI));
-          return (await store.listProjects())[0];
+          return (await store.listEditableProjects())[0];
         }"""
     )
 
@@ -107,8 +107,9 @@ def test_two_real_requests_become_six_approved_situations(mentor):
     expect(page.locator("[data-situation]")).to_have_count(6)
     expect(page.locator(".situations-real")).to_have_count(2)
     expect(page.locator("#situations-requests")).not_to_have_attribute("open", "")
-    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 6 tình huống")
-    expect(approve(page)).to_be_disabled()
+    expect(page.locator(".bar-note")).to_have_count(0)
+    expect(approve(page)).to_be_enabled()
+    expect(page.locator(".situations-unread")).to_have_count(6)
 
     project = stored(page)
     situations = project["situations"]
@@ -124,9 +125,9 @@ def test_two_real_requests_become_six_approved_situations(mentor):
 
     for number in range(1, 6):
         unfold(page, f"S{number}")
-    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 1 tình huống")
+    expect(page.locator(".situations-unread")).to_have_count(1)
     page.reload()
-    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 1 tình huống")
+    expect(page.locator(".situations-unread")).to_have_count(1)
     unfold(page, "S6")
     approve(page).click()
     expect(page.locator(".bar-done")).to_contain_text("Đã duyệt ngày")
@@ -224,7 +225,8 @@ def test_redrafting_one_keeps_the_others_and_asks_to_read_it_again(mentor):
     expect(card(page, "S3").locator("summary b")).to_have_text("Bản mới")
     expect(card(page, "S3")).not_to_have_attribute("open", "")
     expect(card(page, "S3").locator(".situations-state")).to_have_text("Chưa mở")
-    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: mở xem thêm 1 tình huống")
+    expect(approve(page)).to_be_enabled()
+    assert "S3" not in stored(page)["seen"]
     after = stored(page)
     assert [one for one in after["situations"] if one["id"] != "S3"] == [
         one for one in before if one["id"] != "S3"

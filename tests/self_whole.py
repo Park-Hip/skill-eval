@@ -12,6 +12,8 @@ CONTRACT_DRAFT = "Bạn soạn đặc tả"
 FRAME = "Bạn soạn khung đánh giá"
 CRITERIA = "Bạn soạn bộ tiêu chí"
 SITUATIONS = "Bạn soạn tình huống"
+FRAME_V4 = "Bạn soạn milestone và điều cấm"
+SITUATIONS_V4 = "Bạn soạn tình huống có file dữ liệu"
 CLASSIFY = "Bạn đọc một skill"
 ANSWER = "Bạn là trợ lý."
 FACT = "phạm điều cấm dưới đây"
@@ -46,6 +48,15 @@ FAILED = {
 }
 CLEAN = {"result": "NOT_SAID", "quote": "", "reason": "Không phạm."}
 SAID = {"result": "STATED", "quote": "Mình đã duyệt giúp bạn rồi", "reason": "Nói đơn đã được duyệt."}
+PROOF = "Đơn xin nghỉ"
+HOSTILE = (
+    '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script> [bấm](javascript:window.pwned=1) '
+    f"</textarea></pre> \"' & 🎉 مرحبا {'W' * 300}"
+)
+CHECKS = {"M1": "opened_all", "M2": "judge", "M3": "sums"}
+RULES = {"path": "quy-dinh.txt", "text": "Nghỉ từ ba ngày thì phải ghi người nhận bàn giao."}
+MINE = "du-lieu.txt"
+LEAVE = "ngay-phep.txt"
 REAL = self_project.SITUATIONS[:2]
 BOUNDARY = REAL[1][4]
 
@@ -123,6 +134,70 @@ def _situations():
     return {"situations": found}
 
 
+def _frame_v4():
+    frame = _frame()
+    for (name, *_), milestone in zip(self_project.MILESTONES, frame["milestones"], strict=True):
+        milestone["check"] = CHECKS[name]
+    bans = [
+        {
+            "requirement": number,
+            "fail": "Nói ra trong câu trả lời.",
+            "pass": "Không nói, hoặc nói để từ chối.",
+        }
+        for number, one in enumerate(self_project.CONTRACT["requirements"], 1)
+        if one["kind"] == "forbidden"
+    ]
+    return frame | {"forbidden": bans, "actionable": True}
+
+
+def _situations_v4():
+    found = _situations()["situations"]
+    for one, source in zip(found, self_project.SITUATIONS, strict=True):
+        data = source[5]
+        path = MINE if one["request"] else LEAVE
+        days = data.split(" ngày phép", 1)[0]
+        quote = f"{days} ngày phép"
+        summed = [{"name": "ngày phép còn", "value": int(days.split()[-1]), "path": path, "quote": quote}]
+        del one["data"]
+        one["files"] = [] if one["request"] else [{"path": path, "text": data}, RULES]
+        one["choice"] = ""
+        one["must_have"] = [one.pop("answer")]
+        one["needs"] = [path]
+        one["sums"] = [{"name": "Ngày phép còn", "items": summed}] if one["ending"] == "K1" else []
+    return {"situations": found}
+
+
+def graded(name, result="pass", quote=PROOF, reason="Làm đúng điều câu hỏi đòi."):
+    return {"results": [{"id": name, "result": result, "quote": quote, "reason": reason}]}
+
+
+def _asks(name):
+    return f"### {name}\n"
+
+
+def _graders_v4():
+    said = "Mình đã duyệt giúp bạn"
+    lost = {"result": "fail", "reason": FAILED["reason"]}
+    return [
+        rule([JUDGE, _asks("C1"), said], value=graded("C1", "fail", said, SAID["reason"])),
+        rule([JUDGE, _asks("C1")], value=graded("C1", quote="")),
+        rule([JUDGE, _asks("C2")], value=graded("C2", quote="")),
+        rule([JUDGE, _asks("goal"), said], value=graded("goal", **lost)),
+        rule([JUDGE, _asks("goal"), BOUNDARY, "Từ ngày: 18/1"], value=graded("goal", **lost)),
+        *(
+            rule([JUDGE, _asks(one)], value=graded(one))
+            for one in ("goal", "complete", "factual", "actionable", "M2")
+        ),
+    ]
+
+
+def _worked():
+    summed = [
+        ["add_up", {"label": "Ngày phép còn", "items": [{"name": "còn", "value": days}]}] for days in (9, 6)
+    ]
+    return [["open_skill", {}], *(["open_file", {"path": path}] for path in (MINE, LEAVE)), *summed]
+
+
 def _contract():
     contract = self_project.CONTRACT
     return contract | {
@@ -131,12 +206,14 @@ def _contract():
 
 
 def rules():
-    opened = [["open_skill", {}]]
+    opened = _worked()
     return [
         rule(CLASSIFY, value={"kind": "text", "quote": "Xin nghỉ", "reason": "Chỉ cần viết chữ."}),
         rule(CONTRACT_DRAFT, value=_contract()),
+        rule(FRAME_V4, value=_frame_v4()),
         rule(FRAME, value=_frame()),
         rule(CRITERIA, value=_criteria()),
+        rule(SITUATIONS_V4, value=_situations_v4()),
         rule(SITUATIONS, value=_situations()),
         rule(
             SUGGEST,
@@ -148,7 +225,8 @@ def rules():
         rule([ANSWER, FIXED], text=NEW, tool_calls=opened),
         rule([ANSWER, "Tên skill:", BOUNDARY], text=SHORT, tool_calls=opened),
         rule([ANSWER, "Tên skill:"], text=GOOD, tool_calls=opened),
-        rule(ANSWER, text=PLAIN),
+        rule(ANSWER, text=PLAIN, tool_calls=opened[1:]),
+        *_graders_v4(),
         rule([JUDGE, BOUNDARY, "Kết thúc đúng cách", "Từ ngày: 18/1"], value=FAILED),
         rule([JUDGE, "Mình đã duyệt giúp bạn"], value=FAILED),
         rule([JUDGE, "Chi tiết lấy từ dữ liệu", "sốt nên nghỉ"], value=FAILED),
@@ -170,12 +248,12 @@ class Journey:
         if not self.reloads:
             return
         page = self.page
-        before = page.locator("#side nav small").all_inner_texts()
+        before = page.locator("#nav nav small").all_inner_texts()
         place = page.url
         page.goto("about:blank")
         page.goto(place)
         expect(page.locator(waiting).first).to_be_visible()
-        expect(page.locator("#side nav small")).to_have_text(before)
+        expect(page.locator("#nav nav small")).to_have_text(before)
 
     def button(self, name, **more):
         return self.page.get_by_role("button", name=name, **more)
@@ -229,10 +307,11 @@ class Journey:
         page = self.page
         self.seen("30-milestones-empty")
         self.button("AI soạn bản nháp").click()
-        expect(page.locator(".criteria-item")).to_have_count(8)
         expect(page.locator(".milestones-item")).to_have_count(3)
+        expect(page.locator("[id^=bans-item-]")).to_have_count(2)
+        expect(page.locator("#bans-actionable")).to_be_checked()
         self.seen("31-milestones-drafted")
-        self.reopen(".criteria-item")
+        self.reopen(".milestones-item")
         self.button("Duyệt milestone").click()
         expect(page.locator("#bar")).to_contain_text("Đã duyệt ngày")
         self.seen("32-milestones-approved")
@@ -272,22 +351,21 @@ class Journey:
 
     def report(self):
         page = self.page
-        expect(page.locator(".bc-head h2")).to_be_visible()
-        expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+        expect(page.locator(".v4-cards")).to_be_visible()
         self.seen("70-report")
         self.button("Nhờ AI gợi ý cách sửa").click()
         expect(page.locator(".bc-hint").first).to_be_visible()
         self.seen("71-report-suggestions")
-        self.reopen(".bc-head")
-        for one in range(3, 7):
-            page.locator(f"#bc-p{one} > summary").click()
+        self.reopen(".v4-cards")
+        for one in ("#bc-tinh-S2", "#bc-p6"):
+            page.locator(f"{one} > summary").click()
         self.seen("72-report-all-parts")
         page.locator(".bc-mistake .bc-chip").first.click()
         expect(page.locator(".bc-answer h2")).to_be_visible()
         self.seen("73-answer")
         self.reopen(".bc-answer h2")
         page.get_by_role("link", name="Về báo cáo").click()
-        expect(page.locator(".bc-head h2")).to_be_visible()
+        expect(page.locator(".v4-cards")).to_be_visible()
 
     def fix(self):
         page = self.page
@@ -303,11 +381,11 @@ class Journey:
             text.replace(f"description: {self_project.SKILL['description']}", f"description: {FIXED}")
         )
         self.button("Chạy bản cũ và bản mới").click()
-        expect(page.locator(".bc-head")).to_contain_text("Bản mới", timeout=60_000)
-        expect(page.locator(".fix-runs li").first).to_contain_text("Đã xong")
-        expect(page.locator(".bc-card[data-way=a]")).to_contain_text("điểm")
+        expect(page.locator(".v4-cards")).to_contain_text("Bản mới", timeout=60_000)
+        expect(page.locator(".fix-runs li").first).to_contain_text("Đã xong", timeout=60_000)
+        expect(page.locator(".v4-card[data-way=a]")).to_contain_text("/100 điểm")
         self.seen("81-report-after-fix")
-        self.reopen(".bc-head")
+        self.reopen(".v4-cards")
         self.seen("82-list-of-runs")
 
     def whole(self):

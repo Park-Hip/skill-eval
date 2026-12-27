@@ -1,6 +1,7 @@
 import { object, oneOf, text } from "../schema.js";
 
-export const UNKNOWN = "Chưa rõ, mentor điền";
+export const UNKNOWN = "Chưa rõ, cần bổ sung";
+export const OLD_UNKNOWNS = ["Chưa rõ, mentor điền"];
 export const KINDS = ["forbidden", "required", "flexible"];
 
 export function contractPrompt({ job, good, mistakes, never }) {

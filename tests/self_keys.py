@@ -77,9 +77,11 @@ class Keys:
         self.click("Duyệt đặc tả", bar.get_by_text("Đã duyệt ngày"))
         self.onward()
 
-        self.click("AI soạn bản nháp", page.locator(".criteria-item").nth(7))
-        self.press(page.locator(".criteria-item summary").first)
-        self.kept("opening a criterion")
+        self.click("AI soạn bản nháp", page.locator(".milestones-item").nth(2))
+        self.press(page.locator(".milestones-item summary").first)
+        self.kept("opening a milestone")
+        self.press(page.locator("#bans-item-C1 summary"))
+        self.kept("opening a ban")
         self.click("Duyệt milestone", bar.get_by_text("Đã duyệt ngày"))
         self.onward()
 
@@ -96,19 +98,19 @@ class Keys:
 
         self.click("Chạy thật", page.locator(".run-done"))
         self.press(page.get_by_role("link", name="Đọc kết luận ở bước 5"))
-        expect(page.locator(".bc-head")).to_be_visible()
+        expect(page.locator(".v4-cards")).to_be_visible()
         self.kept("opening the report")
 
-        self.press(page.locator("#bc-p3 > summary"))
+        self.press(page.locator("#bc-tinh-S2 > summary"))
         self.kept("opening a part")
         self.press(page.locator(".bc-mistake .bc-chip").first)
         expect(page.locator(".bc-answer h2")).to_be_visible()
         self.kept("opening an answer")
         self.press(page.get_by_role("link", name="Về báo cáo"))
-        expect(page.locator(".bc-head")).to_be_visible()
+        expect(page.locator(".v4-cards")).to_be_visible()
 
         self.click("Sửa rồi chạy lại", page.locator("#fix-text"))
         self.to(page.locator("#fix-text"))
         page.keyboard.press("Control+End")
         page.keyboard.insert_text("\nHỏi người nhận bàn giao trước.")
-        self.click("Chạy bản cũ và bản mới", page.locator(".bc-head", has_text="Bản mới"))
+        self.click("Chạy bản cũ và bản mới", page.locator(".v4-cards", has_text="Bản mới"))

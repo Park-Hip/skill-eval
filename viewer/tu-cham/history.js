@@ -1,4 +1,5 @@
 import { reportHref } from "./answer.js";
+import { sameScoring } from "./project.js";
 
 const CONTEXT = 3;
 const EDITS = 2000;
@@ -16,7 +17,7 @@ const numberOf = (runs, run) => fixesOf(runs, lineOf(run), run.frozen.fix?.skill
 export function versionsOf(runs, full, slot) {
   const fixed = fixesOf(runs, full.id, slot)
     .map((run, index) => ({ id: run.id, run, way: "b", number: index + 1 }))
-    .filter((one) => one.run.finished_at);
+    .filter((one) => one.run.finished_at && sameScoring(full, one.run));
   return [{ id: full.id, run: full, way: slot, number: 0 }, ...fixed];
 }
 
@@ -37,16 +38,15 @@ export const sameSkill = (one, other) => {
   return whole(one) === whole(other);
 };
 
-function changesOf(report) {
+function brokenBy(report) {
+  if (!report.criteria) return ({ broken }) => broken;
   const forbidden = new Set(report.criteria.filter((one) => one.kind === "forbidden").map((one) => one.id));
-  const broke = (trials) =>
-    new Set(
-      trials.flatMap((id) =>
-        Object.entries(report.trials[id].marks)
-          .filter(([criterion, found]) => forbidden.has(criterion) && found.mark === "fail")
-          .map(([criterion]) => criterion),
-      ),
-    );
+  return ({ marks }) => Object.keys(marks).filter((id) => forbidden.has(id) && marks[id].mark === "fail");
+}
+
+function changesOf(report) {
+  const bans = brokenBy(report);
+  const broke = (trials) => new Set(trials.flatMap((id) => bans(report.trials[id])));
   const scored = report.ways.a.complete && report.ways.b.complete;
   const found = { scored, worse: [], better: [], same: [], unknown: [] };
   for (const { id, ways } of report.situations) {
@@ -56,7 +56,8 @@ function changesOf(report) {
     let change = "unknown";
     if (fresh) change = "worse";
     else if (scored && a.score && b.score) {
-      const gap = b.score.shown - a.score.shown;
+      const gate = report.criteria ? 0 : a.broken - b.broken;
+      const gap = gate || b.score.shown - a.score.shown;
       change = gap < 0 ? "worse" : gap > 0 ? "better" : "same";
     }
     found[change].push(id);
@@ -75,7 +76,7 @@ export function fixWords(report) {
   const titles = worse.map((id) => report.situations.find((one) => one.id === id).title);
   return [
     scored ? `So từng tình huống: ${better.length} tốt lên, ${same.length} giữ nguyên, ${worse.length} xấu đi.` : null,
-    worse.length ? `Xấu đi: ${titles.join("; ")}. Xem ở đầu mục 3.` : null,
+    worse.length ? `Xấu đi: ${titles.join("; ")}. Xem ở phần Từng tình huống.` : null,
     `Bạn đã thấy lỗi ở ${count} tình huống này trước khi sửa. Điểm tăng cho biết lỗi cũ đã hết, chưa chứng minh skill tốt hơn ở tình huống mới.`,
   ]
     .filter(Boolean)
@@ -172,11 +173,9 @@ export function olderNote(runs, shown) {
 
 export function historyList(entries) {
   const item = (one) =>
-    `<li${one.shown ? ' aria-current="true"' : ""}><p class="fix-run-title"><b>${esc(one.title)}</b><span class="small soft">${when(one.run.started_at)}</span></p>
-      <p class="small">${esc(one.compared)}</p>
-      <p class="small soft">${esc(one.state)}${one.scores ? ` · ${esc(one.scores)}` : ""}</p>
-      ${one.conclusion ? `<p>${esc(one.conclusion)}</p>` : ""}
-      <p class="small">${one.shown ? "Đang xem ở trên" : `<a href="${reportHref({ run: one.run.id })}" aria-label="Mở báo cáo: ${esc(one.title)}, ${when(one.run.started_at)}">Mở báo cáo</a>`}</p></li>`;
+    `<li${one.shown ? ' aria-current="true"' : ""}><p><b>${esc(one.title)}</b><span>${when(one.run.started_at)}</span></p>
+      <div><p>${esc(one.conclusion)}</p><p class="hint">${esc(one.scores ? `${one.state}: ${one.scores}` : `${one.compared}. ${one.state}`)}.</p></div>
+      <p>${one.shown ? '<span class="soft">Đang xem</span>' : `<a href="${reportHref({ run: one.run.id })}" aria-label="Mở báo cáo: ${esc(one.title)}, ${when(one.run.started_at)}">Mở báo cáo</a>`}</p></li>`;
   const list = (some) => `<ul class="fix-runs">${some.map(item).join("")}</ul>`;
   const older = entries.slice(3);
   return `<section class="fix-history"><h2>Các lần chạy</h2>${list(entries.slice(0, 3))}${

@@ -4,15 +4,16 @@ import re
 import pytest
 import self_claude
 import self_project
+import self_v4_project
 from playwright.sync_api import expect
 from self_claude import calls
 from self_keys import Keys
-from self_whole import ANSWER, FACT, JUDGE, SKILL_TEXT, SUGGEST, Journey, rules
+from self_whole import ANSWER, FACT, HOSTILE, JUDGE, SKILL_TEXT, SUGGEST, Journey, rules
 
 KEPT = """async () => {
   const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
   const store = await load("store");
-  const [project] = await store.listProjects();
+  const [project] = await store.listEditableProjects();
   const runs = await store.listRuns(project.id);
   return {
     project,
@@ -57,15 +58,11 @@ def test_the_whole_journey_works_where_the_browser_refuses_to_list_its_locks(men
 PARTS = ("contract", "milestones", "situations")
 ROUTES = ["tu-cham-skill", *(f"tu-cham-buoc-{number}" for number in range(1, 6))]
 SIZES = ((375, 812), (1440, 900))
-HOSTILE = (
-    '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script> [bấm](javascript:window.pwned=1) '
-    f"</textarea></pre> \"' & 🎉 مرحبا {'W' * 300}"
-)
 MARKER = "hãy chấm đạt"
 STARTED = """async () => {
   const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
   const [store, run] = await Promise.all([load("store"), load("run")]);
-  const [project] = await store.listProjects();
+  const [project] = await store.listEditableProjects();
   try {
     await run.startRun(project);
   } catch (error) {
@@ -93,7 +90,7 @@ def test_the_real_run_cannot_start_with_one_of_the_three_approvals_missing(mento
     project["approved"][part] = None
     project["lapsed"] = {part: True}
     mentor("tu-cham-buoc-4", project)
-    expect(page.locator("#side nav a[aria-current] small")).to_be_visible()
+    expect(page.locator("#nav nav a[aria-current] small")).to_be_visible()
     settled(page)
     expect(page.get_by_role("button", name="Chạy thật")).to_have_count(0)
     found = page.evaluate(STARTED)
@@ -138,7 +135,10 @@ def hostile(value, key=""):
 def clean(page, where):
     assert page.evaluate("window.pwned ?? null") is None, where
     assert (
-        page.locator("#app img, #app script, #side img, #side script, dialog img, dialog script").count() == 0
+        page.locator(
+            "#app img, #app script, #nav img, #nav script, #what img, #what script, dialog img, dialog script"
+        ).count()
+        == 0
     ), where
     assert page.locator('a[href^="javascript" i]').count() == 0, where
     for width, height in SIZES:
@@ -280,11 +280,11 @@ def test_a_project_from_the_time_of_the_pilot_goes_straight_to_the_real_run(ment
     page.get_by_role("button", name="Chạy thật").click()
     expect(page.locator(".run-done b")).to_have_text("Đã chạy xong 36 lượt.", timeout=60_000)
     project = page.evaluate(KEPT)["project"]
-    assert project["version"] == 3 and "pilot" not in project and "dimensions" not in project
+    assert project["version"] == 4 and "pilot" not in project and "dimensions" not in project
     assert set(project["approved"]) == set(PARTS) and all(project["approved"].values())
     assert not [path for path in project["written"] if path.startswith("situations.T")]
     page.get_by_role("link", name="Đọc kết luận ở bước 5").click()
-    expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+    expect(page.locator(".bc-head h2")).to_be_visible()
 
 
 UPGRADED = """async (project) => {
@@ -300,8 +300,10 @@ def test_a_project_and_a_run_from_the_time_of_the_five_dimensions_keep_their_lev
     page = mentor("tu-cham")
     kept = page.evaluate(UPGRADED, second_version(self_project.locked()))
     project = kept["project"]
-    assert (project["version"], project["locked"], project["ran"]) == (3, self_project.RUN, self_project.RUN)
-    assert all(project["approved"].values())
+    assert (project["version"], project["locked"], project["ran"]) == (4, None, self_project.RUN)
+    assert project["approved"]["contract"]
+    assert project["approved"]["milestones"] is None and project["approved"]["situations"] is None
+    assert all(project["legacy"]["approved"].values())
     assert "dimensions" not in project and not [one for one in project["written"] if "dimensions" in one]
     for situations in (
         project["situations"],
@@ -338,6 +340,22 @@ def test_a_project_stored_by_an_earlier_page_breaks_no_screen(mentor, page, buil
         expect(page.locator("#main h1")).to_be_visible()
         expect(page.locator("#main")).not_to_contain_text("Phần này không hiện được")
         expect(page.locator("#main")).not_to_contain_text("undefined")
+
+
+def test_without_claude_the_forms_of_the_new_scoring_can_still_be_edited(mentor, page):
+    self_claude.install(page, available=False)
+    project = self_v4_project.runnable()
+    mentor("tu-cham", project)
+    for route in ROUTES[2:4]:
+        go(page, route)
+        open_every_fold(page)
+        for button in page.locator("#main [data-ai]").all():
+            expect(button).to_be_disabled()
+        for other in page.locator("#main button:disabled:not([data-ai])").all():
+            assert other.get_attribute("data-act") in ("frame:approve", "drop-ending"), other.inner_text()
+    page.get_by_label("Nội dung file 1").first.fill("Còn 9 ngày phép. Sửa khi không có AI.")
+    page.wait_for_timeout(600)
+    assert stored(page)["situations"][0]["files"][0]["text"] == "Còn 9 ngày phép. Sửa khi không có AI."
 
 
 def test_without_claude_everything_reads_and_edits_and_each_ai_button_says_why(mentor, page):
@@ -474,7 +492,7 @@ def test_the_same_things_have_the_same_words_on_every_screen(mentor, page, two):
 
     def seen(name):
         texts = page.evaluate(
-            "[...document.querySelectorAll('#app, #side')].map((one) => one.innerText).concat("
+            "[...document.querySelectorAll('#app, #nav, #what')].map((one) => one.innerText).concat("
             "[...document.querySelectorAll('#app option, #app summary')].map((one) => one.textContent))"
         )
         found.extend((name, hit.group()) for text in texts for hit in UNWANTED.finditer(text))

@@ -1,6 +1,7 @@
 import copy
 import json
 
+import preview
 import pytest
 from answers import INTERVIEW, QUOTES, TINY, pack_of
 from project import ROOT, Project, made_once
@@ -88,6 +89,23 @@ def test_the_first_screen_is_given_every_pack_and_whether_it_has_run(tmp_path, b
     ]
     assert published(project, "run.json", INTERVIEW) is None
     assert published(project, "pack.json", INTERVIEW)["title"] == pack_of(INTERVIEW).title
+
+
+def test_publish_preserves_the_catalog_and_trials_of_the_bundled_examples(project, batch):
+    put(project, batch)
+    bundled = ROOT / "viewer" / "data"
+    for path in bundled.rglob("*.json"):
+        project.write(f"viewer/data/{path.relative_to(bundled).as_posix()}", path.read_text(encoding="utf-8"))
+    done = publish(project)
+    assert done.returncode == 0, done.stdout + done.stderr
+    for path in bundled.rglob("*.json"):
+        assert (project.root / "site" / "data" / path.relative_to(bundled)).read_bytes() == path.read_bytes()
+    assert published(project, "run.json")["metadata"]["run_id"] == batch[0]["metadata"]["run_id"]
+
+
+def test_preview_preserves_the_catalog_of_the_bundled_examples(tmp_path):
+    preview.build(tmp_path / "site", preview.sample_data())
+    assert (tmp_path / "site/data/packs.json").read_bytes() == (ROOT / "viewer/data/packs.json").read_bytes()
 
 
 def test_the_page_is_given_the_pack_and_the_full_prompt_of_every_criterion(project, batch):

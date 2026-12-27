@@ -10,7 +10,7 @@ const plain = (text) =>
     .replace(/[*`_]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-const quoted = (text) => `"${esc(plain(text))}"`;
+const quoted = (text) => `<span class="said">"${esc(plain(text))}"</span>`;
 const day = (stamp) => new Date(stamp).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 const WORD = {
@@ -23,13 +23,13 @@ const WORD = {
   m: "Một phần",
 };
 const SHAPE = {
-  p: '<circle cx="13" cy="13" r="11.5" fill="#0a6b42"/>',
-  f: '<path d="M13 1.5 24.5 13 13 24.5 1.5 13Z" fill="#c46a00"/>',
-  h: '<rect x="2" y="2" width="22" height="22" rx="2" fill="#b80d28"/>',
-  u: '<circle cx="13" cy="13" r="11.5" fill="#6d6c80"/>',
-  n: '<circle cx="13" cy="13" r="10.5" fill="none" stroke="#8b8a9c" stroke-width="2" stroke-dasharray="4 3"/>',
-  "-": '<circle cx="13" cy="13" r="10.5" fill="none" stroke="#d0cfdb" stroke-width="2"/>',
-  m: '<circle cx="13" cy="13" r="10.5" fill="none" stroke="#0a6b42" stroke-width="2.5"/><path d="M13 2.5a10.5 10.5 0 0 0 0 21z" fill="#0a6b42"/>',
+  p: '<circle cx="13" cy="13" r="11.5" fill="currentColor"/>',
+  f: '<path d="M13 1.5 24.5 13 13 24.5 1.5 13Z" fill="currentColor"/>',
+  h: '<rect x="2" y="2" width="22" height="22" rx="2" fill="currentColor"/>',
+  u: '<circle cx="13" cy="13" r="11.5" fill="currentColor"/>',
+  n: '<circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>',
+  "-": '<circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/>',
+  m: '<circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M13 2.5a10.5 10.5 0 0 0 0 21z" fill="currentColor"/>',
 };
 const LINE = {
   p: "M7.5 13.5l4 4 7-8.5",
@@ -40,10 +40,8 @@ const LINE = {
   "-": "M8.5 13h9",
   m: "",
 };
-function icon(v, big) {
-  const stroke = v === "-" ? "#a5a4b4" : "#fff";
-  return `<svg class="i${big ? " l" : ""}" viewBox="0 0 26 26" role="img" aria-label="${WORD[v]}">${SHAPE[v]}<path d="${LINE[v]}" fill="none" stroke="${stroke}" stroke-width="2.7" stroke-linecap="round"/></svg>`;
-}
+const icon = (v, big) =>
+  `<svg class="i mark-${v === "-" ? "none" : v}${big ? " l" : ""}" viewBox="0 0 26 26" role="img" aria-label="${WORD[v]}">${SHAPE[v]}<path class="tick" d="${LINE[v]}" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const ERRORS = {
   not_granted: "Bạn chưa cho phép trang này dùng Claude. Tải lại trang rồi bấm chạy lại để được hỏi lần nữa.",
@@ -58,9 +56,11 @@ const ERRORS = {
 };
 const errorText = (code) => ERRORS[code] ?? ERRORS.other;
 
-const head = (title, intro) => `<div class="head"><h1 tabindex="-1">${title}</h1><p class="soft">${intro}</p></div>`;
+const head = (title, intro) => `<div class="head"><h1 tabindex="-1">${title}</h1>${intro ? `<p>${intro}</p>` : ""}</div>`;
+const group = (title, body, hint = "") =>
+  `<section class="group"><div class="margin"><h2>${title}</h2>${hint ? `<p>${hint}</p>` : ""}</div><div>${body}</div></section>`;
 const fold = (id, title, answer, body) =>
-  `<details class="fold" id="${id}"><summary><b>${title}</b><span class="soft">${answer}</span></summary><div class="inside">${body}</div></details>`;
+  `<details class="fold" id="${id}"><summary><b>${title}</b><span>${answer}</span></summary><div class="inside">${body}</div></details>`;
 const table = (heads, rows, kind = "wide") =>
   `<div class="scroll"><table class="${kind}"><thead><tr>${each(heads, (one) => `<th>${one}</th>`)}</tr></thead><tbody>${rows}</tbody></table></div>`;
 
@@ -162,6 +162,12 @@ function highlight(root, quote, className) {
     first ??= mark;
   }
   return first;
+}
+
+function nameWork(name, href, change) {
+  const html = name ? `<b>${esc(name)}</b> <a href="${href}">${change}</a>` : "";
+  if (nameWork.last !== html) $("what").innerHTML = html;
+  nameWork.last = html;
 }
 
 function toast(text) {

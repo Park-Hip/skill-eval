@@ -1,0 +1,30 @@
+[
+ {
+  "id": "hoan-cong-tac-phi",
+  "title": "Kiểm tra hoàn chi phí công tác",
+  "summary": "Nhân viên nhờ AI đọc hồ sơ công tác rồi cho biết được hoàn bao nhiêu tiền.",
+  "cut": "Bản 1 cố ý bỏ phần dặn hỏi lại khi hồ sơ còn thiếu thông tin, để xem cách chấm có nhận ra không.",
+  "version": 4,
+  "started_at": "2026-12-27T13:00:30.010Z",
+  "ways": [
+   {
+    "way": "a",
+    "name": "kiem-tra-hoan-cong-tac-phi",
+    "score": 98,
+    "conclusion": "colleague_can_try"
+   },
+   {
+    "way": "b",
+    "name": "kiem-tra-hoan-cong-tac-phi-ban-1",
+    "score": 95,
+    "conclusion": "fix"
+   },
+   {
+    "way": "none",
+    "name": "Không skill",
+    "score": 42,
+    "conclusion": null
+   }
+  ]
+ }
+]

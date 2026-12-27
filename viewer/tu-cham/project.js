@@ -1,4 +1,25 @@
-const VERSION = 3;
+import { VERSION, migrateProject } from "./v4-project.js";
+
+export {
+  ANSWER_QUESTIONS,
+  DEFAULT_CHECK,
+  MILESTONE_CHECKS,
+  VERSION,
+  adoptNewScoring,
+  anchored,
+  editingProject,
+  isLegacyEditing,
+  isLegacyRun,
+  legacySnapshot,
+  missingSums,
+  needsCheck,
+  openAllByDefault,
+  runnableV4,
+  sameScoring,
+  storedProject,
+  syncEditingProject,
+  unfoundFigure,
+} from "./v4-project.js";
 export const PARTS = ["contract", "milestones", "situations"];
 export const RUN = "run";
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
@@ -22,6 +43,8 @@ const PART_OF = {
   endings: "milestones",
   milestones: "milestones",
   criteria: "milestones",
+  forbidden: "milestones",
+  actionable: "milestones",
   situations: "situations",
 };
 
@@ -38,9 +61,10 @@ export function emptyProject(name) {
     skills: [],
     interview: { job: "", good: "", mistakes: "", never: "" },
     contract: { goal: "", input: "", output: "", requirements: [], exceptions: "", duties: "", evidence: "" },
+    actionable: true,
     endings: [],
+    forbidden: [],
     milestones: [],
-    criteria: [],
     situations: [],
     written: {},
     approved: { contract: null, milestones: null, situations: null },
@@ -77,11 +101,13 @@ function withoutPilot(project) {
 }
 
 export function upgraded(project) {
-  if (project.version === VERSION) return project;
-  if (project.version === 1) withoutPilot(project);
-  delete project.dimensions;
-  for (const path of within(project, "dimensions")) delete project.written[path];
-  return Object.assign(project, { version: VERSION, situations: project.situations.map(withLevel) });
+  if (project.version === VERSION && !Object.hasOwn(project, "actionable")) return { ...project, actionable: null };
+  if (project.version >= VERSION) return project;
+  const old = structuredClone(project);
+  if (old.version === 1) withoutPilot(old);
+  delete old.dimensions;
+  for (const path of within(old, "dimensions")) delete old.written[path];
+  return migrateProject({ ...old, version: VERSION - 1, situations: old.situations.map(withLevel) });
 }
 
 export const partOf = (path) => PART_OF[path.split(".")[0]] ?? null;
@@ -140,6 +166,18 @@ export function removeItem(project, path, id) {
   const list = valueAt(project, path);
   list.splice(0, list.length, ...list.filter((one) => one.id !== id));
   for (const one of within(project, `${path}.${id}`)) delete project.written[one];
+}
+
+export function removeAt(project, path, index) {
+  valueAt(project, path).splice(index, 1);
+  const moved = (one) => {
+    if (!one.startsWith(`${path}.`)) return one;
+    const [at, ...rest] = one.slice(path.length + 1).split(".");
+    return Number(at) > index ? [path, Number(at) - 1, ...rest].join(".") : one;
+  };
+  const gone = `${path}.${index}.`;
+  const kept = Object.entries(project.written).filter(([one]) => !one.startsWith(gone));
+  project.written = Object.fromEntries(kept.map(([one, by]) => [moved(one), by]));
 }
 
 export function nextId(list, prefix) {

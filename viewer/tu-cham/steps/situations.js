@@ -1,20 +1,13 @@
 import { askJson } from "../ask.js";
 import { empty, field } from "../frame.js";
-import { LEVELS, draftByAi, partOf } from "../project.js";
-import { ACCEPT, DATA_LIMIT, GROUPS, schemaFor, situationsPrompt } from "./situations-prompt.js";
+import { LEVELS, partOf } from "../project.js";
+import { ACCEPT, GROUPS } from "./situations-prompt.js";
+import { filled, flat, tooLong } from "./situation-text.js";
 
 const TOTAL = 6;
+const NAMELESS = "Chưa có tên";
 const PART = partOf("situations");
-const TEXTS = ["title", "prompt", "data", "answer", "level_why"];
-
-const size = (value) => [...String(value ?? "")].length;
-const count = (value) => value.toLocaleString("vi-VN");
-const tooLong = (data) =>
-  size(data) > DATA_LIMIT
-    ? `Dữ liệu dài ${count(size(data))} ký tự, tối đa ${count(DATA_LIMIT)}. Hãy rút gọn, trang không tự cắt.`
-    : "";
-const flat = (value) => plain(value).toLowerCase();
-const filled = (value) => typeof value === "string" && value.trim() !== "";
+const ASKED = /^(prompt|data|files\..+)$/;
 
 const isReal = (project, one) => project.written[`situations.${one.id}.prompt`] === "mentor";
 const seen = (project) => new Set(project.seen ?? []);
@@ -27,29 +20,15 @@ const boxesOf = (ctx) => {
   return Array.from({ length }, (_, i) => kept[i] ?? { prompt: "", data: "" });
 };
 
-function problemsOf(project, one) {
-  const found = [];
-  const name = nameOf(project, one);
-  if (!filled(one.title)) found.push(`tên của tình huống ${name}`);
-  if (!filled(one.prompt)) found.push(`câu người dùng hỏi của tình huống ${name}`);
-  if (!project.endings.some((ending) => ending.id === one.ending))
-    found.push(`cách kết thúc đúng của tình huống ${name}`);
-  if (!filled(one.answer)) found.push(`đáp án của tình huống ${name}`);
-  if (!Object.hasOwn(LEVELS, one.level)) found.push(`mức khó của tình huống ${name}`);
-  if (tooLong(one.data)) found.push(`dữ liệu ngắn hơn cho tình huống ${name}`);
-  return found;
-}
-
-function requestsOf(boxes) {
+function requestsOf(form, boxes) {
   const used = boxes.map((box, at) => ({ ...box, at })).filter((box) => filled(box.prompt) || filled(box.data));
   if (used.some((box) => !filled(box.prompt) || tooLong(box.data)) || used.length < 2) return null;
-  return used.map((box, i) => ({ number: i + 1, at: box.at, prompt: box.prompt, data: box.data }));
+  return used.map((box, i) => ({ number: i + 1, at: box.at, given: form.given(box) }));
 }
 
 function validated(project, item, group, level) {
   const good =
     filled(item.title) &&
-    filled(item.answer) &&
     filled(item.because) &&
     project.endings.some((one) => one.id === item.ending) &&
     Object.hasOwn(GROUPS, item.group) &&
@@ -60,8 +39,6 @@ function validated(project, item, group, level) {
   if (!good) return null;
   return {
     title: item.title,
-    ending: item.ending,
-    answer: item.answer,
     because: item.because,
     group: item.group,
     level: item.level,
@@ -69,11 +46,11 @@ function validated(project, item, group, level) {
   };
 }
 
-async function drafted(project, { requests, fresh, group = null, level = null, taken = [], signal }) {
+async function drafted(form, project, { requests, fresh, group = null, level = null, taken = [], signal }) {
   const real = new Map();
   const made = [];
-  const asked = new Set(requests.map((one) => flat(one.prompt)));
-  const known = new Set(taken.map((one) => `${flat(one.prompt)}\n${flat(one.data)}`));
+  const asked = new Set(requests.map((one) => flat(one.given.prompt)));
+  const known = new Set(taken.map(form.key));
   for (let turn = 0; turn < 2; turn++) {
     const wanted = requests.filter((one) => !real.has(one.number));
     const have = [...real.values(), ...made];
@@ -81,37 +58,37 @@ async function drafted(project, { requests, fresh, group = null, level = null, t
     const short = fresh - made.length;
     const missing = Math.max(0, short, turn && fresh && !level ? levels.length : 0);
     if (!wanted.length && !missing) break;
-    const prompt = situationsPrompt(project, {
+    const prompt = form.prompt(project, {
       requests: wanted,
       fresh: missing,
       groups: lacking(GROUPS, have, "group"),
       group,
       levels,
       level,
-      taken: [...taken, ...made, ...requests.filter((one) => real.has(one.number))],
+      taken: [...taken, ...made, ...requests.filter((one) => real.has(one.number)).map((one) => one.given)],
     });
     let reply;
     try {
-      reply = await askJson(prompt, schemaFor(project), { signal, retryInvalid: true, accept: ACCEPT });
+      reply = await askJson(prompt, form.schema(project), { signal, retryInvalid: true, accept: ACCEPT });
     } catch (error) {
       if (wanted.length || short > 0 || signal.aborted) throw error;
       break;
     }
     for (const item of reply.situations) {
-      const found = item.request ? validated(project, item) : validated(project, item, group, level);
-      if (!found) continue;
+      const frame = item.request ? validated(project, item) : validated(project, item, group, level);
+      if (!frame) continue;
       const request = wanted.find((one) => one.number === item.request);
+      const content = form.content(project, item, request?.given);
+      if (!content) continue;
+      const found = { ...frame, ...content };
       if (request) {
-        if (!real.has(request.number))
-          real.set(request.number, { ...found, prompt: request.prompt, data: request.data, at: request.at });
+        if (!real.has(request.number)) real.set(request.number, { ...found, at: request.at, given: request.given });
         continue;
       }
-      const data = typeof item.data === "string" ? item.data : "";
-      const key = `${flat(item.prompt)}\n${flat(data)}`;
-      if (item.request || !filled(item.prompt) || tooLong(data) || asked.has(flat(item.prompt)) || known.has(key))
-        continue;
+      const key = form.key(found);
+      if (item.request || !filled(found.prompt) || asked.has(flat(found.prompt)) || known.has(key)) continue;
       known.add(key);
-      made.push({ ...found, prompt: item.prompt, data });
+      made.push(found);
     }
   }
   if (real.size < requests.length || made.length < fresh)
@@ -134,15 +111,14 @@ function picked(real, made, wanted) {
   return chosen;
 }
 
-function place(project, id, { at, prompt, data, title, answer, level_why, ...rest }, real) {
+function place(form, project, id, { at, given, ...content }) {
   const index = project.situations.findIndex((one) => one.id === id);
-  const one = { id, title: "", group: rest.group, prompt: "", data: "", answer: "", ...rest };
+  const one = { id, ...content };
   if (index < 0) project.situations.push(one);
   else project.situations[index] = one;
-  for (const [name, value] of Object.entries({ title, prompt, data, answer, level_why })) {
-    draftByAi(project, `situations.${id}.${name}`, value);
-    if (real && (name === "prompt" || name === "data")) project.written[`situations.${id}.${name}`] = "mentor";
-  }
+  for (const key of Object.keys(project.written)) if (key.startsWith(`situations.${id}.`)) delete project.written[key];
+  const own = given ? form.own(given) : [];
+  for (const path of form.texts(one)) project.written[`situations.${id}.${path}`] = own.includes(path) ? "mentor" : "ai";
 }
 
 function fold(section, id) {
@@ -150,15 +126,15 @@ function fold(section, id) {
     one.open = false;
 }
 
-const touched = (project, one) =>
-  TEXTS.some((name) => {
-    const by = project.written[`situations.${one.id}.${name}`];
-    return by && by !== "ai" && !(isReal(project, one) && (name === "prompt" || name === "data"));
+const touched = (form, project, one) =>
+  form.texts(one).some((path) => {
+    const by = project.written[`situations.${one.id}.${path}`];
+    return by && by !== "ai" && !(isReal(project, one) && ASKED.test(path));
   });
 
-async function draftAll(ctx) {
+async function draftAll(form, ctx) {
   const { project } = ctx;
-  const requests = requestsOf(boxesOf(ctx));
+  const requests = requestsOf(form, boxesOf(ctx));
   if (!requests) return;
   if (project.situations.length) {
     const sure = await ctx.confirm({
@@ -170,7 +146,7 @@ async function draftAll(ctx) {
   }
   const fresh = TOTAL - requests.length;
   const made = await ctx.task("draft", "AI đang soạn tình huống", (signal) =>
-    drafted(project, { requests, fresh, signal }),
+    drafted(form, project, { requests, fresh, signal }),
   );
   if (!made) return;
   const items = [...made.real, ...picked(made.real, made.made, fresh)];
@@ -181,15 +157,14 @@ async function draftAll(ctx) {
     project.requests = boxesOf(ctx).map(({ prompt, data }) => ({ prompt, data }));
     items.forEach((one, i) => {
       const id = `S${i + 1}`;
-      const real = one.at !== undefined;
-      if (real) project.requests[one.at].situation = id;
-      place(project, id, one, real);
+      if (one.given) project.requests[one.at].situation = id;
+      place(form, project, id, one);
     });
     if (ctx.view.section) for (const one of project.situations) fold(ctx.view.section, one.id);
   });
 }
 
-async function redraft(ctx, id) {
+async function redraft(form, ctx, id) {
   const { project } = ctx;
   const current = () => project.situations.find((one) => one.id === id);
   const ask = () =>
@@ -200,14 +175,14 @@ async function redraft(ctx, id) {
     });
   const one = current();
   const real = isReal(project, one);
-  if (touched(project, one) && !(await ask())) return;
+  if (touched(form, project, one) && !(await ask())) return;
   const before = JSON.stringify(one);
   const others = project.situations.filter((other) => other.id !== id);
   const [absent] = lacking(LEVELS, project.situations, "level");
   const level = absent && others.some((other) => other.level === one.level) ? absent : one.level;
   const made = await ctx.task(`redo-${id}`, "AI đang soạn lại tình huống này", (signal) =>
-    drafted(project, {
-      requests: real ? [{ number: 1, prompt: one.prompt, data: one.data }] : [],
+    drafted(form, project, {
+      requests: real ? [{ number: 1, given: form.kept(project, one) }] : [],
       fresh: real ? 0 : 1,
       group: real ? null : one.group,
       level: real ? null : level,
@@ -219,9 +194,8 @@ async function redraft(ctx, id) {
   if (JSON.stringify(current()) !== before && !(await ask())) return;
   const next = real ? made.real[0] : made.made[0];
   const done = await ctx.change(PART, () => {
-    const now = current();
-    const kept = real ? { prompt: now.prompt, data: now.data } : {};
-    place(project, id, { ...next, ...kept }, real);
+    const given = real ? form.kept(project, current()) : null;
+    place(form, project, id, { ...next, ...given, given });
     project.seen = [...seen(project)].filter((other) => other !== id);
     fold(ctx.view.section, id);
   });
@@ -232,59 +206,64 @@ const options = (entries, chosen) =>
   each(entries, ([value, label]) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(label)}</option>`);
 
 function select(id, label, data, entries, chosen) {
-  return `<div class="field"><div class="field-head"><label for="${id}">${label}</label></div><select id="${id}" ${data}>${options(entries, chosen)}</select></div>`;
+  return `<div class="pick"><label for="${id}">${label}</label><div><select id="${id}" ${data}>${options(entries, chosen)}</select></div></div>`;
 }
 
-function requestBoxes(ctx) {
+function requestBoxes(form, ctx) {
   const boxes = boxesOf(ctx);
   const box = (one, i) => {
     const area = (name, label, rows) =>
       `<div class="field"><div class="field-head"><label for="situations-request-${i}-${name}">${label}</label></div><textarea id="situations-request-${i}-${name}" data-request="${i}" data-name="${name}" rows="${rows}">\n${esc(one[name])}</textarea></div>`;
-    return `<fieldset class="situations-request"><legend>Yêu cầu thật ${i + 1}</legend>${area("prompt", "Người dùng đã hỏi gì", 2)}${area("data", "Dữ liệu đi kèm (có thể để trống)", 2)}<p class="situations-long" id="situations-long-${i}">${tooLong(one.data)}</p></fieldset>`;
+    return `<div class="situations-request" role="group" aria-labelledby="situations-request-${i}"><h2 id="situations-request-${i}">Yêu cầu thật ${i + 1}</h2><div>${area("prompt", "Người dùng đã hỏi gì", 2)}${area("data", form.dataLabel, 2)}<p class="situations-long" id="situations-long-${i}">${tooLong(one.data)}</p></div></div>`;
   };
   const running = ctx.running("draft");
-  const ready = requestsOf(boxes) && ctx.canAsk && !running;
-  const more = boxes.length < 3 ? '<button type="button" class="btn" data-act="third">Thêm yêu cầu thứ ba</button>' : "";
+  const ready = requestsOf(form, boxes) && ctx.canAsk && !running;
+  const more = boxes.length < 3 ? '<button type="button" class="quiet" data-act="third">Thêm yêu cầu thứ ba</button>' : "";
   const label = ctx.project.situations.length ? "Soạn lại cả sáu tình huống" : "Soạn sáu tình huống";
-  return `${boxes.map(box).join("")}<div class="situations-go">${more}<button type="button" class="run" data-act="draft" data-ai${ready ? "" : " disabled"}>${label}</button></div>
-    <p class="small soft situations-hint">Cần ít nhất hai yêu cầu. Hãy bỏ tên thật và dữ liệu khách hàng trước khi dán.</p>${ctx.status("draft")}`;
+  return `${boxes.map(box).join("")}<div class="situations-go">${more}<div class="row"><button type="button" class="run" data-act="draft" data-ai${ready ? "" : " disabled"}>${label}</button><p class="hint">Cần ít nhất hai yêu cầu.</p></div>${ctx.status("draft")}</div>`;
 }
 
-function item(ctx, one) {
+const STATES = {
+  broken: ["situations-broken", "Cần sửa"],
+  read: ["situations-read", "Đã mở"],
+  unread: ["situations-unread", "Chưa mở"],
+};
+
+const stateOf = (form, project, one) =>
+  STATES[form.lacks(project, one).length ? "broken" : seen(project).has(one.id) ? "read" : "unread"];
+
+function item(form, ctx, one) {
   const { project } = ctx;
   const { id } = one;
   const path = `situations.${id}`;
   const real = isReal(project, one);
-  const read = seen(project).has(id);
-  const broken = problemsOf(project, one).length > 0;
-  const known = project.endings.some((ending) => ending.id === one.ending);
+  const ending = form.ending(one);
+  const known = project.endings.some((other) => other.id === ending);
   const endings = [...(known ? [] : [["", "Chọn cách kết thúc"]]), ...project.endings.map((e) => [e.id, e.name])];
   const levels = [...(LEVELS[one.level] ? [] : [["", "Chọn mức khó"]]), ...Object.entries(LEVELS)];
   const tags = [
     `<span>${GROUPS[one.group] ?? ""}</span>`,
-    LEVELS[one.level] ? `<span>Mức ${LEVELS[one.level].toLowerCase()}</span>` : "",
+    LEVELS[one.level] ? `<span${one.level === "hard" ? ' class="lv hard"' : ""}>Mức ${LEVELS[one.level].toLowerCase()}</span>` : "",
     real ? '<span class="situations-real">Yêu cầu thật của bạn</span>' : "",
   ].join("");
-  const state = broken ? ["situations-broken", "Cần sửa"] : read ? ["situations-read", "Đã mở"] : ["situations-unread", "Chưa mở"];
+  const state = stateOf(form, project, one);
   const busy = ctx.running(`redo-${id}`) || ctx.running("draft");
   return `<details class="situations-item" id="situations-${id}" data-situation="${id}">
-    <summary id="situations-${id}-head"><b>${esc(one.title || "Chưa có tên")}</b><span class="situations-tags">${tags}</span><span class="situations-state ${state[0]}">${state[1]}</span></summary>
-    <div class="situations-inside">
-      ${field(ctx, `${path}.title`, "Tên tình huống", { single: true })}
-      ${field(ctx, `${path}.prompt`, "Người dùng hỏi", { rows: 2 })}
-      ${field(ctx, `${path}.data`, "Dữ liệu đi kèm (có thể để trống)", { rows: 2 })}
-      <p class="situations-long" id="situations-long-${id}">${tooLong(one.data)}</p>
-      ${select(`situations-${id}-ending`, "Cách kết thúc đúng", `data-ending="${id}"`, endings, known ? one.ending : "")}
-      ${field(ctx, `${path}.answer`, "Đáp án", { rows: 2 })}
-      ${one.because ? `<p class="small soft situations-because">AI dựa vào: ${esc(one.because)}</p>` : ""}
-      <div class="situations-pair">${select(`situations-${id}-group`, "Nhóm", `data-group="${id}"`, Object.entries(GROUPS), one.group)}${select(`situations-${id}-level`, "Mức khó", `data-level="${id}"`, levels, one.level)}</div>
-      ${field(ctx, `${path}.level_why`, "Vì sao ở mức này", { single: true })}
-      <div class="situations-go"><button type="button" class="btn" data-act="redraft" data-ai data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button></div>
+    <summary id="situations-${id}-head"><b>${esc(one.title || NAMELESS)}</b><span class="side situations-state ${state[0]}">${state[1]}</span><span class="more-of situations-tags">${tags}</span></summary>
+    <div class="paper rows-inside">
+      ${form.body(ctx, one, {
+        because: one.because ? `<p class="hint situations-because">AI dựa vào: ${esc(one.because)}</p>` : "",
+        ending: select(`situations-${id}-ending`, "Cách kết thúc đúng", `data-ending="${id}"`, endings, known ? ending : ""),
+      })}
+      ${select(`situations-${id}-group`, "Nhóm", `data-group="${id}"`, Object.entries(GROUPS), one.group)}
+      ${select(`situations-${id}-level`, "Mức khó", `data-level="${id}"`, levels, one.level)}
+      ${field(ctx, `${path}.level_why`, "Vì sao ở mức này", { rows: 1 })}
+      <button type="button" class="quiet" data-act="redraft" data-ai data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button>
       ${ctx.status(`redo-${id}`)}
     </div></details>`;
 }
 
-function list(ctx) {
+function list(form, ctx) {
   const { situations } = ctx.project;
   const absent = (names, key) => lacking(names, situations, key).map((name) => names[name].toLowerCase()).join(", ");
   const groups = absent(GROUPS, "group");
@@ -296,31 +275,41 @@ function list(ctx) {
   const flag = gaps.length
     ? `<p class="flag">${gaps.join(" ")} Bạn vẫn duyệt được, báo cáo sẽ ghi điều này.</p>`
     : "";
-  return `<p class="situations-why">Mở từng tình huống, đọc và sửa nếu sai. Đáp án ở đây là căn cứ để chấm, nên đáp án sai thì kết luận cũng sai.</p>${flag}<div class="situations-list">${each(situations, (one) => item(ctx, one))}</div>`;
+  return `<p class="lead">Mở từng tình huống, đọc và sửa nếu sai. Đáp án sai thì kết luận cũng sai.</p>${flag}<div class="rows situations-list">${each(situations, (one) => item(form, ctx, one))}</div>`;
 }
 
-export default {
+function showState(form, ctx, element) {
+  const card = element.closest("[data-situation]");
+  const one = ctx.project.situations.find((other) => other.id === card?.dataset.situation);
+  if (!one) return;
+  const [name, text] = stateOf(form, ctx.project, one);
+  card.querySelector("summary b").textContent = one.title || NAMELESS;
+  const state = card.querySelector(".situations-state");
+  state.className = `side situations-state ${name}`;
+  state.textContent = text;
+  form.shown?.(ctx, card, one);
+}
+
+export const situationsStep = (form) => ({
   started: (project) => project.situations.length > 0 || (project.requests ?? []).some((one) => filled(one.prompt)),
   missing({ project }) {
     const { situations } = project;
     if (!situations.length) return ["sáu tình huống"];
-    const found = situations.flatMap((one) => problemsOf(project, one));
+    const found = form.missing(project, (one) => nameOf(project, one));
     if (situations.length !== TOTAL) found.unshift("đủ sáu tình huống");
-    const read = seen(project);
-    const left = situations.filter((one) => !read.has(one.id)).length;
-    if (left) found.push(`mở xem thêm ${left} tình huống`);
     return found;
   },
   draw(ctx) {
     if (ctx.project.situations.length) {
-      return `${list(ctx)}<details class="situations-again" id="situations-requests"><summary id="situations-requests-head">Yêu cầu thật của bạn và soạn lại cả bộ</summary><div>${requestBoxes(ctx)}</div></details>`;
+      return `${list(form, ctx)}<details class="fold situations-again" id="situations-requests"><summary id="situations-requests-head"><b>Yêu cầu thật của bạn</b><span>Sửa hoặc nhờ AI soạn lại cả bộ</span></summary><div class="inside">${requestBoxes(form, ctx)}</div></details>`;
     }
     if (!ctx.project.contract.goal || !ctx.project.endings.length)
       return empty("Cần có đặc tả nghiệp vụ và các cách kết thúc ở bước 1 và bước 2 trước.");
-    return `<p class="situations-why">Ghi hai hoặc ba yêu cầu bạn từng nhận. Chữ của bạn được giữ nguyên, AI soạn thêm cho đủ sáu tình huống kèm đáp án.</p>${requestBoxes(ctx)}`;
+    return `<p class="lead">Ghi hai hoặc ba yêu cầu bạn từng nhận, bỏ tên thật và dữ liệu khách hàng. AI giữ nguyên chữ của bạn rồi soạn thêm cho đủ sáu tình huống kèm đáp án.</p>${requestBoxes(form, ctx)}`;
   },
   drawn(ctx, section) {
     ctx.view.section = section;
+    form.drawn?.(ctx, section);
     for (const one of section.querySelectorAll("[data-situation]")) {
       one.addEventListener("toggle", () => {
         const id = one.dataset.situation;
@@ -341,25 +330,31 @@ export default {
       ctx.save();
       const section = element.closest("[data-step]");
       section.querySelector(`#situations-long-${request}`).textContent = tooLong(boxes[request].data);
-      section.querySelector('[data-act="draft"]').disabled = !(requestsOf(boxes) && ctx.canAsk && !ctx.running("draft"));
+      section.querySelector('[data-act="draft"]').disabled = !(requestsOf(form, boxes) && ctx.canAsk && !ctx.running("draft"));
       return;
     }
-    const [, id, key] = /^situations\.(\w+)\.(\w+)$/.exec(path ?? "") ?? [];
+    if (form.input?.(ctx, element)) {
+      if (!project.locked) showState(form, ctx, element);
+      return;
+    }
+    const [, id, key] = /^situations\.(\w+)\.(.+)$/.exec(path ?? "") ?? [];
     if (!id || project.locked) return;
     const one = project.situations.find((other) => other.id === id);
-    if (key === "data") element.closest("[data-situation]").querySelector(".situations-long").textContent = tooLong(one.data);
+    form.typed(element, one, key);
     const kept = project.requests?.find((other) => other.situation === id);
-    if (kept && (key === "prompt" || key === "data")) kept[key] = one[key];
+    if (kept && ASKED.test(key)) form.remember(kept, one);
+    showState(form, ctx, element);
   },
   async change(ctx, element) {
     const { project } = ctx;
     const { ending, group, level } = element.dataset;
+    if (await form.change?.(ctx, element)) return;
     const target = ending ?? group ?? level;
     if (!target || !element.value) return;
     const { value } = element;
     const done = await ctx.change(PART, () => {
       const one = project.situations.find((other) => other.id === target);
-      if (ending) one.ending = value;
+      if (ending) form.setEnding(project, one, value);
       else if (group) one.group = value;
       else one.level = value;
       const title = `situations.${target}.title`;
@@ -368,11 +363,12 @@ export default {
     if (!done) ctx.redraw();
   },
   actions: {
-    draft: draftAll,
-    redraft,
+    draft: (ctx) => draftAll(form, ctx),
+    redraft: (ctx, id) => redraft(form, ctx, id),
+    ...form.actions,
     third(ctx) {
       ctx.view.third = true;
       ctx.redraw();
     },
   },
-};
+});

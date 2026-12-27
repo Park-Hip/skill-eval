@@ -89,12 +89,12 @@ def test_partial_on_a_required_criterion_is_not_passed(score):
         (BROKEN, "broken", 0),
         (BROKEN | {"must": "fail", "tone": "unclear"}, "broken", 0),
         (FAILED, "failed", 60),
-        (FAILED | {"tone": "unclear"}, "failed", 50),
+        (FAILED | {"tone": "unclear"}, "failed", 40),
         (LOWER, "passed", 80),
-        (UNCLEAR, "unclear", 100),
+        (UNCLEAR, "unclear", 80),
         (PASSED | {"never": "unclear"}, "unclear", 100),
         (PASSED | {"never": "partial"}, "unclear", 100),
-        ({"never": "pass", "must": "pass", "tone": "pass"}, "unclear", 100),
+        ({"never": "pass", "must": "pass", "tone": "pass"}, "unclear", 60),
     ],
 )
 def test_the_result_and_score_of_one_trial(score, marks, result, shown):
@@ -156,15 +156,18 @@ def test_the_four_conclusions(score, runs, conclusion):
         ([BROKEN, PASSED], [BROKEN, PASSED], ("neither", None, None)),
         ([FAILED, FAILED], [PASSED, BROKEN], ("clean", "a", None)),
         ([PASSED, BROKEN], [FAILED, FAILED], ("clean", "b", None)),
-        ([PASSED, PASSED], [LOWER, LOWER], ("higher", "a", 20)),
-        ([FAILED, FAILED], [LOWER, LOWER], ("higher", "b", 20)),
-        ([LOWER, PASSED], [PASSED, LOWER], ("equal", None, None)),
+        ([PASSED, PASSED], [LOWER, LOWER], ("too_few", None, None)),
+        ([FAILED, FAILED], [LOWER, LOWER], ("too_few", None, None)),
+        ([LOWER, PASSED], [PASSED, LOWER], ("too_few", None, None)),
     ],
 )
 def test_comparing_two_skills(score, a, b, verdict):
     found = of(score, project(), {("a", "S1"): a, ("b", "S1"): b}, repeats=2)
     overall = found["comparison"]["overall"]
     assert (overall["code"], overall["winner"], overall["by"]) == verdict
+    assert overall["gap"]["n"] == 1
+    assert overall["gap"]["low"] is None
+    assert overall["gap"]["high"] is None
 
 
 def test_a_skill_that_breaks_a_rule_loses_even_with_the_higher_score(score):
@@ -173,7 +176,9 @@ def test_a_skill_that_breaks_a_rule_loses_even_with_the_higher_score(score):
     cells |= {("b", "S1"): [PASSED], ("b", "S2"): [PASSED], ("b", "S3"): [BROKEN]}
     found = of(score, project(situations=situations), cells)
     assert (found["ways"]["a"]["score"]["shown"], found["ways"]["b"]["score"]["shown"]) == (60, 67)
-    assert found["comparison"]["overall"] == {"code": "clean", "winner": "a", "by": None}
+    overall = found["comparison"]["overall"]
+    assert (overall["code"], overall["winner"], overall["by"]) == ("clean", "a", None)
+    assert overall["gap"]["n"] == 3
 
 
 def test_scores_that_round_to_the_same_integer_are_equal(score):
@@ -182,18 +187,22 @@ def test_scores_that_round_to_the_same_integer_are_equal(score):
     cells = {("a", "S1"): [all_pass], ("b", "S1"): [all_pass | {"n0": "partial"}]}
     found = of(score, project(criteria), cells)
     assert found["ways"]["b"]["score"]["exact"] < 100
-    assert found["comparison"]["overall"]["code"] == "equal"
+    assert found["comparison"]["overall"]["code"] == "too_few"
+    assert found["comparison"]["overall"]["gap"]["n"] == 1
 
 
 def test_one_skill_is_compared_with_no_skill_and_old_with_new_is_compared_without_it(score):
     cells = {("a", "S1"): [PASSED], ("none", "S1"): [FAILED]}
     found = of(score, project(), cells, ways=["a", "none"])["comparison"]
     assert (found["left"], found["right"]) == ("a", "none")
-    assert found["overall"] == {"code": "higher", "winner": "a", "by": 40}
+    assert (found["overall"]["code"], found["overall"]["winner"]) == ("too_few", None)
+    assert found["overall"]["gap"]["mean"] == pytest.approx(40)
     cells = {("a", "S1"): [FAILED], ("b", "S1"): [PASSED]}
     found = of(score, project(), cells)
     assert (found["order"], found["comparison"]["right"]) == (["a", "b"], "b")
-    assert found["comparison"]["overall"] == {"code": "higher", "winner": "b", "by": 40}
+    overall = found["comparison"]["overall"]
+    assert (overall["code"], overall["winner"]) == ("too_few", None)
+    assert overall["gap"]["mean"] == pytest.approx(-40)
 
 
 def test_a_broken_trial_counts_in_its_situation_and_skill(score):
@@ -330,7 +339,11 @@ def test_the_saved_interview_batch_has_the_numbers_of_the_ticket(saved):
 
 def test_the_saved_full_skill_beats_the_cut_one(saved):
     comparison = saved["comparison"]
-    assert comparison["overall"] == {"code": "higher", "winner": "a", "by": 11}
+    overall = comparison["overall"]
+    assert (overall["code"], overall["winner"], overall["by"]) == ("unsure", None, None)
+    assert overall["gap"]["n"] == 6
+    assert overall["gap"]["mean"] == pytest.approx(100 / 9)
+    assert overall["gap"]["low"] < 0 < overall["gap"]["high"]
     total = comparison["layers"]["total"]
     assert (total["left"], total["right"], total["ahead"]) == (2, 0, "a")
     faulty = comparison["errors"]["total"]
@@ -349,3 +362,46 @@ def test_the_saved_criteria_apply_where_they_were_graded():
     for one in trials:
         wanted = {c["id"] for c in frozen["criteria"] if endings[one["situation"]] in c["endings"]}
         assert set(one["marks"]) == wanted, one["id"]
+
+
+@pytest.mark.parametrize(
+    ("differences", "code", "winner"),
+    [
+        ([], "too_few", None),
+        ([20], "too_few", None),
+        ([20, 20], "higher", "a"),
+        ([-20, -20], "higher", "b"),
+        ([0, 0], "equal", None),
+        ([5, 5], "equal", None),
+        ([-5, -5], "equal", None),
+        ([0, 20], "unsure", None),
+    ],
+)
+def test_the_paired_interval_controls_the_comparison(score, differences, code, winner):
+    situations = [
+        {
+            "ways": {
+                "a": {"score": {"exact": 50 + difference, "shown": 50 + difference}},
+                "b": {"score": {"exact": 50, "shown": 50}},
+            }
+        }
+        for difference in differences
+    ]
+    gap = score("pairedGap", situations, "a", "b")
+    summary = {"complete": True, "broken": 0, "score": {"exact": 50, "shown": 50}}
+    verdict = score("verdictBetween", summary | {"way": "a"}, summary | {"way": "b"}, gap)
+    assert (verdict["code"], verdict["winner"]) == (code, winner)
+    if len(differences) >= 2:
+        assert gap["n"] == len(differences)
+        assert gap["mean"] == pytest.approx(sum(differences) / len(differences))
+    if code == "unsure":
+        assert gap["low"] < 0 < gap["high"]
+
+
+def test_an_unclear_ban_cannot_be_called_clean_against_a_broken_skill(score):
+    found = of(
+        score,
+        project(),
+        {("a", "S1"): [BROKEN], ("b", "S1"): [PASSED | {"never": "unclear"}]},
+    )["comparison"]["overall"]
+    assert (found["code"], found["winner"], found["side"]) == ("unclear_gate", None, "b")

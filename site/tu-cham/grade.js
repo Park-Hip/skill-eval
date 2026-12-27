@@ -1,5 +1,6 @@
 import { askJson, halts } from "./ask.js";
 import { factPrompt, judgePrompt } from "./prompts.js";
+import { VERSION } from "./project.js";
 import { appliesTo, isBlank } from "./score.js";
 
 const BY_AI = ["fact", "judge"];
@@ -166,6 +167,7 @@ async function judged(project, situation, criterion, answer, signal) {
 }
 
 export async function grade(project, situation, trial, only, { signal } = {}) {
+  if (project.version >= VERSION) throw new Error("Cách chấm mới chưa sẵn sàng để chấm.");
   const { all } = criteriaFor(project, situation, only);
   const answer = gradedText(trial);
   const blank = isBlank(trial);

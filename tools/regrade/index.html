@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trang thử chấm gộp (nội bộ)</title>
+<style>
+body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; }
+pre { white-space: pre-wrap; border: 1px solid #ccc; padding: 12px; }
+</style>
+</head>
+<body>
+<h1>Trang thử chấm gộp (nội bộ)</h1>
+<p>Trang này chấm lại 108 câu trả lời đã lưu theo hai cách: mỗi câu hỏi một lần gọi, và mỗi nhóm một lần gọi. Số lần gọi Claude trừ vào gói Claude của người bấm.</p>
+<p><button type="button" id="start">Chạy</button> <button type="button" id="stop">Dừng</button> <button type="button" id="clear">Xóa kết quả</button></p>
+<p id="status">Đang tải.</p>
+<pre id="report"></pre>
+<script src="parts.js"></script>
+<script src="claude.js"></script>
+<script type="module" src="harness.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@ PAGES = {
     "tu-cham-buoc-1": "Đặc tả nghiệp vụ",
     "tu-cham-buoc-2": "Milestone và trách nhiệm",
     "tu-cham-buoc-3": "Độ phức tạp và tình huống",
-    "tu-cham-buoc-4": "Bằng chứng và năm lớp",
+    "tu-cham-buoc-4": "Chạy thật và chấm",
     "tu-cham-buoc-5": "Kết luận và cải tiến",
 }
 STAGES = (
@@ -49,7 +49,7 @@ export default {
 
 
 def nav(page):
-    return page.locator("#side nav a")
+    return page.locator("#nav nav a")
 
 
 def status(page, name):
@@ -57,14 +57,14 @@ def status(page, name):
 
 
 def statuses(page):
-    return page.locator("#side nav a small")
+    return page.locator("#nav nav a small")
 
 
 def stored(page):
     return page.evaluate(
         """async () => {
           const store = await import(new URL("tu-cham/store.js", document.baseURI));
-          return store.listProjects();
+          return store.listEditableProjects();
         }"""
     )
 
@@ -119,35 +119,35 @@ def test_the_full_example_project_covers_what_the_rules_need():
 
 def test_the_first_screen_leads_to_a_new_project_with_five_steps(mentor):
     page = mentor("")
-    expect(page.locator(".tasks h2")).to_have_count(2)
+    expect(page.locator(".tasks h3")).to_have_count(1)
     page.get_by_role("link", name="Chấm skill của bạn").click()
     expect(page.locator("h1")).to_have_text("Chấm skill của bạn")
     expect(page.locator(".empty")).to_have_text("Chưa có bài chấm nào.")
     expect(page.get_by_role("button", name="Tạo bài chấm")).to_be_disabled()
     create(page, "Đơn <b>nghỉ</b>")
     expect(page).to_have_url(re.compile("#tu-cham-skill$"))
-    expect(page.locator("#side .what b")).to_have_text("Đơn <b>nghỉ</b>")
-    expect(page.locator("#side nav a b")).to_have_text(list(PAGES.values()))
-    expect(page.locator("#side nav a .no")).to_have_text(["", "1", "2", "3", "4", "5"])
+    expect(page.locator("#what b")).to_have_text("Đơn <b>nghỉ</b>")
+    expect(page.locator("#nav nav a b")).to_have_text(list(PAGES.values()))
+    expect(page.locator("#nav nav a .no")).to_have_text(["", "1", "2", "3", "4", "5"])
     expect(statuses(page)).to_have_text(["Chưa làm"] * 6)
     page.locator(".brand").click()
-    expect(page.locator("h1")).to_have_text("Đánh giá skill")
-    expect(page.locator("#side")).to_be_hidden()
+    expect(page.locator("h1")).to_have_text("Skill của bạn đã dùng được chưa?")
+    expect(page.locator("#nav nav")).to_have_count(0)
     page.locator(".tasks a").first.click()
-    expect(page.locator("#side nav a b")).to_have_text(["Kết luận", "Bằng chứng", "Cách chấm"])
+    expect(page.locator("#nav nav a b")).to_have_text(list(PAGES.values()))
 
 
 def test_a_project_is_reopened_renamed_and_deleted(mentor):
     page = mentor()
     create(page, "Bài một")
-    page.locator("#side .what a").click()
+    page.locator("#what a").click()
     create(page, "Bài hai")
     mentor()
     expect(page.locator(".projects .open")).to_have_text(["Bài hai", "Bài một"])
     page.get_by_role("link", name="Bài một").click()
-    expect(page.locator("#side .what b")).to_have_text("Bài một")
+    expect(page.locator("#what b")).to_have_text("Bài một")
     page.reload()
-    expect(page.locator("#side .what b")).to_have_text("Bài một")
+    expect(page.locator("#what b")).to_have_text("Bài một")
 
     mentor()
     page.get_by_role("button", name="Đổi tên Bài một").click()
@@ -226,7 +226,7 @@ def test_editing_the_contract_of_a_locked_project_asks_and_then_lapses_all_after
     goal.press("End")
     page.keyboard.type(" Thêm.")
     expect(goal).to_have_value(before + " Thêm.")
-    for name in ("Đặc tả", "Milestone", "Tình huống", "Bằng chứng"):
+    for name in ("Đặc tả", "Milestone", "tình huống", "Chạy thật"):
         expect(status(page, name)).to_have_text("Cần xem lại")
     page.wait_for_timeout(500)
     [kept] = stored(page)
@@ -244,8 +244,8 @@ def test_editing_a_situation_lapses_only_the_situations_and_the_run(mentor):
     page.keyboard.type("y")
     expect(status(page, "Đặc tả")).to_have_text("Đã duyệt")
     expect(status(page, "Milestone")).to_have_text("Đã duyệt")
-    expect(status(page, "Tình huống")).to_have_text("Cần xem lại")
-    expect(status(page, "Bằng chứng")).to_have_text("Cần xem lại")
+    expect(status(page, "tình huống")).to_have_text("Cần xem lại")
+    expect(status(page, "Chạy thật")).to_have_text("Cần xem lại")
 
 
 def test_the_approve_button_says_what_is_missing(mentor):
@@ -254,9 +254,7 @@ def test_the_approve_button_says_what_is_missing(mentor):
     mentor("tu-cham-buoc-2")
     button = page.get_by_role("button", name="Duyệt milestone")
     expect(button).to_be_disabled()
-    expect(page.locator(".bar-note")).to_have_text(
-        "Còn thiếu: duyệt đặc tả nghiệp vụ, milestone, tiêu chí chấm"
-    )
+    expect(page.locator(".bar-note")).to_have_text("Còn thiếu: duyệt đặc tả nghiệp vụ, milestone")
 
 
 def test_approving_marks_the_step_and_offers_the_next(mentor):
@@ -274,11 +272,11 @@ def test_approving_marks_the_step_and_offers_the_next(mentor):
     page.get_by_role("button", name="Duyệt milestone").click()
     page.get_by_role("link", name="Sang bước sau").click()
     page.get_by_role("button", name="Duyệt tình huống").click()
-    expect(status(page, "Tình huống")).to_have_text("Đã duyệt")
+    expect(status(page, "tình huống")).to_have_text("Đã duyệt")
     page.reload()
     expect(page.locator(".bar-done")).to_contain_text("Đã duyệt ngày")
     page.get_by_role("link", name="Sang bước sau").click()
-    expect(page.locator("h1")).to_have_text("Bằng chứng và năm lớp")
+    expect(page.locator("h1")).to_have_text("Chạy thật và chấm")
 
 
 def test_every_step_has_its_own_address_and_back_works(mentor):
@@ -288,9 +286,9 @@ def test_every_step_has_its_own_address_and_back_works(mentor):
         nav(page).filter(has_text=name).click()
         expect(page.locator("h1")).to_have_text(name)
         expect(page).to_have_url(re.compile(f"#{place}$"))
-        expect(page.locator("#side nav [aria-current=page]")).to_have_attribute("href", f"#{place}")
+        expect(page.locator("#nav nav [aria-current=page]")).to_have_attribute("href", f"#{place}")
     page.go_back()
-    expect(page.locator("h1")).to_have_text("Bằng chứng và năm lớp")
+    expect(page.locator("h1")).to_have_text("Chạy thật và chấm")
 
 
 @pytest.mark.parametrize("place", ["tu-cham-skill", "tu-cham-buoc-4", "tu-cham-la"])
@@ -330,10 +328,10 @@ def test_a_browser_that_blocks_storage_still_works_and_says_so(mentor):
     mentor()
     expect(page.locator(".flag").first).to_contain_text("Đóng tab này thì bài chấm sẽ mất")
     create(page, "Tạm")
-    expect(page.locator("#side .what b")).to_have_text("Tạm")
+    expect(page.locator("#what b")).to_have_text("Tạm")
     nav(page).filter(has_text="Đặc tả").click()
     expect(page.locator(".flag").first).to_contain_text("Đóng tab này")
-    page.locator("#side .what a").click()
+    page.locator("#what a").click()
     expect(page.locator(".projects .open")).to_have_text(["Tạm"])
 
 
@@ -405,7 +403,7 @@ def test_the_steps_open_from_one_button_on_a_phone(mentor):
     expect(toggle).to_contain_text("Đã duyệt")
     expect(nav(page).first).to_be_hidden()
     toggle.press("Enter")
-    nav(page).filter(has_text="Tình huống").click()
+    nav(page).filter(has_text="tình huống").click()
     expect(page.locator("h1")).to_have_text("Độ phức tạp và tình huống")
     expect(nav(page).first).to_be_hidden()
 
@@ -450,7 +448,7 @@ def test_a_part_that_cannot_be_drawn_says_so_and_leaves_the_rest_of_the_page(sel
     self_project.open_at(page, self_url, project, "tu-cham-buoc-2")
     expect(page.locator("main [role=alert]")).to_contain_text("Phần này không hiện được.")
     expect(page.locator(".milestones-item")).not_to_have_count(0)
-    expect(page.locator("#side nav a")).to_have_count(6)
+    expect(page.locator("#nav nav a")).to_have_count(6)
     assert failures
 
 
@@ -460,6 +458,6 @@ def test_a_part_that_cannot_be_opened_says_so_and_the_page_still_changes(self_ur
     page.add_init_script("IDBObjectStore.prototype.index = () => { throw new Error('no index'); };")
     self_project.open_at(page, self_url, self_project.situations_approved(), "tu-cham-buoc-3")
     page.get_by_role("link", name="Sang bước sau").click()
-    expect(page.locator("#main h1")).to_have_text("Bằng chứng và năm lớp")
+    expect(page.locator("#main h1")).to_have_text("Chạy thật và chấm")
     expect(page.locator("main [role=alert]")).to_contain_text("Phần này không hiện được.")
     assert any("no index" in one for one in failures)

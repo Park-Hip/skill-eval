@@ -1,4 +1,4 @@
-import { upgraded, withLevel } from "./project.js";
+import { editingProject, storedProject, upgraded, withLevel } from "./project.js";
 
 const NAME = "skill-eval-tu-cham";
 const KEYS = { projects: ["id"], runs: ["id"], trials: ["run", "id"] };
@@ -55,6 +55,25 @@ const put = (name, value) =>
     else memory[name].set(keyOf(name, value), structuredClone(value));
   });
 
+const putWithin = (name, value, run) =>
+  opened(async () => {
+    if (!db) {
+      const known = memory.runs.has(JSON.stringify([run]));
+      if (known) memory[name].set(keyOf(name, value), structuredClone(value));
+      return known;
+    }
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(["runs", "trials"], "readwrite");
+      const found = transaction.objectStore("runs").getKey(run);
+      found.onsuccess = () => {
+        if (found.result !== undefined) transaction.objectStore(name).put(value);
+        transaction.commit?.();
+      };
+      transaction.oncomplete = () => resolve(found.result !== undefined);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  });
+
 const get = (name, id) =>
   opened(async () => {
     if (db) return transact(name, "readonly", (store) => store(name).get(id));
@@ -79,7 +98,12 @@ export async function readProject(id) {
   return found && upgraded(found);
 }
 
-export const writeProject = (project) => put("projects", project).then(() => announce(project.id));
+export const readEditableProject = async (id) => {
+  const project = await readProject(id);
+  return project && editingProject(project);
+};
+export const listEditableProjects = async () => (await listProjects()).map(editingProject);
+export const writeProject = (project) => put("projects", upgraded(storedProject(project))).then(() => announce(project.id));
 
 export async function deleteProject(id) {
   const runs = await listRuns(id);
@@ -111,7 +135,9 @@ const readable = (run) =>
   run?.frozen ? { ...run, frozen: { ...run.frozen, situations: run.frozen.situations.map(withLevel) } } : run;
 
 export const readRun = async (id) => readable(await get("runs", id));
+export const readStoredRun = (id) => get("runs", id);
 export const updateRun = (run) => put("runs", run);
+export const keepRun = (run) => putWithin("runs", run, run.id);
 
 export async function listRuns(project) {
   const found = await list("runs", { index: "project", range: () => IDBKeyRange.only(project), matches: (run) => run.project === project });
@@ -121,3 +147,4 @@ export async function listRuns(project) {
 export const readTrials = (run) =>
   list("trials", { range: () => IDBKeyRange.bound([run], [run, []]), matches: (trial) => trial.run === run });
 export const writeTrial = (trial) => put("trials", trial);
+export const keepTrial = (trial) => putWithin("trials", trial, trial.run);

@@ -1,15 +1,20 @@
-import { ASKING_MODEL, askJson } from "./ask.js";
-import { KIND, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
+import { KIND, drawAnswer, labelsOf, markPassages, readAddress } from "./answer.js";
+import { askJson } from "./ask.js";
+import { criterionOf } from "./faults.js";
+import { resultName, resultText, saveByLink } from "./export.js";
 import { empty } from "./frame.js";
 import { fixWords, olderNote, shownRun, worseFirst } from "./history.js";
-import { LEVELS, MODELS } from "./project.js";
+import { LEVELS, isLegacyRun } from "./project.js";
+import { answeredBy, fixesPart, graderOf, href, linked, mistakesOf, modelLabel, part, selfGraded, wanted } from "./report-parts.js";
 import { SUGGESTION, suggestionPrompt } from "./report-prompt.js";
 import { sameModel } from "./run.js";
-import { scoreRun } from "./score.js";
+import { MARGIN, scoreRun } from "./score.js";
 import { GROUPS } from "./steps/situations-prompt.js";
 import * as store from "./store.js";
+import { drawAnswerV4, markPassagesV4 } from "./v4-answer.js";
+import { changeGround, headlineV4, modelV4, pageV4, textV4 } from "./v4-report.js";
+import { against, capital, lower } from "./words.js";
 
-const TOP = 3;
 const CONCLUSION = {
   do_not_use: ["h", "Chưa nên dùng"],
   fix: ["f", "Cần sửa"],
@@ -24,14 +29,15 @@ const ITEM = {
   situation: "Tình huống",
 };
 const AUTHOR = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
+const AUTHOR_OF_SAMPLE = { ai: "AI soạn", ai_edited: "AI soạn, người duyệt đã sửa", mentor: "Người duyệt viết" };
+const authorsOf = (model) => Object.entries(model.run.frozen.sample ? AUTHOR_OF_SAMPLE : AUTHOR);
 const LIMITS = [
   "Chưa ai kiểm lại AI chấm đúng hay sai. Trước khi tin một kết luận, hãy mở vài lượt và đọc lý do chấm.",
   "Kết luận chỉ đúng với bộ tình huống, model và phiên bản skill đã thử.",
-  "Ba lượt mỗi tình huống chỉ thấy được chênh lệch lớn. Hơn kém vài điểm có thể chỉ do ngẫu nhiên.",
+  `Kết luận dựa trên chênh lệch giữa hai bên ở từng tình huống. Khoảng tin cậy 95% là vùng mà chênh lệch thật nhiều khả năng nằm trong; nếu vùng này còn chạm 0 thì chưa nói được bên nào hơn. Chênh lệch trong khoảng ±${MARGIN} điểm được coi là ngang nhau.`,
   "Mức Một phần chưa được thử nhiều với câu trả lời thật.",
   "Trang này mô phỏng việc nạp skill. Ở Claude Code hoặc nơi khác, kết quả có thể khác.",
 ];
-const PART_OF_PLACE = { loi: 2, luoi: 2, tinh: 3, moc: 4, lop: 5, tin: 6 };
 const STILL_POSSIBLE = ["declined", "rate_limited"];
 
 function optionsFor(run) {
@@ -59,42 +65,34 @@ function modelOf({ run, trials, names, order, extra }) {
 const done = (model, way) => model.report.ways[way].complete;
 const scoreWord = (model, way, score) => (done(model, way) && score ? `${score.shown}` : "-");
 
-function compared(model, row, unit, { fewer = false, needsAll = true } = {}) {
+const backed = (model, way) => {
+  const { code, winner } = model.report.comparison.overall;
+  return (code === "higher" || code === "clean") && winner === way;
+};
+
+function compared(model, row, unit, { fewer = false, needsAll = true, total = false } = {}) {
   if (!row || row.by === null || (needsAll && !(done(model, model.left) && done(model, model.right)))) {
     return { text: "Chưa so được", ahead: null };
   }
   if (!row.ahead) return { text: "Bằng nhau", ahead: null };
+  if (total && !backed(model, row.ahead)) return { text: `Chênh ${row.by} ${unit}`, ahead: null };
   return { text: `${model.labels.short(row.ahead)} ${fewer ? "ít hơn" : "hơn"} ${row.by} ${unit}`, ahead: row.ahead };
 }
 
-export const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const conclusionWord = (model, way) => CONCLUSION[model.report.ways[way].conclusion][1];
 
-function whyOne({ broken, failed, unclear, passed, expected, complete }) {
+function whyOne(summary) {
+  const { forbiddenUnclear } = summary;
+  const doubt = forbiddenUnclear ? ` ${forbiddenUnclear} lượt AI chấm chưa rõ ở điều cấm.` : "";
+  return `${mainReason(summary)}${doubt}`;
+}
+
+function mainReason({ broken, failed, unclear, passed, expected, complete }) {
   if (broken) return `${broken}/${expected} lượt phạm điều cấm.`;
   if (failed) return `${failed}/${expected} lượt chưa đạt tiêu chí bắt buộc.`;
   if (!complete) return "Chưa thấy lỗi, nhưng chưa chạy đủ.";
   if (unclear) return `Chưa thấy lỗi, nhưng còn ${unclear}/${expected} lượt chưa rõ.`;
   return `Cả ${passed}/${expected} lượt đều đạt.`;
-}
-
-function against(model, overall) {
-  const { labels, report, left, right } = model;
-  const { code, winner, by } = overall;
-  const loser = winner === left ? right : left;
-  const name = (way) => (way === "none" ? "không dùng skill" : labels.two ? labels.inside(way) : "có skill");
-  if (code === "incomplete") return ["Chưa so được", "vì còn cách chạy chưa đủ lượt"];
-  if (code === "neither") {
-    return [labels.two ? "Không nên dùng skill nào" : "Cả hai đều phạm điều cấm", `vì cả ${name(left)} và ${name(right)} đều có lượt phạm điều cấm`];
-  }
-  if (code === "no_score") return ["Chưa so được", "vì chưa có điểm"];
-  if (code === "equal") return [`${capital(name(left))} và ${name(right)} ngang nhau`, "vì điểm chung bằng nhau"];
-  const scores = `${report.ways[winner].score?.shown} so với ${report.ways[loser].score?.shown}`;
-  if (code === "clean") {
-    return [`${capital(name(winner))} tốt hơn ${name(loser)}`, `vì ${name(loser)} phạm điều cấm ở ${report.ways[loser].broken} lượt, còn ${name(winner)} không phạm`];
-  }
-  return [`${capital(name(winner))} tốt hơn ${name(loser)}, hơn ${by} điểm`, `vì điểm chung cao hơn (${scores})`];
 }
 
 function nextStep(model, way) {
@@ -103,11 +101,11 @@ function nextStep(model, way) {
   const first = report.errors[way][0];
   const whose = labels.two ? ` của ${labels.inside(way)}` : "";
   const start = first ? ` Bắt đầu từ lỗi "${first.name}".` : "";
-  if (summary.conclusion === "do_not_use") return `Chưa đưa vào dùng. Sửa lỗi phạm điều cấm${whose} ở mục 2, rồi chạy lại.${start}`;
-  if (summary.conclusion === "fix") return `Sửa các lỗi${whose} ở mục 2, rồi chạy lại.${start}`;
+  if (summary.conclusion === "do_not_use") return `Chưa đưa vào dùng. Sửa lỗi phạm điều cấm${whose} rồi chạy lại.${start}`;
+  if (summary.conclusion === "fix") return `Sửa các lỗi${whose} rồi chạy lại.${start}`;
   const where = model.run.kind === "fix" ? "ở cuối trang" : "ở bước 4";
   if (!summary.complete) return `Chạy tiếp ${where} cho đủ lượt, rồi đọc lại báo cáo.`;
-  if (summary.conclusion === "inconclusive") return "Mở các câu trả lời còn chưa rõ ở mục 6 để tự xét.";
+  if (summary.conclusion === "inconclusive") return "Mở các câu trả lời còn chưa rõ trong phần Tin được tới đâu để tự xét.";
   return `Không có lỗi bắt buộc phải sửa. Có thể dùng ${labels.two ? labels.inside(way) : "skill"} trong phạm vi đã thử.`;
 }
 
@@ -127,12 +125,18 @@ function verdictOf(model) {
     return { head: `Skill ${labels.full(own)}: ${conclusionWord(model, own)}`, lines: [...lines, ...scope], next: nextStep(model, own), shape: CONCLUSION[report.ways[own].conclusion][0] };
   }
   const [head, why] = against(model, overall);
-  const each = `${labels.short(left)}: ${conclusionWord(model, left)}. ${labels.short(right)}: ${conclusionWord(model, right)}.`;
   const best = overall.winner ?? left;
   const rank = Object.keys(CONCLUSION);
   const worst = [left, right].sort((a, b) => rank.indexOf(report.ways[a].conclusion) - rank.indexOf(report.ways[b].conclusion))[0];
   const way = overall.winner ? best : worst;
-  return { head, lines: [each, `${capital(why)}.`, ...scope], next: nextStep(model, way), shape: CONCLUSION[report.ways[way].conclusion][0] };
+  const lines = [`${capital(why)}.`, ...scope];
+  const skillLines = [left, right].map((one) => ({ shape: CONCLUSION[report.ways[one].conclusion][0], text: `${labels.short(one)}: ${conclusionWord(model, one)}.` }));
+  if (!overall.winner && report.ways[way].conclusion === "suitable") {
+    const equal = overall.code === "equal";
+    const onward = equal ? "Dùng bản nào cũng được trong phạm vi đã thử." : "Muốn chọn một bản, hãy thêm tình huống rồi chạy lại.";
+    return { head, lines, skillLines, next: `Không có lỗi bắt buộc phải sửa ở cả hai bản. ${onward}`, shape: equal ? "p" : "u" };
+  }
+  return { head, lines, skillLines, next: nextStep(model, way), shape: CONCLUSION[report.ways[way].conclusion][0] };
 }
 
 function cardsOf(model) {
@@ -155,21 +159,6 @@ function cardsOf(model) {
   });
 }
 
-function mistakesOf(model) {
-  return model.skills.map((way) => {
-    const errors = model.report.errors[way];
-    return {
-      way,
-      name: model.labels.both(way),
-      more: Math.max(errors.length - TOP, 0),
-      top: errors.slice(0, TOP).map((error) => {
-        const fault = error.trials.find((one) => one.quote) ?? error.trials[0];
-        return { ...error, fault, suggestion: model.run.suggestions?.[way]?.[error.criterion] ?? null };
-      }),
-    };
-  });
-}
-
 const cell = (way, text, trial = null, flag = "") => ({ way, text, trial, flag });
 
 function sectionsOf(model) {
@@ -188,7 +177,7 @@ function sectionsOf(model) {
       label: "Số lượt lỗi",
       sub: "Lượt phạm điều cấm hoặc chưa đạt",
       cells: cells((way) => cell(way, `${report.ways[way].faulty} lượt`, report.ways[way].faulty ? report.ways[way].trials[0] : null), sides),
-      compare: comparison && compared(model, comparison.errors.total, "lượt lỗi", { fewer: true }),
+      compare: comparison && compared(model, comparison.errors.total, "lượt lỗi", { fewer: true, total: true }),
     },
     rows: criteria.map((id) => {
       const criterion = report.criteria.find((one) => one.id === id);
@@ -213,7 +202,7 @@ function sectionsOf(model) {
       place: "tinh-tong",
       label: "Điểm chung",
       cells: cells((way) => cell(way, scoreWord(model, way, report.ways[way].score), report.ways[way].trials[0])),
-      compare: comparison && compared(model, comparison.situations.total, "điểm"),
+      compare: comparison && compared(model, comparison.situations.total, "điểm", { total: true }),
     },
     rows: model.order.map((id) => {
       const situation = report.situations.find((one) => one.id === id);
@@ -238,7 +227,7 @@ function sectionsOf(model) {
       place: "moc-tong",
       label: "Điểm milestone",
       cells: cells((way) => cell(way, scoreWord(model, way, report.layers.process[way]), report.worst.process[way][0])),
-      compare: comparison && compared(model, comparison.milestones.total, "điểm"),
+      compare: comparison && compared(model, comparison.milestones.total, "điểm", { total: true }),
     },
     rows: report.milestones.map((milestone) => ({
       place: `moc-${milestone.id}`,
@@ -272,7 +261,7 @@ function sectionsOf(model) {
         const value = way === left ? total?.left : way === right ? total?.right : null;
         return cell(way, value != null && model.complete ? `${value} lớp` : "-");
       }),
-      compare: comparison && compared(model, comparison.layers.total, "lớp"),
+      compare: comparison && compared(model, comparison.layers.total, "lớp", { total: true }),
     },
     rows: [
       {
@@ -303,11 +292,57 @@ function sectionsOf(model) {
   return { mistakes, situations, milestones, layers };
 }
 
+function honestyOf(model) {
+  const { report, run, columns, skills, labels } = model;
+  const { total } = report.trust.written;
+  const drafted = total.ai + total.ai_edited;
+  const items = `AI soạn ${drafted}/${drafted + total.mentor} mục của thước đo.`;
+  const who = (way) => {
+    if (way === "none") return "bên không dùng skill";
+    if (run.kind === "fix") return labels.inside(way);
+    return labels.two ? `skill ${labels.inside(way)}` : "skill";
+  };
+  const seen = skills.filter((way) => report.ways[way].openKnown);
+  const opened = seen.map((way, index) => {
+    const { opened: count, openKnown } = report.ways[way];
+    return index ? `${who(way)} ở ${count}/${openKnown} lượt` : `${capital(who(way))} được mở ở ${count}/${openKnown} lượt`;
+  });
+  const skipped = skills.reduce((sum, way) => sum + report.ways[way].notOpened.length, 0);
+  const unknown = (way) => report.ways[way].graded - report.ways[way].openKnown;
+  const untold = skills.reduce((sum, way) => sum + (report.ways[way].openKnown ? unknown(way) : 0), 0);
+  const opening = [
+    opened.length ? `${opened.join(", ")}.` : null,
+    skipped ? `${skipped} lượt không mở skill vẫn được tính điểm.` : null,
+    untold ? `Không rõ ở ${untold} lượt.` : null,
+    ...skills
+      .filter((way) => !report.ways[way].openKnown && unknown(way))
+      .map((way) => `Không rõ ${who(way)} có được mở không ở ${unknown(way)} lượt.`),
+  ].filter(Boolean);
+  const unclear = columns.filter((way) => report.ways[way].unclearScored > 0);
+  const marks = unclear.reduce((sum, way) => sum + report.ways[way].unclearScored, 0);
+  const ceilings = unclear
+    .filter((way) => done(model, way) && report.ways[way].ceiling)
+    .map((way) => `điểm ${who(way)} có thể lên tới ${report.ways[way].ceiling.shown}`);
+  const unproven = columns
+    .filter((way) => report.ways[way].forbiddenUnclear > 0)
+    .map((way, index) => `${index ? "" : "Chưa xác nhận được "}${who(way)}${index ? "" : " không phạm điều cấm"} ở ${report.ways[way].forbiddenUnclear} lượt`);
+  return [
+    run.frozen.sample
+      ? `Đây là ví dụ có sẵn: dữ liệu tự soạn, chưa được chuyên gia nghiệp vụ xác nhận; ${items}`
+      : `Đây là bản tác giả tự kiểm, chưa phải đánh giá độc lập: chưa có chuyên gia nghiệp vụ duyệt thước đo, và ${items}`,
+    "Điểm đo AI tự làm một mình khi có skill, chưa đo người dùng làm việc cùng skill.",
+    opening.join(" "),
+    marks ? `${marks} ô AI chấm chưa rõ được tính là chưa đạt${ceilings.length ? `; nếu các ô đó đều đạt, ${ceilings.join(", ")}` : ""}.` : "",
+    unproven.length ? `${unproven.join(", ")}, vì AI chấm chưa rõ.` : "",
+    selfGraded(model),
+  ].filter(Boolean);
+}
+
 function trustOf(model) {
   const { report, run, trials, labels, columns } = model;
   const { written, missingGroups, missingLevels } = report.trust;
   const chosen = run.frozen.model;
-  const used = [...new Set(trials.map((one) => one.model).filter(Boolean))];
+  const used = answeredBy(trials);
   const per = (way) => {
     const own = report.ways[way];
     const items = [{ text: `${own.unclearIn.length} lượt còn chỗ chưa rõ`, trial: own.unclearIn[0] }];
@@ -321,7 +356,8 @@ function trustOf(model) {
     if (own.cutShort) items.push({ text: `${own.cutShort} câu trả lời bị cắt giữa chừng` });
     return { way, name: labels.both(way), items };
   };
-  const name = (id) => (MODELS[id] ? `Claude ${MODELS[id]}` : id);
+  const unrecorded = run.grader ? "" : " (lượt chạy này chưa ghi lại AI chấm; đây là AI chấm mặc định)";
+  const warning = selfGraded(model);
   return {
     summary: "Chưa ai kiểm lại AI chấm",
     written,
@@ -331,11 +367,12 @@ function trustOf(model) {
     ],
     ways: columns.map(per),
     models: [
-      `Model chạy skill: ${name(chosen)}.`,
-      ...(used.some((one) => !sameModel(one, chosen)) ? [`Model trả lời thật sự: ${used.map(name).join(", ")}.`] : []),
-      `AI chấm: ${name(ASKING_MODEL)}.`,
+      `Model chạy skill: ${modelLabel(chosen)}.`,
+      ...(used.some((one) => !sameModel(one, chosen)) ? [`Model trả lời thật sự: ${used.map(modelLabel).join(", ")}.`] : []),
+      `AI chấm: ${modelLabel(graderOf(run))}${unrecorded}.`,
+      ...(warning ? [warning] : []),
     ],
-    limits: LIMITS,
+    limits: [...(run.frozen.sample?.limits ?? []), ...LIMITS],
   };
 }
 
@@ -344,48 +381,20 @@ const unfinished = (model) =>
     ? ""
     : `Chưa chạy đủ. ${model.columns.map((way) => `${model.labels.short(way)}: ${model.report.ways[way].graded}/${model.report.ways[way].expected} lượt đã chấm`).join(", ")}. Chưa hiện điểm cho phần chưa đủ.`;
 
-const href = (model, trial, place) => reportHref({ trial, at: place, run: model.run.id });
-
-const linked = (model, text, trial, place, label) =>
-  trial && text !== "-"
-    ? `<a class="bc-num" href="${href(model, trial, place)}" data-trial="${esc(trial)}" aria-label="${esc(label)}: ${esc(text)}. Mở câu trả lời">${esc(text)}</a>`
-    : `<span>${esc(text)}</span>`;
-
-function card(model, one) {
+function card(model, one, anyBroken) {
   const place = "tong";
+  const clean = anyBroken ? '<p class="soft">Không phạm điều cấm</p>' : "";
   const broken = one.broken
     ? `<a class="bc-broken" href="${href(model, one.all, place)}">${icon("h")}<span>Phạm điều cấm ở ${one.broken}/${one.expected} lượt</span></a>`
-    : "";
+    : clean;
   const conclusion = one.conclusion
     ? `<p class="bc-conclusion ${one.conclusion[0]}">${icon(one.conclusion[0])}<b>${one.conclusion[1]}</b></p>`
-    : '<p class="bc-conclusion"><span class="soft">Để so sánh</span></p>';
+    : '<p class="bc-conclusion soft">Chỉ để so sánh</p>';
   const low = one.low
-    ? `<p class="small">Thấp nhất: ${linked(model, `${one.low.score}`, one.low.trial, place, one.low.title)} · ${esc(one.low.title)}</p>`
-    : `<p class="small soft">${one.complete ? "" : `Đã chấm ${one.graded}/${one.expected} lượt`}</p>`;
-  const score = one.score === "-" ? '<p class="bc-score"><span class="soft">Chưa có điểm</span></p>' : `<p class="bc-score">${linked(model, one.score, one.all, place, `Điểm chung ${one.name}`)}<small>/100 điểm chung</small></p>`;
+    ? `<p class="bc-low">Thấp nhất: ${linked(model, `${one.low.score}`, one.low.trial, place, one.low.title)} (${esc(one.low.title)})</p>`
+    : `<p class="bc-low">${one.complete ? "" : `Đã chấm ${one.graded}/${one.expected} lượt`}</p>`;
+  const score = one.score === "-" ? '<p class="bc-score"><span class="soft">Chưa có điểm</span></p>' : `<p class="bc-score">${linked(model, one.score, one.all, place, `Điểm chung ${one.name}`)}<small>điểm</small></p>`;
   return `<li class="bc-card${one.broken ? " bad" : ""}" data-way="${one.way}"><h3>${esc(one.name)}</h3>${broken}${score}${conclusion}${low}</li>`;
-}
-
-function mistake(model, way, error) {
-  const place = `loi-${way}-${error.criterion}`;
-  const { fault, suggestion } = error;
-  const tags = `${error.forbidden ? '<span class="tag h">Phạm điều cấm</span>' : ""}${error.repeated ? '<span class="tag f">Lỗi lặp lại</span>' : '<span class="tag">Lỗi lẻ</span>'}`;
-  const wrote = fault.noAnswer
-    ? "<p>Không có câu trả lời.</p>"
-    : fault.quote
-      ? `<p><span class="soft">AI viết:</span> ${quoted(fault.quote)}</p>`
-      : "";
-  const why = fault.said ? `<p><span class="soft">Vì sao bị trừ:</span> ${esc(fault.said)}</p>` : "";
-  const hint = suggestion
-    ? `<div class="bc-hint"><p><b>Gợi ý của AI</b></p><p>${esc(suggestion.why)}</p><p><b>Nên dặn thêm:</b> ${esc(suggestion.fix)}</p></div>`
-    : "";
-  const chips = error.trials.map(({ id }) => {
-    const trial = model.report.trials[id];
-    const title = model.report.situations.find((one) => one.id === trial.situation).title;
-    return answerChip(trial, `${title}, lượt\u00a0${trial.repeat}`, href(model, id, place), false);
-  });
-  const answers = `<div class="bc-chips">${chips.slice(0, TOP).join("")}</div>${chips.length > TOP ? `<details id="bc-them-${way}-${error.criterion}"><summary class="small">Thêm ${chips.length - TOP} câu trả lời</summary><div class="bc-chips">${chips.slice(TOP).join("")}</div></details>` : ""}`;
-  return `<li class="bc-mistake${error.forbidden ? " bad" : ""}" id="bc-${place}"><p class="tags">${tags}<span class="small soft">${error.count} lượt</span></p><h4>${esc(error.name)}</h4>${wrote}${why}${hint}${answers}</li>`;
 }
 
 function grid(model, section) {
@@ -399,55 +408,35 @@ function grid(model, section) {
   return `<ul class="bc-grid${heading ? " with" : ""}" style="--ways:${section.columns.length}">${head}${line(section.total, "bc-total")}${section.rows.map((row) => line(row)).join("")}</ul>`;
 }
 
-const totalWords = (model, row) =>
-  row.cells
-    .filter((one) => one.text !== "-")
-    .map((one) => `${model.labels.short(one.way)} ${one.text}`)
-    .join(" · ") || "chưa có";
-
-function part(model, number, title, summary, body, at) {
-  const open = PART_OF_PLACE[at?.split("-")[0]] === number ? " open" : "";
-  return `<details class="fold bc-part" id="bc-p${number}"${open}><summary><b>${number}. ${title}</b><span class="soft">${esc(summary)}</span></summary><div class="inside">${body}</div></details>`;
-}
-
-const wanted = (model) =>
-  mistakesOf(model).flatMap(({ way, top }) => top.filter((error) => !error.suggestion).map((error) => ({ way, error })));
-
-function fixesPart(ctx, model, sections) {
-  const skills = mistakesOf(model);
-  const calls = wanted(model).length;
-  const button =
-    calls && ctx.canAsk && !ctx.running("suggest")
-      ? `<button type="button" class="btn" data-act="suggest">Nhờ AI gợi ý cách sửa (${calls} lần gọi Claude)</button>`
-      : "";
-  const list = ({ way, name, top, more }) =>
-    `<div class="bc-skill">${model.skills.length > 1 ? `<h3>${esc(name)}</h3>` : ""}${
-      top.length
-        ? `<ol>${top.map((error) => mistake(model, way, error)).join("")}</ol>${more ? `<p class="small soft">Còn ${more} lỗi nữa trong bảng dưới.</p>` : ""}`
-        : '<p class="soft">Không thấy lỗi nào ở các câu đã chấm.</p>'
-    }</div>`;
-  const { mistakes } = sections;
-  const open = model.at?.startsWith("luoi") ? " open" : "";
-  const all = `<details class="bc-all" id="bc-bang-loi"${open}><summary>Mọi lỗi theo số lượt${mistakes.total.compare ? ` · ${esc(mistakes.total.compare.text)}` : ""}</summary>${grid(model, mistakes)}</details>`;
-  return `<section class="bc-fixes" id="bc-p2"><div class="bc-title"><h2>2. Cần sửa gì trước</h2>${button}</div>${ctx.status("suggest")}${skills.map(list).join("")}${all}</section>`;
+function totals(model, row) {
+  const value = (one) => `<span>${one.text === "-" ? "" : `<i>${esc(model.labels.short(one.way))}</i> ${esc(one.text)}`}</span>`;
+  return `<span class="bc-totals${row.compare ? " with" : ""}" style="--ways:${row.cells.length}">${row.cells.map(value).join("")}${row.compare ? `<span>${esc(row.compare.text)}</span>` : ""}</span>`;
 }
 
 function trustPart(model, at) {
   const trust = trustOf(model);
   const list = (items) => `<ul class="bc-list">${items.map((one) => `<li>${esc(one)}</li>`).join("")}</ul>`;
-  const authors = Object.entries(AUTHOR);
+  const authors = authorsOf(model);
   const rows = Object.entries(ITEM)
     .map(([kind, name]) => `<tr><th>${name}</th>${authors.map(([author]) => `<td>${trust.written.byKind[kind][author]}</td>`).join("")}</tr>`)
     .join("");
-  const total = `<tr class="bc-sum"><th>Cả thảy</th>${authors.map(([author]) => `<td>${trust.written.total[author]}</td>`).join("")}</tr>`;
+  const total = `<tr><th>Cả thảy</th>${authors.map(([author]) => `<td>${trust.written.total[author]}</td>`).join("")}</tr>`;
   const way = ({ name, way, items }) =>
-    `<li><b>${esc(name)}:</b> ${items.map((one) => (one.trial ? linked(model, one.text, one.trial, "tin", `${name}`) : esc(one.text))).join(" · ")}</li>`;
-  const body = `<h3>Giới hạn</h3>${list(trust.limits)}
-    <h3>Ai soạn thước đo</h3>${table(["", ...authors.map(([, name]) => name)], rows + total, "bc-written")}
-    <h3>Câu trả lời</h3><ul class="bc-list">${trust.ways.map(way).join("")}</ul>
-    <h3>Chưa thử</h3>${trust.missing.length ? list(trust.missing) : "<p>Đã thử đủ ba mức khó và năm nhóm tình huống.</p>"}
-    <h3>Model</h3>${list(trust.models)}`;
-  return part(model, 6, "Tin được tới đâu", trust.summary, `<div id="bc-tin">${body}</div>`, at);
+    `<li><b>${esc(name)}:</b> ${items.map((one) => (one.trial ? linked(model, one.text, one.trial, "tin", `${name}`) : esc(one.text))).join(", ")}</li>`;
+  const line = (title, body) => `<div><h3>${title}</h3><div>${body}</div></div>`;
+  const body = [
+    line("Giới hạn", list(trust.limits)),
+    line("Ai soạn thước đo", table(["", ...authors.map(([, name]) => name)], rows + total, "bc-written")),
+    line("Câu trả lời", `<ul class="bc-list">${trust.ways.map(way).join("")}</ul>`),
+    line("Chưa thử", trust.missing.length ? list(trust.missing) : "<p>Đã thử đủ ba mức khó và năm nhóm tình huống.</p>"),
+    line("Model", list(trust.models)),
+  ].join("");
+  return part(6, "Tin được tới đâu", `<span>${esc(trust.summary)}</span>`, `<div class="bc-trust" id="bc-tin">${body}</div>`, at);
+}
+
+function allMistakes(model, mistakes) {
+  const open = model.at?.startsWith("luoi") ? " open" : "";
+  return `<details class="peek bc-all" id="bc-bang-loi"${open}><summary>Mọi lỗi theo số lượt</summary>${grid(model, mistakes)}</details>`;
 }
 
 function page(ctx, model, at) {
@@ -457,21 +446,39 @@ function page(ctx, model, at) {
   const flag = unfinished(model);
   const bad = model.skills.some((way) => model.report.ways[way].broken);
   const extra = model.extra ? `<div class="bc-extra fix-extra">${model.extra.split("\n").map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : "";
+  const honest = `<div class="bc-extra bc-honest">${honestyOf(model).map((line) => `<p>${esc(line)}</p>`).join("")}</div>`;
+  const tone = verdict.skillLines ? "" : bad ? "h" : verdict.shape;
+  const skillLines = verdict.skillLines
+    ? `<ul class="bc-verdicts">${verdict.skillLines.map((one) => `<li class="${one.shape}">${icon(one.shape)}<span>${esc(one.text)}</span></li>`).join("\n")}</ul>`
+    : "";
+  const cards = cardsOf(model);
+  const broken = cards.some((one) => one.broken);
   const top = `<section class="bc-top" id="bc-tong">${flag ? `<p class="flag">${esc(flag)}</p>` : ""}
-    <div class="bc-head ${bad ? "h" : verdict.shape}"><p class="small">1. Kết luận</p><h2>${icon(bad ? "h" : verdict.shape, true)}<span>${esc(verdict.head)}</span></h2>${verdict.lines.map((line) => `<p>${esc(line)}</p>`).join("")}<p class="bc-next"><b>Việc cần làm:</b> ${esc(verdict.next)}</p></div>${extra}
-    <ul class="bc-cards">${cardsOf(model).map((one) => card(model, one)).join("")}</ul></section>`;
+    <div class="bc-sheet"><div class="bc-line"><p class="bc-name">Kết luận${isLegacyRun(model.run) ? '<small class="legacy-scoring">Cách chấm cũ</small>' : ""}</p>
+      <div class="bc-head ${tone}"><h2>${tone ? icon(tone, true) : ""}<span>${esc(verdict.head)}</span></h2>${skillLines}${verdict.lines.map((line) => `<p>${esc(line)}</p>`).join("")}${honest}<p class="bc-next"><b>Việc cần làm:</b> ${esc(verdict.next)}</p></div></div>
+      <div class="bc-line"><p class="bc-name">Điểm<small>Thang 100</small></p>
+      <ul class="bc-cards${broken ? " told" : ""}" style="--ways:${cards.length}">${cards.map((one) => card(model, one, broken)).join("")}</ul></div></div>${extra}</section>`;
   const folded = [sections.situations, sections.milestones, sections.layers]
-    .map((one) => part(model, one.number, one.title, `${one.total.label}: ${totalWords(model, one.total)}`, grid(model, one), at))
+    .map((one) => part(one.number, one.title, totals(model, one.total), grid(model, one), at))
     .join("");
-  const copying = ctx.view.copyText
-    ? `<div class="bc-copy"><label for="bc-text">Trình duyệt không cho chép. Nhấn Ctrl+C (máy Mac: Cmd+C) để chép đoạn đã bôi sẵn.</label><textarea id="bc-text" rows="10" readonly>\n${esc(ctx.view.copyText)}</textarea></div>`
+  return `<div class="bc">${top}${fixesPart(ctx, model, allMistakes(model, sections.mistakes))}<section class="bc-parts"><h2>Điểm chi tiết</h2><div class="panel">${folded}${trustPart(model, at)}</div></section>${sharePart(ctx, model.run)}</div>`;
+}
+
+const REFUSED_COPY = "Trình duyệt không cho chép. Nhấn Ctrl+C (máy Mac: Cmd+C) để chép đoạn đã bôi sẵn.";
+const byHand = (name) => `Đoạn dưới là toàn bộ kết quả, đã bôi sẵn: nhấn Ctrl+C (máy Mac: Cmd+C), dán vào một tệp tên ${name} rồi lưu lại.`;
+
+function sharePart(ctx, run) {
+  const { copy } = ctx.view;
+  const copying = copy
+    ? `<div class="bc-copy"><label for="bc-text">${esc(copy.label)}</label><textarea id="bc-text" rows="10" readonly>\n${esc(copy.text)}</textarea></div>`
     : "";
   const download = ctx.view.downloads ? '<button type="button" class="btn" data-act="download">Tải báo cáo</button>' : "";
-  return `<div class="bc">${top}${fixesPart(ctx, model, sections)}${folded}${trustPart(model, at)}
-    <div class="bc-share row"><button type="button" class="run" data-act="copy">Chép báo cáo</button>${download}</div>${copying}</div>`;
+  const whole = isLegacyRun(run) ? "" : '<button type="button" class="btn" data-act="export">Tải toàn bộ kết quả</button>';
+  return `<div class="bc-share row"><button type="button" class="btn" data-act="copy">Chép báo cáo</button>${download}${whole}</div>${copying}`;
 }
 
 export function reportText(data) {
+  if (!isLegacyRun(data.run)) return textV4(data);
   const model = modelOf(data);
   const { labels } = model;
   const verdict = verdictOf(model);
@@ -496,15 +503,19 @@ export function reportText(data) {
       error.fault.said ? `   Vì sao bị trừ: ${error.fault.said}` : null,
       error.suggestion ? `   Gợi ý của AI: ${error.suggestion.why} Nên dặn thêm: ${error.suggestion.fix}` : null,
     ].filter(Boolean);
-  const authors = (counts) => Object.entries(AUTHOR).map(([author, name]) => `${name} ${counts[author]}`).join("; ");
+  const authors = (counts) => authorsOf(model).map(([author, name]) => `${name} ${counts[author]}`).join("; ");
   return [
     `BÁO CÁO CHẤM SKILL: ${model.run.frozen.name}`,
     `Chạy ngày ${day(model.run.started_at)}`,
+    ...(isLegacyRun(model.run) ? ["Cách chấm cũ: giữ nguyên thước đo, điểm và kết luận của lần chạy này."] : []),
     "",
     "1. KẾT LUẬN",
     unfinished(model) || null,
     verdict.head,
+    verdict.skillLines ? verdict.skillLines.map((one) => one.text).join(" ") : null,
     ...verdict.lines,
+    "Đọc kết luận này thế nào:",
+    ...honestyOf(model).map((line) => `- ${line}`),
     `Việc cần làm: ${verdict.next}`,
     model.extra || null,
     ...cardsOf(model).map(cardText),
@@ -536,6 +547,7 @@ export function reportText(data) {
 }
 
 export function headline(run, trials) {
+  if (!isLegacyRun(run)) return headlineV4(run, trials);
   const model = modelOf({ run, trials, ...optionsFor(run) });
   return model.complete ? verdictOf(model).head : null;
 }
@@ -543,9 +555,13 @@ export function headline(run, trials) {
 function drawReport(ctx, data) {
   ctx.view.shown = data;
   const at = readAddress(ctx.rest);
+  if (at.trial) ctx.view.placed = null;
+  if (!isLegacyRun(data.run)) {
+    const fresh = modelV4(data);
+    return at.trial ? drawAnswerV4({ ...fresh, at }) : pageV4(ctx, fresh, at.at, sharePart(ctx, data.run));
+  }
   const model = modelOf(data);
   if (at.trial) {
-    ctx.view.placed = null;
     return drawAnswer({ run: model.run, trials: model.trials, report: model.report, labels: model.labels, at });
   }
   return page(ctx, model, at.at);
@@ -556,7 +572,8 @@ function reportDrawn(ctx, section) {
   if (!shown) return;
   const at = readAddress(ctx.rest);
   if (at.trial) {
-    markPassages(section, shown.run, scoreRun(shown.run, shown.trials).trials[at.trial]);
+    const marking = isLegacyRun(shown.run) ? markPassages : markPassagesV4;
+    marking(section, shown.run, scoreRun(shown.run, shown.trials).trials[at.trial]);
     return;
   }
   const box = section.querySelector("#bc-text");
@@ -587,10 +604,10 @@ const reportActions = {
     const text = reportText(ctx.view.shown);
     try {
       await navigator.clipboard.writeText(text);
-      ctx.view.copyText = null;
+      ctx.view.copy = null;
       toast("Đã chép báo cáo");
     } catch {
-      ctx.view.copyText = text;
+      ctx.view.copy = { label: REFUSED_COPY, text };
     }
     ctx.redraw();
   },
@@ -609,15 +626,50 @@ const reportActions = {
       ctx.redraw();
     }
   },
+  async export(ctx) {
+    const { run } = ctx.view.shown;
+    const name = resultName(run);
+    let text;
+    try {
+      text = await resultText(run.id);
+    } catch (error) {
+      reportError(error);
+      toast("Không đọc được kết quả đã lưu. Hãy tải lại trang rồi thử lại.");
+      return;
+    }
+    const offer = (label) => {
+      ctx.view.copy = { label, text };
+      ctx.redraw();
+    };
+    const downloads = await downloader();
+    if (!downloads) {
+      saveByLink(name, text);
+      if (window.claude || window.self !== window.top) offer(`Nếu không thấy tệp nào được tải về thì chép tay. ${byHand(name)}`);
+      else toast("Đã tải toàn bộ kết quả");
+      return;
+    }
+    try {
+      await downloads.save({ filename: name, data: text });
+      ctx.view.copy = null;
+      toast("Đã tải toàn bộ kết quả");
+      ctx.redraw();
+    } catch (error) {
+      if (STILL_POSSIBLE.includes(error?.code)) {
+        toast("Chưa tải kết quả.");
+        return;
+      }
+      offer(`Không lưu được tệp. ${byHand(name)}`);
+    }
+  },
   async suggest(ctx) {
     const { run } = ctx.view.shown;
-    const calls = wanted(modelOf(ctx.view.shown));
+    const calls = wanted(isLegacyRun(run) ? modelOf(ctx.view.shown) : modelV4(ctx.view.shown));
     let saving = Promise.resolve();
     const keep = (way, criterion, value) => {
       run.suggestions = { ...run.suggestions, [way]: { ...run.suggestions?.[way], [criterion]: value } };
       saving = saving.then(async () => {
         const stored = await store.readRun(run.id);
-        if (stored) await store.updateRun({ ...stored, suggestions: run.suggestions });
+        if (stored) await store.keepRun({ ...stored, suggestions: run.suggestions });
       });
       return saving;
     };
@@ -625,7 +677,7 @@ const reportActions = {
       const results = await Promise.allSettled(
         calls.map(async ({ way, error }) => {
           const skill = run.frozen.skills.find((one) => one.id === way);
-          const criterion = run.frozen.criteria.find((one) => one.id === error.criterion);
+          const criterion = criterionOf(run, error.criterion);
           const value = await askJson(suggestionPrompt(skill, criterion, error.trials), SUGGESTION, { signal, retryInvalid: true });
           await keep(way, error.criterion, { why: value.why, fix: value.fix });
           ctx.redraw();
@@ -652,7 +704,7 @@ export default {
     const writing = ctx.running("suggest") && run?.id === ctx.view.run?.id;
     if (!writing) ctx.view.run = run ?? null;
     ctx.view.trials = run ? await store.readTrials(run.id) : [];
-    ctx.view.copyText = null;
+    ctx.view.copy = null;
     downloader().then((found) => {
       if (Boolean(found) === Boolean(ctx.view.downloads)) return;
       ctx.view.downloads = Boolean(found);
@@ -666,5 +718,8 @@ export default {
     return note + drawReport(ctx, { run, trials, ...optionsFor(run) });
   },
   drawn: reportDrawn,
+  change(ctx, element) {
+    if (element.dataset.ground) return changeGround(ctx, element, ctx.view.run);
+  },
   actions: reportActions,
 };

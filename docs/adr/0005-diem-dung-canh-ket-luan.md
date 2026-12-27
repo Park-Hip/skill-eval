@@ -1,5 +1,9 @@
 # Điểm đứng cạnh kết luận và không làm đổi kết luận
 
+Trạng thái: còn hiệu lực, trừ phần "phạm điều cấm thì lượt đó 0 điểm".
+Phần đó đã được [ADR 0007](0007-diem-tong-co-trong-so.md) thay cho bài chấm version 4.
+Lần chạy chấm theo cách cũ vẫn giữ điểm và kết luận như đã chấm.
+
 v0.3 không có điểm tổng, vì một con số dễ che mất một lần phạm điều cấm.
 Mentor của v0.4 cần biết skill tốt hơn bao nhiêu sau khi sửa, và hai skill thì skill nào hơn.
 Bốn kết luận không trả lời được hai câu đó.

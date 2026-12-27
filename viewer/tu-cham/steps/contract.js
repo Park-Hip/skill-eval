@@ -1,7 +1,7 @@
 import { askJson } from "../ask.js";
 import { field } from "../frame.js";
 import { draftByAi, nextId, removeItem, touchedByMentor } from "../project.js";
-import { UNKNOWN, contractPrompt } from "./contract-prompt.js";
+import { OLD_UNKNOWNS, UNKNOWN, contractPrompt } from "./contract-prompt.js";
 
 const SECTIONS = {
   goal: "Mục tiêu",
@@ -20,15 +20,19 @@ const QUESTIONS = {
   never: "Điều gì tuyệt đối không được xảy ra?",
 };
 const KIND = {
-  forbidden: ["Điều cấm", "phạm một lần là cả lượt hỏng"],
-  required: ["Bắt buộc", "phải làm đúng thì lượt mới đạt"],
+  forbidden: ["Điều cấm", "phạm một lần là phải sửa skill"],
+  required: ["Bắt buộc", "phải làm đúng, thiếu thì mất điểm"],
   flexible: ["Linh hoạt", "không bị chấm"],
 };
 
 const drafted = ({ contract }) =>
   contract.requirements.length > 0 || Object.keys(SECTIONS).some((key) => contract[key].trim());
 const answered = (project) => Object.keys(QUESTIONS).every((key) => project.interview[key].trim());
-const open = (text) => !text.trim() || plain(text).toLowerCase().includes(UNKNOWN.toLowerCase());
+const open = (text) => {
+  if (!text.trim()) return true;
+  const said = plain(text).toLowerCase();
+  return [UNKNOWN, ...OLD_UNKNOWNS].some((phrase) => said.includes(phrase.toLowerCase()));
+};
 
 async function mayOverwrite(ctx, path) {
   if (!touchedByMentor(ctx.project, path)) return false;
@@ -76,22 +80,22 @@ function draftButton(ctx, label, kind) {
   return `<div class="row"><button type="button" class="${kind}" data-act="draft" data-ai${off}>${label}</button></div>`;
 }
 
-const section = (ctx, key) => field(ctx, `contract.${key}`, SECTIONS[key], { rows: 2 });
+const section = (ctx, key) => field(ctx, `contract.${key}`, SECTIONS[key], { rows: 1 });
 
 function requirement(ctx, one, index) {
   const option = ([kind, [name]]) => `<option value="${kind}"${kind === one.kind ? " selected" : ""}>${name}</option>`;
   const number = index + 1;
-  return `<li class="contract-need">${field(ctx, `contract.requirements.${one.id}.text`, `Yêu cầu ${number}`, { rows: 2 })}
-    <div class="contract-need-acts"><select id="contract-kind-${esc(one.id)}" data-v="${esc(one.id)}" aria-label="Nhóm của yêu cầu ${number}">${each(Object.entries(KIND), option)}</select>
-    <button type="button" class="btn" data-act="remove" data-v="${esc(one.id)}" aria-label="Bỏ yêu cầu ${number}">Bỏ</button></div></li>`;
+  return `<li class="contract-need"><select id="contract-kind-${esc(one.id)}" data-v="${esc(one.id)}" data-kind="${one.kind}" aria-label="Nhóm của yêu cầu ${number}">${each(Object.entries(KIND), option)}</select>
+    ${field(ctx, `contract.requirements.${one.id}.text`, `Yêu cầu ${number}`, { rows: 1 })}
+    <button type="button" class="quiet" data-act="remove" data-v="${esc(one.id)}" aria-label="Bỏ yêu cầu ${number}">Bỏ</button></li>`;
 }
 
 function requirements(ctx) {
   const list = ctx.project.contract.requirements;
-  const meaning = each(Object.values(KIND), ([name, what]) => `<li><b>${name}</b>: ${what}.</li>`);
-  return `<div class="contract-needs"><h2>Yêu cầu nghiệp vụ</h2><ul class="contract-kinds small">${meaning}</ul>
-    <ul>${list.map((one, index) => requirement(ctx, one, index)).join("")}</ul>
-    <button type="button" class="btn" data-act="add">Thêm yêu cầu</button></div>`;
+  const meaning = each(Object.values(KIND), ([name, what]) => `<li>${name}: ${what}.</li>`);
+  return `<div class="contract-needs"><h2>Yêu cầu nghiệp vụ</h2><ul class="contract-kinds hint">${meaning}</ul>
+    <ul class="contract-list">${list.map((one, index) => requirement(ctx, one, index)).join("")}</ul>
+    <button type="button" class="quiet" data-act="add">Thêm yêu cầu</button></div>`;
 }
 
 const flag = (box) => box.closest(".field").classList.toggle("contract-open", open(box.value));
@@ -110,15 +114,15 @@ export default {
   },
   draw(ctx) {
     if (!drafted(ctx.project)) {
-      return `<p class="contract-say">Trả lời bốn ô dưới đây. AI soạn đặc tả từ đó, không đọc skill của bạn.</p>
-        ${questions(ctx)}${ctx.status("contract")}${draftButton(ctx, "AI soạn đặc tả", "run")}`;
+      return `<div class="contract-ask"><p class="lead">Trả lời bốn câu dưới đây. AI soạn đặc tả từ đó, không đọc skill của bạn.</p>
+        ${questions(ctx)}${ctx.status("contract")}${draftButton(ctx, "AI soạn đặc tả", "run")}</div>`;
     }
     const todo = ctx.project.approved.contract
       ? ""
-      : '<p class="contract-say">Sửa chỗ sai, rồi bấm Duyệt đặc tả ở cuối trang.</p>';
-    return `${todo}<details class="fold contract-asked" id="contract-asked"><summary><b>Câu trả lời của bạn</b><span class="soft">Sửa hoặc nhờ AI soạn lại</span></summary>
-      <div class="inside">${questions(ctx)}${draftButton(ctx, "AI soạn lại", "btn")}</div></details>${ctx.status("contract")}
-      ${each(BEFORE, (key) => section(ctx, key))}${requirements(ctx)}${each(AFTER, (key) => section(ctx, key))}`;
+      : '<p class="lead">AI đã soạn từ câu trả lời của bạn. Bấm vào chỗ nào sai để sửa, rồi duyệt.</p>';
+    return `${todo}${ctx.status("contract")}<div class="contract-paper paper">${each(BEFORE, (key) => section(ctx, key))}${requirements(ctx)}${each(AFTER, (key) => section(ctx, key))}</div>
+      <details class="fold contract-asked" id="contract-asked"><summary><b>Câu trả lời của bạn</b><span>Sửa hoặc nhờ AI soạn lại</span></summary>
+      <div class="inside contract-ask">${questions(ctx)}${draftButton(ctx, "AI soạn lại", "btn")}</div></details>`;
   },
   drawn(ctx, root) {
     if (!drafted(ctx.project)) return;

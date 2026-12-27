@@ -11,12 +11,15 @@ whose `match` (one string or a list, all of them) is in the prompt. A call with 
 
 A rule answers with `text`, with `value` (a JSON value) or with an `error` code, which may carry
 `text` as the partial answer. `tool_calls` is a list of (name, input) run through `execute` before
-the answer. `wait` is in milliseconds, `times` limits the uses, `model` is what `modelApplied` says.
+the answer. A tool result over 32000 bytes of JSON fails the call and logs a console error. `wait`
+is in milliseconds, `times` limits the uses, `model` is what `modelApplied` says.
 
 `calls(page)` lists every call: kind ("text" or "json"), input, prompt (all turns joined), options
-(tools as names), remembered, and tools (name, input, result or error). `fake.peak` is the highest
-number of calls at once. `fake.clear()` forgets the rules, the calls and the remembered answers.
-An answer is remembered and given again, as the platform does, unless `cache: false` was passed.
+(tools as names), offered (name, description and input schema of each tool), remembered, and tools
+(name, input, result or error). `fake.kits` keeps, for each call with tools, the `execute` functions
+by name, so a test can call a tool itself. `fake.peak` is the highest number of calls at once.
+`fake.clear()` forgets the rules, the calls and the remembered answers. An answer is remembered and
+given again, as the platform does, unless `cache: false` was passed.
 """
 
 import json
@@ -28,6 +31,7 @@ SCRIPT = """
   const fake = (window.fake = {
     ...given,
     calls: [],
+    kits: [],
     running: 0,
     peak: 0,
     on(...rules) {
@@ -36,6 +40,7 @@ SCRIPT = """
     clear() {
       this.rules.length = 0;
       this.calls.length = 0;
+      this.kits.length = 0;
       this.peak = 0;
       memory.clear();
     },
@@ -49,18 +54,37 @@ SCRIPT = """
         reject({ code: "cancelled", message: "cancelled" });
       });
     });
+  const RESULT_BYTES = 32000;
+  const bounded = (tool) => {
+    const check = (result) => {
+      const encoded = typeof result === "string" ? result : JSON.stringify(result);
+      const size = new TextEncoder().encode(encoded).length;
+      if (size <= RESULT_BYTES) return result;
+      const said = `fake: tool ${tool.name} returned ${size} bytes, over ${RESULT_BYTES}`;
+      console.error(said);
+      throw new Error(said);
+    };
+    const execute = (given) => {
+      const result = tool.execute(given);
+      return result?.then ? result.then(check) : check(result);
+    };
+    return { ...tool, execute };
+  };
   const answer = async (kind, input, options) => {
     const prompt = typeof input === "string" ? input : input.map((turn) => turn.content).join("\\n\\n");
-    const { signal, tools, ...rest } = options;
+    const { signal, tools: given, ...rest } = options;
+    const tools = given?.map(bounded);
     const call = {
       kind,
       input,
       prompt,
       options: { ...rest, ...(tools ? { tools: tools.map((tool) => tool.name) } : {}) },
+      offered: (tools ?? []).map(({ execute, ...described }) => described),
       remembered: false,
       tools: [],
     };
     fake.calls.push(call);
+    if (tools) fake.kits.push(Object.fromEntries(tools.map((tool) => [tool.name, tool.execute])));
     fake.peak = Math.max(fake.peak, ++fake.running);
     try {
       if (tools && options.cache !== false) throw { code: "invalid_request", message: "cache with tools" };

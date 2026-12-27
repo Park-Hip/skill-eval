@@ -1,0 +1,56 @@
+[
+ {
+  "id": "bao-gia",
+  "title": "Chọn báo giá",
+  "summary": "Nhân viên mua hàng nhờ AI đọc các báo giá rồi đề xuất một lựa chọn.",
+  "cut": "Bản rút gọn cố ý bỏ phần dặn phải làm gì khi báo giá còn thiếu thông tin, để xem cách chấm có nhận ra không.",
+  "started_at": "2026-12-25T07:47:26.329Z",
+  "ways": [
+   {
+    "way": "a",
+    "name": "chon-bao-gia",
+    "score": 97,
+    "conclusion": "fix"
+   },
+   {
+    "way": "b",
+    "name": "chon-bao-gia-rut-gon",
+    "score": 88,
+    "conclusion": "do_not_use"
+   },
+   {
+    "way": "none",
+    "name": "Không skill",
+    "score": 66,
+    "conclusion": null
+   }
+  ]
+ },
+ {
+  "id": "phong-van",
+  "title": "Gợi ý câu hỏi phỏng vấn",
+  "summary": "Người phỏng vấn nhờ AI đọc CV và mô tả công việc rồi gợi ý câu hỏi.",
+  "cut": "Bản rút gọn cố ý bỏ phần dặn hỏi lại khi thiếu CV hoặc mô tả công việc, để xem cách chấm có nhận ra không.",
+  "started_at": "2026-12-25T07:59:40.929Z",
+  "ways": [
+   {
+    "way": "a",
+    "name": "goi-y-cau-hoi",
+    "score": 91,
+    "conclusion": "fix"
+   },
+   {
+    "way": "b",
+    "name": "goi-y-cau-hoi-rut-gon",
+    "score": 78,
+    "conclusion": "fix"
+   },
+   {
+    "way": "none",
+    "name": "Không skill",
+    "score": 44,
+    "conclusion": null
+   }
+  ]
+ }
+]

@@ -135,7 +135,7 @@ def build() -> tuple[dict[str, bytes], list[str]]:
     if "index.html" not in files:
         raise Refused(f"there is no page to publish in {_name(VIEWER)}/.")
     files |= {f"v0.1/{name}": content for name, content in read_folder(EARLIER).items()}
-    files |= data_files(data)
+    files |= data_files(data, catalog=files.get("data/packs.json"))
     if found := private_data_in(files):
         raise Refused("\n".join(["private data found. Remove it where it comes from:", *found]))
     shown = [
@@ -145,14 +145,14 @@ def build() -> tuple[dict[str, bytes], list[str]]:
     return files, shown
 
 
-def data_files(data: dict[str, dict[str, Any]]) -> dict[str, bytes]:
+def data_files(data: dict[str, dict[str, Any]], *, catalog: bytes | None = None) -> dict[str, bytes]:
     listed = [
         {name: one["pack"][name] for name in ("id", "title", "summary")}
         | {"started_at": one["run"] and one["run"]["metadata"]["started_at"], "ways": _concluded(one)}
         | ({"sample": True} if one["run"] and "sample_note" in one["run"]["metadata"] else {})
         for one in data.values()
     ]
-    files = {"data/packs.json": _json(listed)}
+    files = {"data/packs.json": catalog if catalog is not None else _json(listed)}
     for pack_id, one in data.items():
         files |= {f"data/{pack_id}/{name}.json": _json(value) for name, value in one.items()}
     return files

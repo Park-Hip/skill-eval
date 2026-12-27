@@ -28,9 +28,12 @@ from skill_eval.publish import EARLIER, data_files, data_of, read_folder
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "viewer"
 SAMPLES = ROOT / "samples"
+RETIRED = ROOT / "archive" / "vi-du-cach-cham-cu"
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     # Windows can take MIME types from the registry, so pin them.
     extensions_map = {
         ".html": "text/html; charset=utf-8",
@@ -51,8 +54,10 @@ class Server(ThreadingHTTPServer):
 def build(site: Path, data: dict[str, dict[str, Any]]) -> None:
     """Put the viewer in `site`, with the data of each pack."""
     shutil.copytree(VIEWER, site)
+    catalog = site / "data/packs.json"
     for name, content in (
-        data_files(data) | {f"v0.1/{n}": c for n, c in read_folder(EARLIER).items()}
+        data_files(data, catalog=catalog.read_bytes() if catalog.exists() else None)
+        | {f"v0.1/{n}": c for n, c in read_folder(EARLIER).items()}
     ).items():
         (site / name).parent.mkdir(parents=True, exist_ok=True)
         (site / name).write_bytes(content)
