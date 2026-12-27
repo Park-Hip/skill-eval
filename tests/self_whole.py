@@ -170,12 +170,12 @@ class Journey:
         if not self.reloads:
             return
         page = self.page
-        before = page.locator("#side nav small").all_inner_texts()
+        before = page.locator("#nav nav small").all_inner_texts()
         place = page.url
         page.goto("about:blank")
         page.goto(place)
         expect(page.locator(waiting).first).to_be_visible()
-        expect(page.locator("#side nav small")).to_have_text(before)
+        expect(page.locator("#nav nav small")).to_have_text(before)
 
     def button(self, name, **more):
         return self.page.get_by_role("button", name=name, **more)
@@ -273,7 +273,7 @@ class Journey:
     def report(self):
         page = self.page
         expect(page.locator(".bc-head h2")).to_be_visible()
-        expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+        expect(page.locator(".bc-head h2")).to_be_visible()
         self.seen("70-report")
         self.button("Nhờ AI gợi ý cách sửa").click()
         expect(page.locator(".bc-hint").first).to_be_visible()

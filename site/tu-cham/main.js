@@ -1,7 +1,8 @@
 import { availability, resume } from "./ask.js";
-import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenLabel } from "./frame.js";
+import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenBy } from "./frame.js";
 import { PARTS, RUN, approve, editByMentor, emptyProject, markChanged, valueAt } from "./project.js";
 import report from "./report.js";
+import { isTouched, placeSample, sampleIn } from "./samples.js";
 import * as store from "./store.js";
 import contract from "./steps/contract.js";
 import criteria from "./steps/criteria.js";
@@ -12,16 +13,17 @@ import situations from "./steps/situations.js";
 import skill from "./steps/skill.js";
 
 const PAGES = [
-  { route: "tu-cham-skill", name: "Skill của bạn", intro: "Đưa lên skill bạn muốn chấm.", steps: [skill] },
-  { route: "tu-cham-buoc-1", name: "Đặc tả nghiệp vụ", intro: "Ghi công việc này đòi hỏi gì, để chấm theo đó.", part: "contract", steps: [contract] },
-  { route: "tu-cham-buoc-2", name: "Milestone và trách nhiệm", intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
-  { route: "tu-cham-buoc-3", name: "Độ phức tạp và tình huống", intro: "Chốt tình huống thử, mức khó và đáp án trước khi chạy.", part: "situations", steps: [situations] },
-  { route: "tu-cham-buoc-4", name: "Bằng chứng và năm lớp", intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
-  { route: "tu-cham-buoc-5", name: "Kết luận và cải tiến", intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
+  { route: "tu-cham-skill", name: "Skill của bạn", lines: ["Skill", "của bạn"], intro: "Đưa lên skill bạn muốn chấm.", steps: [skill] },
+  { route: "tu-cham-buoc-1", name: "Đặc tả nghiệp vụ", lines: ["Đặc tả", "nghiệp vụ"], intro: "Ghi công việc này đòi hỏi gì, để chấm theo đó.", part: "contract", steps: [contract] },
+  { route: "tu-cham-buoc-2", name: "Milestone và trách nhiệm", lines: ["Milestone và", "trách nhiệm"], intro: "Chốt những milestone phải đạt và cách chấm từng milestone.", part: "milestones", steps: [milestones, criteria] },
+  { route: "tu-cham-buoc-3", name: "Độ phức tạp và tình huống", lines: ["Độ phức tạp", "và tình huống"], intro: "Chốt tình huống thử, mức khó và đáp án trước khi chạy.", part: "situations", steps: [situations] },
+  { route: "tu-cham-buoc-4", name: "Bằng chứng và năm lớp", lines: ["Bằng chứng", "và năm lớp"], intro: "Chạy skill nhiều lượt rồi chấm theo những gì bạn đã duyệt.", lapses: RUN, steps: [run] },
+  { route: "tu-cham-buoc-5", name: "Kết luận và cải tiến", lines: ["Kết luận", "và cải tiến"], intro: "Đọc kết quả, sửa skill rồi chạy lại.", steps: [report, fix] },
 ];
 const ADDRESS = /^#tu-cham(?:-(skill|buoc-[1-5])(?:-(.*))?)?$/i;
 const PAUSE = 300;
 const NO_AI = "Trang này chưa gọi được AI.";
+const CHECKING = "Trang đang kiểm tra xem có gọi được AI không.";
 const SAY = { rate_limited: "Tài khoản của bạn đang chạm giới hạn sử dụng. Chờ một lúc rồi bấm lại." };
 const BROKEN = '<p class="flag" role="alert">Phần này không hiện được. Bài chấm của bạn vẫn còn, không mất gì. Hãy tải lại trang.</p>';
 const CURRENT = "skill-eval-tu-cham";
@@ -202,23 +204,24 @@ function stateOf(project, page) {
 const firstOpen = (project) =>
   PAGES.find((page) => !["approved", "done"].includes(stateOf(project, page))) ?? PAGES.at(-1);
 
-function drawSide() {
+function drawNav() {
   const { project, page } = shown;
+  nameWork(project.name, "#tu-cham", "Đổi bài chấm");
   const item = (one, index) => {
     const state = stateOf(project, one);
     const here = one === page ? ' aria-current="page"' : "";
-    return `<a href="#${one.route}"${here} data-state="${state}"><span class="no">${index || ""}</span><span><b>${one.name}</b><small>${STATE[state]}</small></span></a>`;
+    return `<a href="#${one.route}"${here} data-state="${state}"><span class="no">${index || ""}</span><span><b>${one.lines.map((line) => `<span>${line}</span>`).join(" ")}</b><small>${STATE[state]}</small></span></a>`;
   };
-  const expanded = $("side").classList.contains("open");
-  const html = `<a class="brand" href="#"><span>Đánh giá skill</span></a><p class="what"><b>${esc(project.name)}</b><a class="small" href="#tu-cham">Đổi bài chấm</a></p>
-    <button type="button" class="steps-toggle btn" data-act="frame:steps" aria-expanded="${expanded}"><span>${page.name}</span><small>${STATE[stateOf(project, page)]}</small></button>
+  const number = PAGES.indexOf(page);
+  const expanded = $("nav").classList.contains("open");
+  const html = `<button type="button" class="steps-toggle" data-act="frame:steps" aria-expanded="${expanded}"><span>${number ? `Bước ${number}/${PAGES.length - 1}: ` : ""}${page.name}</span><small>${STATE[stateOf(project, page)]}</small></button>
     <nav aria-label="Các bước">${PAGES.map(item).join("")}</nav>`;
-  if (drawSide.last !== html || !$("side").querySelector("[data-state]")) {
-    const focused = $("side").contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
-    $("side").innerHTML = html;
-    if (focused) $("side").querySelector(`[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  if (drawNav.last !== html || !$("nav").querySelector("[data-state]")) {
+    const focused = $("nav").contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+    $("nav").innerHTML = html;
+    if (focused) $("nav").querySelector(`[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
-  drawSide.last = html;
+  drawNav.last = html;
 }
 
 function drawBar() {
@@ -231,11 +234,18 @@ function drawBar() {
   bar.hidden = !html;
 }
 
-function notes() {
+function sampleNote({ sample, ran, ...project }) {
+  const own = ran && isTouched({ sample, ...project }) ? " Bạn đã sửa hoặc chạy lại ví dụ này. Muốn xem bản gốc thì xóa nó trong danh sách bài chấm rồi mở lại từ trang đầu." : "";
+  return `<p class="flag plain"><b>Ví dụ có sẵn.</b> ${esc([...sample.limits, sample.cut].join(" "))}${own}</p>`;
+}
+
+function notes(project) {
   const line = (text) => `<p class="flag">${text}</p>`;
+  const reading = project?.sample && project.ran;
   return (
+    (project?.sample ? sampleNote(project) : "") +
     (saved ? "" : line("Trình duyệt đang chặn lưu. Đóng tab này thì bài chấm sẽ mất.")) +
-    (canAsk !== false ? "" : `<p class="flag" id="no-ai">${NO_AI} Muốn AI soạn và chấm, hãy mở trang trên claude.ai. Bạn vẫn đọc và sửa được bài chấm.</p>`)
+    (canAsk !== false || reading ? "" : `<p class="flag" id="no-ai">${NO_AI} ${OWN_COPY}</p>`)
   );
 }
 
@@ -243,10 +253,10 @@ function listPage() {
   const { list } = shown;
   const row = (project) => {
     const count = PARTS.filter((part) => project.approved[part]).length;
-    return `<li><div><a class="open" href="#${firstOpen(project).route}" data-act="frame:open" data-v="${project.id}">${esc(project.name)}</a><p class="small soft">Sửa ngày ${day(project.updated_at)}, đã duyệt ${count}/${PARTS.length} phần</p></div>
-      <div class="acts"><button type="button" class="btn" data-act="frame:rename" data-v="${project.id}" aria-label="Đổi tên ${esc(project.name)}">Đổi tên</button><button type="button" class="btn" data-act="frame:delete" data-v="${project.id}" aria-label="Xóa ${esc(project.name)}">Xóa</button></div></li>`;
+    return `<li><div><a class="open" href="#${firstOpen(project).route}" data-act="frame:open" data-v="${project.id}">${esc(project.name)}</a><p>Sửa ngày ${day(project.updated_at)}, đã duyệt ${count}/${PARTS.length} phần</p></div>
+      <div class="acts"><button type="button" class="quiet" data-act="frame:rename" data-v="${project.id}" aria-label="Đổi tên ${esc(project.name)}">Đổi tên</button><button type="button" class="quiet" data-act="frame:delete" data-v="${project.id}" aria-label="Xóa ${esc(project.name)}">Xóa</button></div></li>`;
   };
-  return `<p class="back"><a href="#">Đánh giá skill</a></p>${head("Chấm skill của bạn", "Mỗi bài chấm giữ skill, thước đo và kết quả của một công việc, ngay trong trình duyệt này.")}${notes()}
+  return `${head("Chấm skill của bạn", "Mỗi bài chấm giữ skill, thước đo và kết quả của một công việc. Mọi thứ được lưu trong trình duyệt này.")}${notes()}
     <div class="new"><label for="new-name">Tên bài chấm mới</label><div><input type="text" id="new-name" autocomplete="off" value="${esc(shown.draft)}"><button type="button" class="run" data-act="frame:create"${shown.draft.trim() ? "" : " disabled"}>Tạo bài chấm</button></div></div>
     <h2>Bài chấm đã có</h2>${list.length ? `<ul class="projects">${each(list, row)}</ul>` : '<p class="empty">Chưa có bài chấm nào.</p>'}`;
 }
@@ -254,16 +264,17 @@ function listPage() {
 function stepPage() {
   const { project, page, rest } = shown;
   const contexts = contextsOf(project, page, rest);
-  const number = PAGES.indexOf(page);
   const sections = page.steps.map((step, index) => {
     const html = contexts[index].view.closed ? BROKEN : orElse(BROKEN, () => step.draw(contexts[index]));
     return html ? `<section class="part" data-step="${index}">${html}</section>` : "";
   });
-  return `<div class="step">${number ? `<p class="small soft">Bước ${number}/${PAGES.length - 1}</p>` : ""}${head(page.name, page.intro)}${notes()}${sections.join("")}</div><footer class="bar" id="bar" hidden></footer>`;
+  return `<div class="step">${head(page.name, page.intro)}${notes(project)}${sections.join("")}</div><footer class="bar" id="bar" hidden></footer>`;
 }
 
 const KEPT = ["field", "act"];
 const FOCUSABLE = "a[href], button, input, select, textarea, summary";
+const TYPED = "input, select, textarea";
+const GROWS = CSS.supports("field-sizing", "content");
 
 function selectorOf(element) {
   if (!element || element === document.body) return null;
@@ -276,6 +287,15 @@ function selectorOf(element) {
   return `[data-${name}="${CSS.escape(element.dataset[name])}"]${value}`;
 }
 
+function fit(root) {
+  if (GROWS) return;
+  for (const box of root.querySelectorAll("textarea[data-field]")) {
+    if (!box.getClientRects().length) continue;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+  }
+}
+
 const folded = (element) => Boolean(element.closest("details:not([open]) > :not(summary)"));
 
 const reachable = (root, also) =>
@@ -284,12 +304,13 @@ const reachable = (root, also) =>
   );
 
 function explain(main) {
-  if (canAsk !== false) return;
+  if (canAsk) return;
+  const why = canAsk === null ? CHECKING : NO_AI;
   for (const one of main.querySelectorAll("[data-ai]")) {
     const seen = one.closest("label") ?? one;
-    seen.title = NO_AI;
-    one.title = NO_AI;
-    one.setAttribute("aria-describedby", "no-ai");
+    seen.title = why;
+    one.title = why;
+    if (canAsk === false) one.setAttribute("aria-describedby", "no-ai");
   }
 }
 
@@ -306,9 +327,9 @@ function paint() {
   const range = focused && typeof focused.selectionStart === "number" ? [focused.selectionStart, focused.selectionEnd] : null;
   const value = range ? focused.value : null;
   const unfolded = [...main.querySelectorAll("details[id]")].map((one) => [one.id, one.open]);
-  const at = [$("app").scrollTop, scrollY];
+  const top = scrollY;
   if (shown.project) {
-    drawSide();
+    drawNav();
     main.innerHTML = stepPage();
     drawBar();
     main.querySelectorAll("[data-step]").forEach((section) => {
@@ -319,16 +340,17 @@ function paint() {
     explain(main);
   } else main.innerHTML = listPage();
   for (const [id, state] of unfolded) if ($(id)) $(id).open = state;
-  $("app").scrollTop = at[0];
-  scrollTo(0, at[1]);
+  fit(main);
+  scrollTo(0, top);
   const again = selector && main.querySelector(selector);
   if (again && !again.disabled && !folded(again)) {
     if (range && !again.dataset.field) again.value = value;
     again.focus({ preventScroll: true });
     if (range) again.setSelectionRange(...range);
   } else if (place >= 0) {
-    const near = reachable(main);
-    (near[Math.min(place, near.length - 1)] ?? main.querySelector("h1"))?.focus({ preventScroll: true });
+    const all = reachable(main);
+    const near = all[Math.min(place, all.length - 1)];
+    (!near || near.matches(TYPED) ? main.querySelector("h1") : near)?.focus({ preventScroll: true });
   }
 }
 
@@ -337,13 +359,40 @@ function redraw() {
   pending = setTimeout(paint);
 }
 
+async function openSample(id, mine) {
+  let placed;
+  try {
+    placed = await placeSample(id);
+  } catch (error) {
+    reportError(error);
+    if (mine === turn) $("main").innerHTML = `${head("Không mở được ví dụ", "Tải lại trang rồi thử lại.")}<p class="err">${esc(error.message)}</p>`;
+    return;
+  }
+  const { project, fresh } = placed;
+  deleted.delete(project.id);
+  if (fresh) {
+    projects.delete(project.id);
+    for (const key of views.keys()) if (key.startsWith(`${project.id}/`)) views.delete(key);
+  }
+  if (mine !== turn) return;
+  remember(project.id);
+  location.replace(`#${firstOpen(await projectFor(project.id)).route}`);
+}
+
 async function show() {
   const mine = ++turn;
   flush();
   closeDialog();
+  const sample = sampleIn(location.hash);
+  if (sample) {
+    shown = null;
+    drawNav.last = null;
+    await openSample(sample, mine);
+    return;
+  }
   if (!ours()) {
     shown = null;
-    drawSide.last = null;
+    drawNav.last = null;
     return;
   }
   const [, step, rest = ""] = ADDRESS.exec(location.hash) ?? [];
@@ -374,13 +423,15 @@ async function show() {
   document.title = `${project ? page.name : "Chấm skill của bạn"} - Đánh giá skill`;
   $("top").hidden = true;
   $("top").innerHTML = "";
-  $("side").classList.remove("open");
-  if (!project) $("side").innerHTML = "";
-  drawSide.last = null;
+  $("nav").classList.remove("open");
+  if (!project) {
+    $("nav").innerHTML = "";
+    nameWork();
+  }
+  drawNav.last = null;
   if (!same) $("main").innerHTML = "";
   paint();
   if (same) return;
-  $("app").scrollTop = 0;
   scrollTo(0, 0);
   $("main").querySelector("h1")?.focus({ preventScroll: true });
 }
@@ -456,10 +507,10 @@ const ACTIONS = {
     redraw();
   },
   steps() {
-    $("side").classList.toggle("open");
-    drawSide.last = null;
-    drawSide();
-    $("side").querySelector(".steps-toggle").focus();
+    $("nav").classList.toggle("open");
+    drawNav.last = null;
+    drawNav();
+    $("nav").querySelector(".steps-toggle").focus();
   },
 };
 
@@ -495,8 +546,8 @@ async function typed(element) {
   markChanged(project, part);
   save(project);
   const by = $("main").querySelector(`[data-by="${CSS.escape(path)}"]`);
-  if (by) by.textContent = writtenLabel(project, path);
-  drawSide();
+  if (by) by.innerHTML = writtenBy(project, path);
+  drawNav();
   drawBar();
 }
 
@@ -508,6 +559,7 @@ function onInput({ target }) {
   }
   if (!shown.project) return;
   if (target.dataset.field) typed(target);
+  if (target.matches("textarea")) fit(target.parentElement);
   const [step, ctx] = stepAt(target);
   step?.input?.(ctx, target);
   drawBar();
@@ -527,6 +579,9 @@ document.addEventListener("click", onClick);
 document.addEventListener("input", onInput);
 document.addEventListener("change", onChange);
 document.addEventListener("keydown", onKey);
+document.addEventListener("toggle", ({ target }) => shown?.project && target.open && fit(target), true);
+addEventListener("resize", () => shown?.project && fit($("main")));
+document.fonts?.ready.then(() => shown?.project && fit($("main")));
 document.addEventListener("compositionstart", () => {
   composing = true;
 });

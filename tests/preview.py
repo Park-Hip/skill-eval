@@ -51,8 +51,10 @@ class Server(ThreadingHTTPServer):
 def build(site: Path, data: dict[str, dict[str, Any]]) -> None:
     """Put the viewer in `site`, with the data of each pack."""
     shutil.copytree(VIEWER, site)
+    catalog = site / "data/packs.json"
     for name, content in (
-        data_files(data) | {f"v0.1/{n}": c for n, c in read_folder(EARLIER).items()}
+        data_files(data, catalog=catalog.read_bytes() if catalog.exists() else None)
+        | {f"v0.1/{n}": c for n, c in read_folder(EARLIER).items()}
     ).items():
         (site / name).parent.mkdir(parents=True, exist_ok=True)
         (site / name).write_bytes(content)

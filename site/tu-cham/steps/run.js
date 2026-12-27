@@ -41,7 +41,7 @@ export const STOPS = {
 const wayName = (project, way) =>
   way === "none" ? "Không dùng skill" : (project.skills.find((skill) => skill.id === way)?.name ?? `Skill ${way.toUpperCase()}`);
 
-export const duration = (ms) => {
+const duration = (ms) => {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   return minutes ? `${minutes} phút ${seconds % 60} giây` : `${seconds} giây`;
@@ -92,16 +92,17 @@ function offer(ctx) {
   const found = estimate(project);
   const ways = waysOf(project).map((way) => esc(wayName(project, way)));
   return `<div class="run-offer"><p class="run-count"><b>${found.trials} lượt</b>: ${found.situations} tình huống, ${found.ways} cách chạy, mỗi cách ${found.repeats} lượt.</p>
-    <p class="small soft">Các cách chạy: ${ways.join(", ")}.</p>
-    <p>Khoảng <b>${found.calls}</b> lần gọi Claude. Đây là ước tính, các vòng gọi công cụ có thể làm tăng thêm.</p>
-    <p>Số lần gọi này sẽ trừ vào gói Claude của bạn.</p>
-    <p>Giữ tab này mở cho tới khi chạy xong. Lỡ đóng thì mở lại và bấm Chạy tiếp.</p></div>
+    <dl class="facts"><div><dt>Cách chạy</dt><dd>${ways.join(", ")}</dd></div>
+      <div><dt>Chi phí</dt><dd>Khoảng <b>${found.calls}</b> lần gọi Claude. Đây là ước tính, gọi công cụ nhiều vòng thì có thể tăng thêm. Số lần gọi này sẽ trừ vào gói Claude của bạn.</dd></div>
+      <div><dt>Khi đang chạy</dt><dd>Giữ tab này mở cho tới khi chạy xong. Lỡ đóng thì mở lại và bấm Chạy tiếp.</dd></div></dl></div>
     ${blocker(ctx.view)}<div class="run-acts">${startButton(ctx, "Chạy thật")}</div>`;
 }
 
-export function progress(run, trials, name = (way) => wayName(run.frozen, way)) {
+const meter = (trials) =>
+  `<progress class="run-meter" max="${trials.length}" value="${trials.filter(isDone).length}" aria-label="Số lượt đã xong"></progress>`;
+
+function counts(run, trials, name = (way) => wayName(run.frozen, way)) {
   const project = run.frozen;
-  const done = trials.filter(isDone).length;
   const cell = (situation, way) => {
     const own = trials.filter((trial) => trial.situation === situation && trial.way === way);
     const count = own.filter(isDone).length;
@@ -109,14 +110,14 @@ export function progress(run, trials, name = (way) => wayName(run.frozen, way)) 
   };
   const row = (id) =>
     `<tr><th scope="row">${esc(project.situations.find((one) => one.id === id).title)}</th>${each(run.ways, (way) => cell(id, way))}</tr>`;
-  return `<p class="run-total"><b>${done}/${trials.length}</b> lượt đã xong</p>
-    <progress class="run-meter" max="${trials.length}" value="${done}" aria-label="Số lượt đã xong"></progress>
-    <table class="run-table"><thead><tr><th scope="col">Tình huống</th>${each(run.ways, (way) => `<th scope="col">${esc(name(way))}</th>`)}</tr></thead><tbody>${each(run.situations, row)}</tbody></table>`;
+  return `<div class="scroll"><table class="run-table"><thead><tr><th scope="col">Tình huống</th>${each(run.ways, (way) => `<th scope="col">${esc(name(way))}</th>`)}</tr></thead><tbody>${each(run.situations, row)}</tbody></table></div>`;
 }
 
-function running(ctx, { run, trials }) {
-  return `<p class="run-time">Đã chạy <span data-elapsed>${duration(elapsedOf(run))}</span>. Giữ tab này mở.</p>${progress(run, trials)}`;
-}
+export const progress = (run, trials, name) =>
+  `<p class="run-total"><b>${trials.filter(isDone).length}/${trials.length}</b> lượt đã xong</p>${meter(trials)}${counts(run, trials, name)}`;
+
+export const running = (run, trials, said, name) =>
+  `${meter(trials)}<p class="run-time">${said} <span data-elapsed>${duration(elapsedOf(run))}</span>. Giữ tab này mở.</p>${counts(run, trials, name)}`;
 
 export function stopped(run, trials, otherModel) {
   const count = trials.filter(isDone).length;
@@ -127,7 +128,9 @@ export function stopped(run, trials, otherModel) {
           otherModel,
         ]
       : (STOPS[run.stopped] ?? ["Lần chạy đang tạm dừng.", "Bấm Chạy tiếp để làm nốt."]);
-  const kept = `Đã giữ ${count} lượt xong và mọi câu trả lời đã có. Trang không hỏi lại những câu đó.`;
+  const kept = count
+    ? `Đã giữ ${count} lượt xong và mọi câu trả lời đã có. Trang không hỏi lại những câu đó.`
+    : "Chưa lượt nào xong. Câu nào đã trả lời thì trang giữ lại, không hỏi lại.";
   return flag(`<b>${cause}</b>`, kept, next);
 }
 
@@ -148,7 +151,7 @@ function finished(ctx, { run, trials }) {
       <div class="run-acts"><button type="button" class="run" data-act="again" data-ai${ctx.view.tools === true ? "" : " disabled"}>Chạy lại phần lỗi</button></div>`
     : "";
   return `<div class="run-done">${icon("p")}<div><p><b>Đã chạy xong ${trials.length} lượt.</b></p>${lost}<p><a href="#tu-cham-buoc-5">Đọc kết luận ở bước 5</a></p></div></div>
-    ${again}<details class="run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
+    ${again}<details class="peek run-detail" id="run-detail"><summary>Số lượt theo tình huống</summary>${progress(run, trials)}</details>`;
 }
 
 function body(ctx) {
@@ -156,13 +159,13 @@ function body(ctx) {
   const { found, active } = view;
   const approved = approvedAll(project);
   const driven = activeRun(project.id);
-  if (found && driven === found.run.id) return running(ctx, found);
+  if (found && driven === found.run.id) return running(found.run, found.trials, "Đã chạy");
   if (driven && approved) return empty("Bài chấm này đang có một lần chạy khác. Chờ xong rồi chạy thật.");
   if (ctx.running(KEY)) return "";
   const current = isCurrent(project, found);
   if (active === "elsewhere" && approved) return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;
   if (current) return found.run.finished_at ? finished(ctx, found) : paused(ctx, found);
-  const old = found ? '<p class="small soft run-old">Bài chấm đã đổi sau lần chạy trước, nên phải chạy lại từ đầu. Lần chạy cũ vẫn được giữ.</p>' : "";
+  const old = found ? '<p class="run-old">Bài chấm đã đổi sau lần chạy trước, nên phải chạy lại từ đầu. Lần chạy cũ vẫn được giữ.</p>' : "";
   return `${old}${approved ? offer(ctx) : empty(NOT_APPROVED)}`;
 }
 

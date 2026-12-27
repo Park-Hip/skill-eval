@@ -268,7 +268,7 @@ export function skippedLine(left = []) {
   const reasons = new Map();
   for (const one of left) reasons.set(one.why, [...(reasons.get(one.why) ?? []), one]);
   const parts = [...reasons].map(([why, list]) => `${shortList(list.map((one) => one.path))} (${why})`);
-  return `<p class="small skill-skipped">Đã bỏ qua: ${esc(parts.join("; "))}</p>`;
+  return `<p class="hint skill-skipped">Đã bỏ qua: ${esc(parts.join("; "))}</p>`;
 }
 
 function intake(ctx, slot) {
@@ -278,7 +278,7 @@ function intake(ctx, slot) {
   const second = slot === "b";
   const title = project.skills.some((one) => one.id === slot) ? "Thay skill" : second ? "Skill thứ hai" : "";
   const files = view.files?.length
-    ? `<p class="small soft">Kèm ${view.files.length} file: ${esc(shortList(view.files.map((file) => file.path)))}</p>`
+    ? `<p class="hint">Kèm ${view.files.length} file: ${esc(shortList(view.files.map((file) => file.path)))}</p>`
     : "";
   const doubt = view.doubt
     ? `<div class="skill-doubt" role="alert"><p>${esc(REFUSED[view.doubt.kind])} AI không chỉ ra được câu nào trong skill nói vậy, nên bạn quyết định.</p>
@@ -288,13 +288,13 @@ function intake(ctx, slot) {
     `<label class="btn skill-pick"${off ? " aria-disabled=\"true\"" : ""}>${label}<input type="file" id="${id}" data-ai ${extra}${off}></label>`;
   return `<div class="skill-intake">${title ? `<h2>${title}</h2>` : ""}
     ${second ? '<p class="soft">Hai skill phải khác tên và cùng làm một việc.</p>' : ""}
-    <p class="small soft">Bỏ tên thật và dữ liệu khách hàng trước. Skill được lưu trong trình duyệt này và gửi tới Claude bằng tài khoản của bạn.</p>
-    <label class="skill-label" for="skill-text">Dán nội dung file SKILL.md</label>
-    <textarea id="skill-text" rows="8" spellcheck="false">\n${esc(view.draft ?? "")}</textarea>${files}
+    <label for="skill-text">Dán nội dung file SKILL.md</label>
+    <p class="hint">Bỏ tên thật và dữ liệu khách hàng trước. Skill được lưu trong trình duyệt này và gửi tới Claude bằng tài khoản của bạn.</p>
+    <textarea id="skill-text" rows="10" spellcheck="false">\n${esc(view.draft ?? "")}</textarea>${files}
     ${view.problem ? errorLine(view.problem) : ""}${doubt}${ctx.status("read")}
     <div class="row"><button type="button" class="run" data-act="use" data-ai${off || !view.draft?.trim() ? " disabled" : ""}>Dùng nội dung này</button>
       <span class="soft">hoặc</span>${picker("skill-files", "Chọn file", "multiple")}${picker("skill-folder", "Chọn cả thư mục", "webkitdirectory")}
-      ${project.skills.length ? `<button type="button" class="btn skill-cancel" data-act="cancel"${busy ? " disabled" : ""}>Thôi</button>` : ""}</div></div>`;
+      ${project.skills.length ? `<button type="button" class="quiet skill-cancel" data-act="cancel"${busy ? " disabled" : ""}>Thôi</button>` : ""}</div></div>`;
 }
 
 function card(ctx, skill) {
@@ -303,18 +303,18 @@ function card(ctx, skill) {
   const made = MADE[skill.kind] ? `${MADE[skill.kind]}. ` : "";
   const files = count ? `${count} file kèm theo` : "Không có file kèm theo";
   const attached = each(skill.files, (file) => `<p class="skill-file">${esc(file.path)}</p><pre>${esc(file.text)}</pre>`);
-  return `<div class="skill-card">${two ? `<p class="small soft">Skill ${skill.id.toUpperCase()}</p>` : ""}
+  const remove = skill.id === "b" ? '<button type="button" class="quiet" data-act="remove">Bỏ skill này</button>' : "";
+  return `<div class="skill-card line-up"><p class="name">Skill${two ? ` ${skill.id.toUpperCase()}` : ""}</p><div>
     <h2>${esc(skill.name)}</h2><p>${esc(skill.description)}</p>
-    <p class="small soft">${made}${files}.</p>
-    ${skippedLine(ctx.view.skipped?.[skill.id])}
-    <details class="fold" id="skill-body-${skill.id}"><summary><b>Xem nội dung skill</b></summary><div class="inside"><pre>${esc(skill.body)}</pre>${attached}</div></details>
-    <div class="row"><button type="button" class="btn" data-act="replace" data-v="${skill.id}">Thay skill</button>${skill.id === "b" ? '<button type="button" class="btn" data-act="remove">Bỏ skill này</button>' : ""}</div></div>`;
+    <p class="hint">${made}${files}.</p>${skippedLine(ctx.view.skipped?.[skill.id])}
+    <details class="peek" id="skill-body-${skill.id}"><summary>Xem nội dung skill</summary><div class="inside"><pre>${esc(skill.body)}</pre>${attached}</div></details></div>
+    <div class="acts"><button type="button" class="quiet" data-act="replace" data-v="${skill.id}">Thay skill</button>${remove}</div></div>`;
 }
 
 function modelChoice(project) {
   const option = ([id, name]) => `<option value="${id}"${id === project.model ? " selected" : ""}>${name}</option>`;
-  return `<div class="skill-model"><label class="skill-label" for="skill-model">Model chạy skill</label>
-    <select id="skill-model">${each(Object.entries(MODELS), option)}</select><p class="small soft">Chọn model mà người dùng skill sẽ dùng.</p></div>`;
+  return `<div class="skill-model line-up"><label class="name" for="skill-model">Model chạy skill</label>
+    <div><select id="skill-model">${each(Object.entries(MODELS), option)}</select><p class="hint">Chọn model mà người dùng skill sẽ dùng.</p></div></div>`;
 }
 
 export default {
@@ -333,7 +333,7 @@ export default {
           ? intake(ctx, "b")
           : slot
             ? ""
-            : '<button type="button" class="btn skill-more" data-act="second">Thêm skill thứ hai để so sánh</button>';
+            : '<div class="line-up"><p class="name">Skill thứ hai</p><div><button type="button" class="quiet skill-more" data-act="second">Thêm skill thứ hai để so sánh</button></div></div>';
     return cards + second + modelChoice(ctx.project);
   },
   input(ctx, element) {

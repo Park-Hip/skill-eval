@@ -130,21 +130,21 @@ function item(ctx, milestone) {
   const proofs = provedBy(project, milestone).length;
   const found = problems(milestone);
   const count = proofs ? `<span>${proofs} tiêu chí chấm</span>` : "<em>Chưa có tiêu chí chấm</em>";
-  return `<li class="milestones-item"><details id="milestones-item-${id}"${view.open === id ? " open" : ""}><summary><span class="criteria-head"><b data-live="milestones.${id}.name">${esc(named(milestone, "Milestone chưa có tên"))}</b><span class="milestones-duty" data-live="milestones.${id}.duty">${esc(milestone.duty)}</span><span class="criteria-chips">${count}${found.length ? "<em>Còn thiếu</em>" : ""}</span></span></summary>
-    <div class="criteria-inside" data-milestone="${id}">
+  return `<li class="milestones-item"><details id="milestones-item-${id}"${view.open === id ? " open" : ""}><summary><b data-live="milestones.${id}.name">${esc(named(milestone, "Milestone chưa có tên"))}</b><span class="side">${count}${found.length ? "<em>Còn thiếu</em>" : ""}</span><span class="more-of" data-live="milestones.${id}.duty">${esc(milestone.duty)}</span></summary>
+    <div class="paper rows-inside" data-milestone="${id}">
       ${proofs ? "" : '<p class="criteria-need">Chưa có tiêu chí nào chấm milestone này. Thêm tiêu chí hoặc gắn một tiêu chí bên dưới vào nó.</p>'}
       ${field(ctx, `milestones.${id}.name`, "Tên milestone", { single: true })}
-      ${each(Object.entries(FIELDS), ([name, label]) => field(ctx, `milestones.${id}.${name}`, label, { rows: 2 }))}
+      ${each(Object.entries(FIELDS), ([name, label]) => field(ctx, `milestones.${id}.${name}`, label, { rows: 1 }))}
       ${checklist(`milestones-${id}`, "Cần đạt khi kết thúc bằng", "ending", project.endings.map((one) => [one.id, named(one, "Cách chưa có tên")]), milestone.endings)}
-      <button type="button" class="btn criteria-drop" data-act="drop-milestone" data-v="${id}">Bỏ milestone này</button>
+      <button type="button" class="quiet" data-act="drop-milestone" data-v="${id}">Bỏ milestone này</button>
     </div></details></li>`;
 }
 
 function endingRows(ctx) {
   const { endings } = ctx.project;
   const row = (one) =>
-    `<li>${field(ctx, `endings.${one.id}.name`, `Cách kết thúc ${endings.indexOf(one) + 1}`, { single: true })}<button type="button" class="btn" data-act="drop-ending" data-v="${one.id}" aria-label="Bỏ cách kết thúc ${esc(one.name)}"${endings.length > 1 ? "" : " disabled"}>Bỏ</button></li>`;
-  return endings.length ? `<ul class="milestones-endings">${each(endings, row)}</ul>` : nothing("Chưa có cách kết thúc nào.");
+    `<li>${field(ctx, `endings.${one.id}.name`, `Cách kết thúc ${endings.indexOf(one) + 1}`, { single: true })}<button type="button" class="quiet" data-act="drop-ending" data-v="${one.id}" aria-label="Bỏ cách kết thúc ${esc(one.name)}"${endings.length > 1 ? "" : " disabled"}>Bỏ</button></li>`;
+  return endings.length ? `<ul class="milestones-endings paper">${each(endings, row)}</ul>` : nothing("Chưa có cách kết thúc nào.");
 }
 
 export default {
@@ -169,13 +169,12 @@ export default {
     const first = none
       ? `<div class="milestones-first"><p>AI soạn cách kết thúc, milestone và tiêu chí chấm từ đặc tả đã duyệt. Bạn đọc, sửa rồi duyệt.</p>${draftButton(ctx, "draft", "AI soạn bản nháp", true)}${why}</div>`
       : why;
+    const endings = `${endingRows(ctx)}<div class="criteria-acts"><button type="button" class="quiet" data-act="add-ending">Thêm cách kết thúc</button></div>`;
+    const list = project.milestones.length ? `<ul class="rows">${each(project.milestones, (one) => item(ctx, one))}</ul>` : nothing("Chưa có milestone nào.");
+    const milestones = `${list}<div class="criteria-acts"><button type="button" class="quiet" data-act="add-milestone">Thêm milestone</button>${none ? "" : draftButton(ctx, "redraft", "AI soạn lại milestone")}</div>`;
     return `${first}${statusBox(ctx, "draft")}${fixedLine(view.notes)}
-      <h2>Cách kết thúc hợp lệ</h2><p class="small soft">Dừng lại hỏi đúng lúc cũng là hoàn thành.</p>
-      ${endingRows(ctx)}
-      <div class="criteria-acts"><button type="button" class="btn" data-act="add-ending">Thêm cách kết thúc</button></div>
-      <h2 class="milestones-title">Milestone</h2><p class="small soft">Những việc bắt buộc phải đạt. Milestone nào cũng phải có ít nhất một tiêu chí chấm.</p>
-      ${project.milestones.length ? `<ul class="criteria-list">${each(project.milestones, (one) => item(ctx, one))}</ul>` : nothing("Chưa có milestone nào.")}
-      <div class="criteria-acts"><button type="button" class="btn" data-act="add-milestone">Thêm milestone</button>${none ? "" : draftButton(ctx, "redraft", "AI soạn lại milestone")}</div>`;
+      ${group("Cách kết thúc hợp lệ", endings, "Dừng lại hỏi đúng lúc cũng là hoàn thành.")}
+      ${group("Milestone", milestones, "Việc bắt buộc phải đạt. Milestone nào cũng cần ít nhất một tiêu chí chấm.")}`;
   },
   input(ctx, element) {
     const path = element.dataset.field;

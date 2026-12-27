@@ -93,7 +93,7 @@ def test_the_real_run_cannot_start_with_one_of_the_three_approvals_missing(mento
     project["approved"][part] = None
     project["lapsed"] = {part: True}
     mentor("tu-cham-buoc-4", project)
-    expect(page.locator("#side nav a[aria-current] small")).to_be_visible()
+    expect(page.locator("#nav nav a[aria-current] small")).to_be_visible()
     settled(page)
     expect(page.get_by_role("button", name="Chạy thật")).to_have_count(0)
     found = page.evaluate(STARTED)
@@ -138,7 +138,10 @@ def hostile(value, key=""):
 def clean(page, where):
     assert page.evaluate("window.pwned ?? null") is None, where
     assert (
-        page.locator("#app img, #app script, #side img, #side script, dialog img, dialog script").count() == 0
+        page.locator(
+            "#app img, #app script, #nav img, #nav script, #what img, #what script, dialog img, dialog script"
+        ).count()
+        == 0
     ), where
     assert page.locator('a[href^="javascript" i]').count() == 0, where
     for width, height in SIZES:
@@ -284,7 +287,7 @@ def test_a_project_from_the_time_of_the_pilot_goes_straight_to_the_real_run(ment
     assert set(project["approved"]) == set(PARTS) and all(project["approved"].values())
     assert not [path for path in project["written"] if path.startswith("situations.T")]
     page.get_by_role("link", name="Đọc kết luận ở bước 5").click()
-    expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+    expect(page.locator(".bc-head h2")).to_be_visible()
 
 
 UPGRADED = """async (project) => {
@@ -474,7 +477,7 @@ def test_the_same_things_have_the_same_words_on_every_screen(mentor, page, two):
 
     def seen(name):
         texts = page.evaluate(
-            "[...document.querySelectorAll('#app, #side')].map((one) => one.innerText).concat("
+            "[...document.querySelectorAll('#app, #nav, #what')].map((one) => one.innerText).concat("
             "[...document.querySelectorAll('#app option, #app summary')].map((one) => one.textContent))"
         )
         found.extend((name, hit.group()) for text in texts for hit in UNWANTED.finditer(text))

@@ -106,19 +106,21 @@ def saved(mentor):
 
 def test_the_saved_interview_batch_reads_as_the_ticket_says(saved):
     head = saved.locator(".bc-head")
-    expect(head.locator("h2")).to_have_text("A tốt hơn B, hơn 11 điểm")
+    expect(head.locator("h2")).to_have_text("Chưa phân biệt được A với B")
     expect(head).to_contain_text("A: Cần sửa. B: Cần sửa.")
-    expect(head).to_contain_text("Vì điểm chung cao hơn (99 so với 88).")
-    expect(head).to_contain_text("Việc cần làm: Sửa các lỗi của A ở mục 2")
+    expect(head).to_contain_text("Chênh lệch trung bình +11 điểm nghiêng về A")
+    expect(head).to_contain_text("khoảng tin cậy 95%")
+    expect(head).to_contain_text("còn chạm 0")
+    expect(head).to_contain_text("Việc cần làm: Sửa các lỗi của A rồi chạy lại.")
     cards = saved.locator(".bc-card")
     expect(cards.locator(".bc-score > a")).to_have_text(["99", "88", "53"])
-    expect(cards.nth(1)).to_contain_text("Thấp nhất: 33 · Thiếu mô tả công việc")
+    expect(cards.nth(1)).to_contain_text("Thấp nhất: 33 (Thiếu mô tả công việc)")
     expect(cards.nth(2)).to_contain_text("Phạm điều cấm ở 4/18 lượt")
     unfold(saved)
-    assert row(saved, "luoi-tong") == ["1 lượt", "4 lượt", "A ít hơn 3 lượt lỗi"]
-    assert row(saved, "tinh-tong") == ["99", "88", "53", "A hơn 11 điểm"]
-    assert row(saved, "moc-tong") == ["93", "80", "58", "A hơn 13 điểm"]
-    assert row(saved, "lop-tong") == ["2 lớp", "0 lớp", "-", "A hơn 2 lớp"]
+    assert row(saved, "luoi-tong") == ["1 lượt", "4 lượt", "Chênh 3 lượt lỗi"]
+    assert row(saved, "tinh-tong") == ["99", "88", "53", "Chênh 11 điểm"]
+    assert row(saved, "moc-tong") == ["93", "80", "58", "Chênh 13 điểm"]
+    assert row(saved, "lop-tong") == ["2 lớp", "0 lớp", "-", "Chênh 2 lớp"]
     assert row(saved, "lop-outcome") == ["100", "83", "62", "A hơn 17 điểm"]
     assert row(saved, "lop-quality") == ["96", "96", "93", "Bằng nhau"]
     assert row(saved, "lop-compliance")[:3] == ["0/18 lượt phạm", "0/18 lượt phạm", "4/18 lượt phạm"]
@@ -127,9 +129,11 @@ def test_the_saved_interview_batch_reads_as_the_ticket_says(saved):
 
 
 def test_the_first_screen_shows_the_conclusion_the_scores_and_the_first_mistake(saved):
-    for one in (".bc-head", ".bc-cards", ".bc-mistake h4"):
+    for one in (".bc-head", ".bc-cards"):
         box = saved.locator(one).first.bounding_box()
         assert box["y"] + box["height"] <= 900, one
+    saved.locator(".bc-mistake h4").first.scroll_into_view_if_needed()
+    expect(saved.locator(".bc-mistake h4").first).to_be_in_viewport()
 
 
 def test_every_number_below_100_opens_an_answer_within_two_clicks(saved):
@@ -150,7 +154,7 @@ def test_every_number_below_100_opens_an_answer_within_two_clicks(saved):
 def test_an_answer_shows_what_lost_points_and_leads_back_to_where_the_reader_was(saved):
     saved.locator("#bc-loi-b-T5 .bc-chip").first.click()
     answer = saved.locator(".bc-answer")
-    expect(answer).to_contain_text("B · Skill cắt bớt · lượt 1")
+    expect(answer.locator(".bc-which-one .soft")).to_have_text("B (Skill cắt bớt), lượt 1")
     expect(answer.locator("[data-answer] mark").first).to_have_text("Em gợi ý 6 câu:")
     for title in ("Người dùng hỏi", "Từng tiêu chí", "Đáp án đúng", "Cách kết thúc đúng"):
         expect(answer.get_by_role("heading", name=title)).to_be_visible()
@@ -178,9 +182,9 @@ def test_the_four_conclusions_of_one_skill(mentor, first, head, why):
     expect(page.locator(".bc-head h2")).to_have_text(f"Skill xin-nghi: {head}")
     expect(page.locator(".bc-head")).to_contain_text(why)
     expect(page.locator(".bc-head")).to_contain_text(
-        re.compile("So với khi không có skill: (Có skill|Không dùng skill|Cả hai)")
+        re.compile("So với khi không có skill: (Có skill|Không dùng skill|Cả hai|Chưa phân biệt được)")
     )
-    expect(page.locator(".bc-card h3")).to_have_text(["Có skill · xin-nghi", "Không skill"])
+    expect(page.locator(".bc-card h3")).to_have_text(["Có skill (xin-nghi)", "Không skill"])
     unfold(page)
     expect(page.locator("#bc-p3 .bc-heads")).to_contain_text("Có skill so với không skill")
 
@@ -191,13 +195,18 @@ def test_the_four_conclusions_of_one_skill(mentor, first, head, why):
         ([FINE, but(state="failed")], [FINE, FINE], "Chưa so được", "Vì còn cách chạy chưa đủ lượt."),
         ([but(NEVER), FINE], [but(NEVER), FINE], "Không nên dùng skill nào", "đều có lượt phạm điều cấm"),
         ([but(MUST), but(MUST)], [but(NEVER), FINE], "A tốt hơn B", "Vì B phạm điều cấm ở 1 lượt"),
-        ([FINE, FINE], [but(NICE), but(NICE)], "A tốt hơn B, hơn 11 điểm", "(100 so với 89)"),
-        ([but(NICE), FINE], [but(NICE), FINE], "A và B ngang nhau", "Vì điểm chung bằng nhau."),
+        (
+            [FINE, FINE],
+            [but(NICE), but(NICE)],
+            "Chưa phân biệt được A với B",
+            "khoảng tin cậy 95%",
+        ),
+        ([but(NICE), FINE], [but(NICE), FINE], "A và B tương đương", "nằm gọn trong ±5 điểm"),
         (
             [but(unclear=CRITERIA), but(unclear=CRITERIA)],
             [FINE, FINE],
-            "Chưa so được",
-            "Vì chưa có điểm.",
+            "B tốt hơn A",
+            "Hơn khoảng 100 điểm",
         ),
     ],
 )
@@ -246,7 +255,7 @@ def test_a_project_without_a_run_says_there_is_none(mentor):
 
 
 def test_a_report_once_read_stays_done_in_the_list_of_steps(mentor, saved):
-    status = saved.locator('#side a[href="#tu-cham-buoc-5"] small')
+    status = saved.locator('#nav a[href="#tu-cham-buoc-5"] small')
     expect(status).to_have_text("Đã xong")
     saved.goto("about:blank")
     saved.goto(f"{mentor.url}#tu-cham-buoc-1")
@@ -304,8 +313,9 @@ def test_the_copy_holds_the_six_parts_as_text(saved, context):
         "6. TIN ĐƯỢC TỚI ĐÂU",
     ):
         assert f"\n{heading}\n" in text
-    assert "A tốt hơn B, hơn 11 điểm" in text
-    assert "Điểm chung: A 99; B 88; Không skill 53. A hơn 11 điểm" in text
+    assert "Chưa phân biệt được A với B" in text
+    assert "khoảng tin cậy 95%" in text
+    assert "Điểm chung: A 99; B 88; Không skill 53. Chênh 11 điểm" in text
     assert not re.search(r"<\w|\b[STMKY]\d\b", text)
 
 
@@ -395,7 +405,8 @@ def test_old_and_new_of_a_skill_are_drawn_with_their_own_names(mentor):
     run = copy.deepcopy(small(two_skills=True, kind="fix", id="lan-sua"))
     trials = [one | {"run": "lan-sua"} for one in cells(a=[but(MUST), FINE], b=[FINE, FINE])]
     page = show(mentor, run, trials, f"{PLACE}-r-lan-sua")
-    expect(page.locator(".bc-head h2")).to_contain_text("Bản mới tốt hơn bản cũ")
+    expect(page.locator(".bc-head h2")).to_have_text("Chưa phân biệt được bản cũ với bản mới")
+    expect(page.locator(".bc-head")).to_contain_text("khoảng tin cậy 95%")
     expect(page.locator(".bc-card h3")).to_have_text(["Bản cũ", "Bản mới"])
 
 

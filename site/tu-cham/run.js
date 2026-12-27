@@ -1,5 +1,5 @@
 import { answerTrial } from "./agent.js";
-import { availability, halts } from "./ask.js";
+import { ASKING_MODEL, availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
 import { approvedAll, lock } from "./project.js";
 import * as store from "./store.js";
@@ -14,7 +14,7 @@ const WAYS = { full: (project) => waysOf(project), fix: () => ["a", "b"] };
 
 const BUSY_HERE = "Bài chấm này đang có một lần chạy. Chờ xong hoặc dừng nó đã.";
 export const BUSY_ELSEWHERE = "Bài chấm này đang chạy ở một tab khác. Theo dõi hoặc dừng ở tab đó.";
-export const NO_CLAUDE = "Trang này chưa gọi được AI. Hãy mở trang trên claude.ai.";
+export const NO_CLAUDE = "Trang này chưa gọi được AI. Hãy làm theo hướng dẫn ở đầu trang.";
 export const NO_TOOLS =
   "Nơi bạn đang mở trang chưa cho AI gọi công cụ, nên trang không biết skill có được mở hay không. Hãy mở trang trên claude.ai.";
 
@@ -165,6 +165,7 @@ export async function startRun(project, options = {}) {
     situations: situations.map((one) => one.id),
     stopped: null,
     elapsed: 0,
+    grader: ASKING_MODEL,
   });
   const trials = plan(run.situations, ways, repeats).map((one) => blank(run.id, one));
   await Promise.all(trials.map(store.writeTrial));

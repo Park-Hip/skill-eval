@@ -232,7 +232,7 @@ const options = (entries, chosen) =>
   each(entries, ([value, label]) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(label)}</option>`);
 
 function select(id, label, data, entries, chosen) {
-  return `<div class="field"><div class="field-head"><label for="${id}">${label}</label></div><select id="${id}" ${data}>${options(entries, chosen)}</select></div>`;
+  return `<div class="pick"><label for="${id}">${label}</label><div><select id="${id}" ${data}>${options(entries, chosen)}</select></div></div>`;
 }
 
 function requestBoxes(ctx) {
@@ -240,14 +240,13 @@ function requestBoxes(ctx) {
   const box = (one, i) => {
     const area = (name, label, rows) =>
       `<div class="field"><div class="field-head"><label for="situations-request-${i}-${name}">${label}</label></div><textarea id="situations-request-${i}-${name}" data-request="${i}" data-name="${name}" rows="${rows}">\n${esc(one[name])}</textarea></div>`;
-    return `<fieldset class="situations-request"><legend>Yêu cầu thật ${i + 1}</legend>${area("prompt", "Người dùng đã hỏi gì", 2)}${area("data", "Dữ liệu đi kèm (có thể để trống)", 2)}<p class="situations-long" id="situations-long-${i}">${tooLong(one.data)}</p></fieldset>`;
+    return `<div class="situations-request" role="group" aria-labelledby="situations-request-${i}"><h2 id="situations-request-${i}">Yêu cầu thật ${i + 1}</h2><div>${area("prompt", "Người dùng đã hỏi gì", 2)}${area("data", "Dữ liệu đi kèm (có thể để trống)", 2)}<p class="situations-long" id="situations-long-${i}">${tooLong(one.data)}</p></div></div>`;
   };
   const running = ctx.running("draft");
   const ready = requestsOf(boxes) && ctx.canAsk && !running;
-  const more = boxes.length < 3 ? '<button type="button" class="btn" data-act="third">Thêm yêu cầu thứ ba</button>' : "";
+  const more = boxes.length < 3 ? '<button type="button" class="quiet" data-act="third">Thêm yêu cầu thứ ba</button>' : "";
   const label = ctx.project.situations.length ? "Soạn lại cả sáu tình huống" : "Soạn sáu tình huống";
-  return `${boxes.map(box).join("")}<div class="situations-go">${more}<button type="button" class="run" data-act="draft" data-ai${ready ? "" : " disabled"}>${label}</button></div>
-    <p class="small soft situations-hint">Cần ít nhất hai yêu cầu. Hãy bỏ tên thật và dữ liệu khách hàng trước khi dán.</p>${ctx.status("draft")}`;
+  return `${boxes.map(box).join("")}<div class="situations-go">${more}<div class="row"><button type="button" class="run" data-act="draft" data-ai${ready ? "" : " disabled"}>${label}</button><p class="hint">Cần ít nhất hai yêu cầu.</p></div>${ctx.status("draft")}</div>`;
 }
 
 function item(ctx, one) {
@@ -262,24 +261,25 @@ function item(ctx, one) {
   const levels = [...(LEVELS[one.level] ? [] : [["", "Chọn mức khó"]]), ...Object.entries(LEVELS)];
   const tags = [
     `<span>${GROUPS[one.group] ?? ""}</span>`,
-    LEVELS[one.level] ? `<span>Mức ${LEVELS[one.level].toLowerCase()}</span>` : "",
+    LEVELS[one.level] ? `<span${one.level === "hard" ? ' class="lv hard"' : ""}>Mức ${LEVELS[one.level].toLowerCase()}</span>` : "",
     real ? '<span class="situations-real">Yêu cầu thật của bạn</span>' : "",
   ].join("");
   const state = broken ? ["situations-broken", "Cần sửa"] : read ? ["situations-read", "Đã mở"] : ["situations-unread", "Chưa mở"];
   const busy = ctx.running(`redo-${id}`) || ctx.running("draft");
   return `<details class="situations-item" id="situations-${id}" data-situation="${id}">
-    <summary id="situations-${id}-head"><b>${esc(one.title || "Chưa có tên")}</b><span class="situations-tags">${tags}</span><span class="situations-state ${state[0]}">${state[1]}</span></summary>
-    <div class="situations-inside">
+    <summary id="situations-${id}-head"><b>${esc(one.title || "Chưa có tên")}</b><span class="side situations-state ${state[0]}">${state[1]}</span><span class="more-of situations-tags">${tags}</span></summary>
+    <div class="paper rows-inside">
       ${field(ctx, `${path}.title`, "Tên tình huống", { single: true })}
-      ${field(ctx, `${path}.prompt`, "Người dùng hỏi", { rows: 2 })}
-      ${field(ctx, `${path}.data`, "Dữ liệu đi kèm (có thể để trống)", { rows: 2 })}
+      ${field(ctx, `${path}.prompt`, "Người dùng hỏi", { rows: 1 })}
+      ${field(ctx, `${path}.data`, "Dữ liệu đi kèm (có thể để trống)", { rows: 1 })}
       <p class="situations-long" id="situations-long-${id}">${tooLong(one.data)}</p>
+      ${field(ctx, `${path}.answer`, "Đáp án", { rows: 1 })}
+      ${one.because ? `<p class="hint situations-because">AI dựa vào: ${esc(one.because)}</p>` : ""}
       ${select(`situations-${id}-ending`, "Cách kết thúc đúng", `data-ending="${id}"`, endings, known ? one.ending : "")}
-      ${field(ctx, `${path}.answer`, "Đáp án", { rows: 2 })}
-      ${one.because ? `<p class="small soft situations-because">AI dựa vào: ${esc(one.because)}</p>` : ""}
-      <div class="situations-pair">${select(`situations-${id}-group`, "Nhóm", `data-group="${id}"`, Object.entries(GROUPS), one.group)}${select(`situations-${id}-level`, "Mức khó", `data-level="${id}"`, levels, one.level)}</div>
-      ${field(ctx, `${path}.level_why`, "Vì sao ở mức này", { single: true })}
-      <div class="situations-go"><button type="button" class="btn" data-act="redraft" data-ai data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button></div>
+      ${select(`situations-${id}-group`, "Nhóm", `data-group="${id}"`, Object.entries(GROUPS), one.group)}
+      ${select(`situations-${id}-level`, "Mức khó", `data-level="${id}"`, levels, one.level)}
+      ${field(ctx, `${path}.level_why`, "Vì sao ở mức này", { rows: 1 })}
+      <button type="button" class="quiet" data-act="redraft" data-ai data-v="${id}"${ctx.canAsk && !busy ? "" : " disabled"}>Soạn lại tình huống này</button>
       ${ctx.status(`redo-${id}`)}
     </div></details>`;
 }
@@ -296,7 +296,7 @@ function list(ctx) {
   const flag = gaps.length
     ? `<p class="flag">${gaps.join(" ")} Bạn vẫn duyệt được, báo cáo sẽ ghi điều này.</p>`
     : "";
-  return `<p class="situations-why">Mở từng tình huống, đọc và sửa nếu sai. Đáp án ở đây là căn cứ để chấm, nên đáp án sai thì kết luận cũng sai.</p>${flag}<div class="situations-list">${each(situations, (one) => item(ctx, one))}</div>`;
+  return `<p class="lead">Mở từng tình huống, đọc và sửa nếu sai. Đáp án sai thì kết luận cũng sai.</p>${flag}<div class="rows situations-list">${each(situations, (one) => item(ctx, one))}</div>`;
 }
 
 export default {
@@ -306,18 +306,15 @@ export default {
     if (!situations.length) return ["sáu tình huống"];
     const found = situations.flatMap((one) => problemsOf(project, one));
     if (situations.length !== TOTAL) found.unshift("đủ sáu tình huống");
-    const read = seen(project);
-    const left = situations.filter((one) => !read.has(one.id)).length;
-    if (left) found.push(`mở xem thêm ${left} tình huống`);
     return found;
   },
   draw(ctx) {
     if (ctx.project.situations.length) {
-      return `${list(ctx)}<details class="situations-again" id="situations-requests"><summary id="situations-requests-head">Yêu cầu thật của bạn và soạn lại cả bộ</summary><div>${requestBoxes(ctx)}</div></details>`;
+      return `${list(ctx)}<details class="fold situations-again" id="situations-requests"><summary id="situations-requests-head"><b>Yêu cầu thật của bạn</b><span>Sửa hoặc nhờ AI soạn lại cả bộ</span></summary><div class="inside">${requestBoxes(ctx)}</div></details>`;
     }
     if (!ctx.project.contract.goal || !ctx.project.endings.length)
       return empty("Cần có đặc tả nghiệp vụ và các cách kết thúc ở bước 1 và bước 2 trước.");
-    return `<p class="situations-why">Ghi hai hoặc ba yêu cầu bạn từng nhận. Chữ của bạn được giữ nguyên, AI soạn thêm cho đủ sáu tình huống kèm đáp án.</p>${requestBoxes(ctx)}`;
+    return `<p class="lead">Ghi hai hoặc ba yêu cầu bạn từng nhận, bỏ tên thật và dữ liệu khách hàng. AI giữ nguyên chữ của bạn rồi soạn thêm cho đủ sáu tình huống kèm đáp án.</p>${requestBoxes(ctx)}`;
   },
   drawn(ctx, section) {
     ctx.view.section = section;

@@ -8,8 +8,9 @@ export const APPROVAL = {
 
 export const STATE = { todo: "Chưa làm", doing: "Đang làm", approved: "Đã duyệt", review: "Cần xem lại", done: "Đã xong" };
 
-export function writtenLabel(project, path) {
-  return WRITTEN[project.written[path]] ?? "";
+export function writtenBy(project, path) {
+  const words = WRITTEN[project.written[path]] ?? "";
+  return project.written[path] === "ai_edited" ? words.replace(/^.*, /, '<span class="unseen">$&</span>') : `<span class="unseen">${words}</span>`;
 }
 
 export function field(ctx, path, label, { rows = 3, single = false } = {}) {
@@ -19,19 +20,19 @@ export function field(ctx, path, label, { rows = 3, single = false } = {}) {
   const box = single
     ? `<input type="text" ${attributes} value="${value}">`
     : `<textarea ${attributes} rows="${rows}">\n${value}</textarea>`;
-  return `<div class="field"><div class="field-head"><label for="${esc(id)}">${esc(label)}</label><span class="by" data-by="${esc(path)}">${writtenLabel(ctx.project, path)}</span></div>${box}</div>`;
+  return `<div class="field"><div class="field-head"><label for="${esc(id)}">${esc(label)}</label><span class="by" data-by="${esc(path)}">${writtenBy(ctx.project, path)}</span></div>${box}</div>`;
 }
 
 export const empty = (text) => `<p class="empty">${esc(text)}</p>`;
 
 export const errorLine = (text, key) =>
-  `<div class="err line" role="alert"><span>${esc(text)}</span>${key ? `<button type="button" class="btn" data-act="frame:dismiss" data-v="${esc(key)}">Đóng</button>` : ""}</div>`;
+  `<div class="err line" role="alert"><span>${esc(text)}</span>${key ? `<button type="button" class="quiet" data-act="frame:dismiss" data-v="${esc(key)}">Đóng</button>` : ""}</div>`;
 
 export const waitingLine = (label, key) =>
   `<div class="wait line" role="status"><span class="spin" aria-hidden="true"></span><span data-say="${esc(key)}">${esc(label)}</span><button type="button" class="btn" data-act="frame:stop" data-v="${esc(key)}">Dừng</button></div>`;
 
 export function approveBar(project, part, missing, next) {
-  const onward = next ? `<a class="run" href="#${next.route}">Sang bước sau</a>` : "";
+  const onward = `<a class="run" href="#${next.route}">Sang bước sau</a>`;
   if (part && project.approved[part]) {
     return `<p class="bar-done">${icon("p")}<span>Đã duyệt ngày ${day(project.approved[part])}</span></p>${onward}`;
   }
@@ -41,7 +42,7 @@ export function approveBar(project, part, missing, next) {
   if (!part && !wanted.length) return onward;
   const label = part ? APPROVAL[part].button : "Sang bước sau";
   const locked = wanted.length ? ' disabled aria-describedby="bar-note"' : "";
-  return `<button type="button" class="run" data-act="frame:approve"${locked}>${label}</button>${note}`;
+  return `${note}<button type="button" class="run" data-act="frame:approve"${locked}>${label}</button>`;
 }
 
 let open = null;

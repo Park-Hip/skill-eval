@@ -182,11 +182,11 @@ def test_the_screen_shows_progress_but_no_result_while_running(mentor, page):
     expect(page.locator(".run-table thead th")).to_have_text(["Tình huống", "xin-nghi", "Không dùng skill"])
     main = page.locator("#main").inner_text()
     assert not re.search(r"Điểm|Đạt|Trượt|lỗi|Phạm", main.split("Chạy thật", 1)[1])
-    page.locator("#side nav a").filter(has_text="Tình huống").click()
+    page.locator("#nav nav a").filter(has_text="tình huống").click()
     expect(page.locator("h1")).to_have_text("Độ phức tạp và tình huống")
     seen = len(calls(page))
     page.wait_for_function(f"fake.calls.length > {seen + 5}")
-    page.locator("#side nav a").filter(has_text="Bằng chứng").click()
+    page.locator("#nav nav a").filter(has_text="Bằng chứng").click()
     page.get_by_role("button", name="Dừng").click()
     expect(page.locator(".run-flag")).to_contain_text("Lần chạy đang tạm dừng.")
     held = len(calls(page))
@@ -203,7 +203,8 @@ def test_the_screen_shows_progress_but_no_result_while_running(mentor, page):
 def test_a_reload_leaves_the_run_paused_and_going_on_asks_nothing_twice(mentor, page):
     opened(mentor, page, answers(), *GRADES, wait=60)
     start(page)
-    expect(page.locator(".run-total b")).to_have_text(re.compile(r"^([4-9]|1\d)/36$"))
+    page.wait_for_function("document.querySelector('.run-meter')?.value >= 4")
+    assert 4 <= page.locator(".run-meter").evaluate("meter => meter.value") < 36
     page.reload()
     expect(page.locator(".run-flag")).to_contain_text("Lần chạy đang tạm dừng.")
     before = stored(page)[0]["trials"]
@@ -418,7 +419,7 @@ def test_a_fix_compares_old_with_new_and_leaves_the_lock_alone(mentor, page):
 
 
 def step_five(page):
-    return page.locator("#side nav a[aria-current] small")
+    return page.locator("#nav nav a[aria-current] small")
 
 
 def test_the_real_run_locks_the_project_and_the_step_is_done_only_when_the_run_is(mentor, page):
@@ -455,7 +456,7 @@ def test_an_edit_after_the_run_unlocks_and_asks_for_a_new_run(mentor, page):
     expect(page.locator(".run-offer")).to_contain_text("36 lượt")
     expect(page.get_by_role("button", name="Chạy thật")).to_be_enabled()
     page.goto(f"{mentor.url}#tu-cham-buoc-5")
-    expect(page.locator(".bc-head")).to_contain_text("1. Kết luận")
+    expect(page.locator(".bc-head h2")).to_be_visible()
 
 
 def test_changing_the_project_during_a_run_does_not_change_the_run(mentor, page):
