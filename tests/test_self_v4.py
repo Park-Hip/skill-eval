@@ -28,6 +28,21 @@ RAW = """async () => {
 }"""
 
 
+def wait_until(page, condition, arg=None, timeout=10_000):
+    assert page.evaluate(
+        """async ([source, arg, timeout]) => {
+          const check = eval(`(${source})`);
+          const end = Date.now() + timeout;
+          while (Date.now() < end) {
+            if (await check(arg)) return true;
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          return false;
+        }""",
+        [condition, arg, timeout],
+    ), "the condition never held"
+
+
 @pytest.mark.parametrize("example", ["bao-gia", "phong-van"])
 def test_a_saved_example_keeps_its_old_score_and_names_its_scoring_version(mentor, example):
     page = mentor(example)
@@ -256,12 +271,13 @@ def test_editing_a_situation_title_preserves_its_confirmed_canonical_answer(ment
     mentor("tu-cham-buoc-3")
     page.locator("[data-situation] > summary").first.click()
     page.get_by_label("Tên tình huống", exact=True).first.fill("Tên mới")
-    page.wait_for_function(
+    wait_until(
+        page,
         """async (id) => {
           const store = await import(new URL('tu-cham/store.js', document.baseURI));
           return (await store.readProject(id)).situations[0].title === 'Tên mới';
         }""",
-        arg=given["id"],
+        given["id"],
     )
     stored = page.evaluate(RAW)["projects"][0]["situations"][0]
     assert must_have in stored["must_have"]
@@ -482,7 +498,8 @@ def test_a_fix_run_started_from_a_copied_example_belongs_to_the_copy(mentor, pag
     fixing.open_editor(page)
     fixing.edit(page)
     fixing.go(page)
-    page.wait_for_function(
+    wait_until(
+        page,
         f"async () => (await ({RAW})()).runs.some((run) => run.kind === 'fix' && run.finished_at)",
         timeout=30_000,
     )
@@ -512,10 +529,11 @@ def test_an_edited_example_reopens_on_the_step_that_needs_approval_again(mentor,
     mentor("tu-cham-buoc-1")
     page.get_by_label("Mục tiêu").fill("Mục tiêu người dùng đã sửa.")
     page.locator("dialog").get_by_role("button", name="Sửa", exact=True).click()
-    expect(page.locator("dialog")).to_be_hidden()
+    expect(page.locator("dialog")).to_have_count(0)
     page.get_by_label("Mục tiêu").fill("Mục tiêu người dùng đã sửa.")
-    page.wait_for_function(
-        f"async () => (await ({RAW})()).projects[0].legacy.contract.goal === 'Mục tiêu người dùng đã sửa.'"
+    wait_until(
+        page,
+        f"async () => (await ({RAW})()).projects[0].legacy.contract.goal === 'Mục tiêu người dùng đã sửa.'",
     )
     mentor()
     mentor("bao-gia")
