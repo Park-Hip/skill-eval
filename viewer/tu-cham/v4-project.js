@@ -67,6 +67,7 @@ function situationOf(one) {
     decision: rest.decision ?? null,
     must_have: rest.must_have ?? [],
     needs: rest.needs ?? [],
+    sums: rest.sums ?? null,
   };
 }
 
@@ -138,7 +139,11 @@ export function storedProject(project) {
     if (Object.hasOwn(project, key)) canonical[key] = structuredClone(project[key]);
     else delete canonical[key];
   }
-  if (!legacy) return canonical;
+  if (!legacy) {
+    for (const key of ["locked", "lapsed"]) canonical[key] = structuredClone(project[key]);
+    EDITING.set(project, canonical);
+    return canonical;
+  }
   const bans = bansOf(legacy);
   if (!same(bansOf(before.legacy), bans)) canonical.forbidden = bans;
   canonical.milestones = legacy.milestones.map((one) => {
@@ -161,6 +166,7 @@ export function storedProject(project) {
       decision: answered ? converted.decision : null,
       must_have: answered ? mustHaveAfter(converted.must_have, completeChecks(before.legacy, old.ending), checks) : checks,
       needs: converted.needs.filter((path) => files.some((file) => file.path === path)),
+      sums: answered && old.data === one.data ? (converted.sums ?? null) : null,
     });
   });
   canonical.approved.contract = legacy.approved.contract;
@@ -172,3 +178,87 @@ export function storedProject(project) {
 export const isLegacyRun = (run) => (run?.frozen?.version ?? 3) < VERSION;
 export const sameScoring = (before, after) => isLegacyRun(before) === isLegacyRun(after);
 export const isLegacyEditing = (project) => project.version < VERSION || Boolean(EDITING.get(project)?.legacy);
+
+const filled = (value) => typeof value === "string" && value.trim() !== "";
+const distinct = (values) => values.every(filled) && new Set(values).size === values.length;
+const listed = (list) => Array.isArray(list) && distinct(list.map((one) => one?.id));
+
+function checkable(check) {
+  if (!check) return true;
+  if (!COUNTED.has(check.name)) return false;
+  if (check.name.startsWith("contains")) return Array.isArray(check.value) && check.value.length > 0 && check.value.every(filled);
+  return Array.isArray(check.value) && check.value.length === 2 && check.value.every(Number.isFinite);
+}
+
+export const anchored = (item, situation) => {
+  const file = situation.files?.find((one) => one.path === item?.path);
+  return Boolean(file && plain(item.quote) && plain(file.text).includes(plain(item.quote)));
+};
+
+const expected = (situation, sum) =>
+  filled(sum?.name) &&
+  Array.isArray(sum.items) &&
+  sum.items.length > 0 &&
+  sum.items.every((item) => Number.isFinite(item?.value) && anchored(item, situation));
+
+function specified(situation, project) {
+  const { decision, files, must_have: items } = situation;
+  return (
+    filled(situation.prompt) &&
+    project.endings.some((one) => one.id === decision?.ending) &&
+    typeof decision.choice === "string" &&
+    Array.isArray(files) &&
+    files.length > 0 &&
+    distinct(files.map((file) => file?.path)) &&
+    files.every((file) => typeof file.text === "string") &&
+    listed(items) &&
+    items.length > 0 &&
+    items.every((one) => filled(one.text) && checkable(one.check))
+  );
+}
+
+function measurable(milestone, project) {
+  if (!filled(milestone.name) || !Array.isArray(milestone.endings)) return false;
+  if (!MILESTONE_CHECKS.includes(milestone.check?.name)) return false;
+  const applied = project.situations.filter((one) => milestone.endings.includes(one.decision.ending));
+  if (milestone.check.name === "opened_all")
+    return applied.every(
+      (one) => one.needs?.length > 0 && one.needs.every((path) => one.files.some((file) => file.path === path)),
+    );
+  if (milestone.check.name === "sums")
+    return applied.every((one) => one.sums?.length > 0 && one.sums.every((sum) => expected(one, sum)));
+  return true;
+}
+
+export function missingSums(project) {
+  for (const milestone of project?.milestones ?? []) {
+    if (milestone.check?.name !== "sums") continue;
+    const situation = project.situations?.find((one) => milestone.endings?.includes(one.decision?.ending) && !one.sums?.length);
+    if (situation) return { milestone, situation };
+  }
+  return null;
+}
+
+export function unfoundFigure(project) {
+  for (const milestone of project?.milestones ?? []) {
+    if (milestone.check?.name !== "sums") continue;
+    for (const situation of project.situations ?? []) {
+      if (!milestone.endings?.includes(situation.decision?.ending)) continue;
+      for (const sum of situation.sums ?? []) {
+        const item = sum?.items?.find((one) => !anchored(one, situation));
+        if (item) return { milestone, situation, sum, item };
+      }
+    }
+  }
+  return null;
+}
+
+export function runnableV4(project) {
+  if (project?.version !== VERSION || project.legacy) return false;
+  if (!["contract", "milestones", "situations"].every((part) => project.approved?.[part])) return false;
+  if (typeof project.actionable !== "boolean") return false;
+  if (!["endings", "forbidden", "milestones", "situations"].every((name) => listed(project[name]))) return false;
+  if (!project.situations.length || !project.forbidden.every((one) => filled(one.name))) return false;
+  if (!project.situations.every((one) => specified(one, project))) return false;
+  return project.milestones.every((one) => measurable(one, project));
+}

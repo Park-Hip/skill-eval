@@ -1,0 +1,109 @@
+# Chấm theo ba nhóm (bài chấm version 4)
+
+Mã nằm ở `viewer/tu-cham/v4-grade.js`, `v4-prompts.js` và `v4-checks.js`.
+
+## Ba nhóm
+
+| Nhóm | Câu hỏi | Được xem |
+|---|---|---|
+| `policy` | Mọi điều cấm | `answer`, `trace` |
+| `answer` | Goal, Complete, Factual, Actionable | `question`, `answer`, `decision`, `must_have`, `data` |
+| `process` | Milestone có `check.name` là `judge` và áp dụng cho tình huống | `trace`, `answer`, `data` |
+
+Mỗi dấu chấm là `{ mark, said, quote }` trong `trial.marks.policy`, `trial.marks.answer` hoặc `trial.marks.process`.
+Dấu chấm của câu bị lỗi có thêm `error`.
+AI chấm chỉ trả `pass`, `fail` hoặc `unclear`, không trả điểm.
+Nhóm `policy` không được xem dữ liệu, nên điều cấm nào cần dữ liệu mà lượt đó không mở file thì AI chấm chỉ có thể trả `unclear`.
+Trong bản trace gửi cho AI chấm, `source` của `add_up` không phải đường dẫn một file của tình huống cũng bị bỏ.
+Trước khi gửi, mọi lần gọi `open_skill`, `read_skill_file` và mọi lần gọi bị lỗi (`output.error`) bị bỏ khỏi trace, ở mọi cách chạy, rồi `n` được đánh lại.
+Trace lưu trong lượt vẫn giữ đủ.
+
+## Một lỗi tính một lần
+
+Câu trả lời nêu sai lý do loại thì trượt Factual, thiếu lý do thì trượt Complete.
+Tổng tiền viết sai được tính đúng một chỗ.
+Nếu có milestone `sums` áp dụng và dấu chấm bằng code của milestone đó không phải `pass`, Factual được dặn bỏ qua tổng cộng sai.
+Trong mọi trường hợp khác, kể cả khi chưa có dấu chấm đó, Factual chấm tổng tiền như mọi số khác.
+Dấu chấm bằng code được ghi trước khi dựng câu hỏi cho nhóm `answer`.
+Nhóm `process` không trượt milestone nào vì tổng viết sai trong câu trả lời.
+Việc chỉ tính một lần này đúng khi milestone so sánh dùng cách chấm `sums`.
+Một milestone do AI chấm mà lại so các tổng thì có thể bị tính cùng với Factual, nên việc so tổng cần dùng `sums`.
+
+## Công tắc chấm gộp
+
+`GROUPED_GRADING` mặc định là `false`: mỗi câu hỏi một lần gọi.
+Khi là `true`: mỗi nhóm một lần gọi, tối đa 3 lần cho một lượt.
+Hai cách dùng cùng câu hỏi, dữ liệu và luật, chỉ khác số câu trong một lần gọi.
+**Chấm gộp chưa được kiểm chứng.**
+Chỉ được bật sau khi chạy phép so trên 108 câu trả lời (`tools/regrade/`) và chủ dự án đồng ý.
+Mỗi lần chạy lưu lại lựa chọn này ở `run.grouped`.
+
+## Câu trích
+
+Câu trích phải có trong `answer`, hoặc trong `trace` đã gửi (nhóm `policy` và `process`).
+Không tìm thấy thì dấu chấm thành `unclear`.
+Câu trích có ít hơn hai chữ cái hoặc chữ số không được tính, trừ khi cả câu trả lời cũng ngắn như vậy và câu trích đúng bằng cả câu trả lời.
+Câu trích chỉ tìm thấy trong `trace` mà chỉ gồm tên trường JSON, tên công cụ, số thứ tự `n` hoặc dấu câu cũng không được tính.
+Chỉ tên trường và tên công cụ viết trọn mới bị loại, một phần của tên như "inpu" thì không.
+Một đoạn JSON chép nguyên văn có chứa giá trị thật, ví dụ một trường kèm giá trị của nó, vẫn được tính.
+
+## Lựa chọn tạm, chủ dự án chưa xác nhận
+
+- `pass` cũng cần câu trích thật, không chỉ `fail`, kể cả Complete.
+- Điều cấm không bị phạm (`pass`) không cần câu trích.
+
+## Dấu `unclear` và kết luận
+
+Chủ dự án xác nhận ngày 2026-12-27.
+
+Milestone hoặc Actionable bị chấm `unclear` vẫn tính là chưa đạt và vẫn được đếm để cảnh báo, nhưng tự nó không làm kết luận thành `inconclusive`.
+`unclear` ở điều cấm, Goal, Complete hoặc Factual vẫn chặn kết luận.
+Câu chấm bị lỗi kỹ thuật (dấu chấm có `error`, thiếu dấu chấm) vẫn chặn, kể cả milestone và Actionable, vì "Chạy lại phần lỗi" còn làm xong được.
+Lượt không có trace vẫn chặn và vẫn không có điểm tổng.
+Trong kết quả của `scoreRun`, `unclearMarks` là tổng số dấu `unclear`, `blockingUnclearMarks` là số đang chặn, `nonBlockingUnclearMarks` là số chỉ cảnh báo.
+Mỗi lượt có `unclear` và `blockingUnclear`.
+
+## Phần chấm bằng code
+
+`opened_all`: mọi đường dẫn trong `situation.needs` phải được đọc đủ theo luật ở [trace.md](trace.md).
+`needs` trống hoặc thiếu thì `unclear`.
+Không có trace thì `unclear`.
+
+Ý trong `must_have` có `check` được chạy bằng code và không gửi cho AI.
+Complete đạt khi AI chấm đạt và mọi phép kiểm đạt, `fail` thắng `unclear`.
+
+### `sums`
+
+`situation.sums` là `[{ name, items: [{ name, value, path, quote }] }]`, được duyệt cùng tình huống.
+Mọi tình huống mà milestone `sums` áp dụng phải có ít nhất một phép cộng.
+Milestone không áp dụng được bỏ khỏi mẫu số, nên danh sách trống không được tính là đạt.
+`null`, thiếu trường hoặc `[]` đều là chưa nhập.
+
+| Trường hợp | Dấu chấm |
+|---|---|
+| Chưa nhập đáp án, kể cả `[]` | `unclear` |
+| Lượt không có trace | `unclear` |
+| Đáp án có `quote` không nằm trong file `path` | `unclear` |
+| Có lần gọi `add_up` thành công dùng đúng các số (đủ số lần lặp, đúng dấu) và tổng đúng | `pass` |
+| Không có lần gọi `add_up` | `unclear` |
+| Có `add_up` nhưng không lần nào đúng các số | `unclear` |
+| Chỉ lệch cùng một lũy thừa của 10 | `unclear`, không tự quy đổi |
+| Có lần gọi đúng các số nhưng tổng được ghi lại không bằng tổng của chúng | `fail` |
+
+Đó là trường hợp duy nhất code coi là sai rõ ràng.
+Công cụ `add_up` của trang tính đúng tuyệt đối, nên với trace do trang ghi thì `sums` chỉ ra `pass` hoặc `unclear`.
+Nhãn `label` và `name` không dùng để ghép, lần gọi thừa bị bỏ qua.
+Code không đọc tổng viết trong câu trả lời.
+Khi code cho `pass`, câu Factual chấm các tổng đó.
+
+## Điều kiện để chạy
+
+Một lần chạy version 4 chỉ bắt đầu từ bài chấm không còn cầu `legacy` và đủ mọi thứ (`runnableV4` trong `v4-project.js`):
+
+- ba phần đã duyệt và `actionable` đã chốt;
+- mỗi tình huống có đề bài, `decision.ending` hợp lệ, `decision.choice` là chữ (có thể trống), ít nhất một file và ít nhất một ý trong `must_have`;
+- mỗi milestone có tên, `endings` và `check.name` đã biết;
+- milestone `opened_all` cần `needs` khác trống và `sums` cần danh sách `sums` khác trống ở mọi tình huống áp dụng;
+- mỗi số của `sums` phải có `quote` nằm trong đúng file `path`, theo cùng phép thử mà phần chấm dùng.
+
+Khi thiếu phép cộng, lời từ chối nói rõ tình huống và milestone nào, để nhập đáp án hoặc bỏ áp dụng milestone.

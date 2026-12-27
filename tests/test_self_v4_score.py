@@ -335,12 +335,38 @@ def test_other_repeat_counts_use_the_old_repeated_rule(score, repeats, hits, con
     assert one_way(score, runs, repeats=repeats)["conclusion"] == conclusion
 
 
-@pytest.mark.parametrize(
-    "found", [UNSURE, marks(unclear=("actionable",)), marks(unclear=("M2",)), marks(unclear=("C2",))]
-)
-def test_any_unclear_mark_leaves_the_skill_inconclusive(score, found):
+def counts(skill):
+    return tuple(skill[name] for name in ("unclearMarks", "blockingUnclearMarks", "nonBlockingUnclearMarks"))
+
+
+@pytest.mark.parametrize("name", ["M2", "actionable"])
+def test_an_unclear_milestone_or_actionable_costs_points_and_does_not_block(score, name):
+    found = marks(unclear=(name,))
     skill = one_way(score, [found, GOOD, GOOD])
-    assert (skill["unclearMarks"], skill["conclusion"]) == (1, "inconclusive")
+    assert (skill["conclusion"], counts(skill)) == ("ready_to_share", (1, 0, 1))
+    assert (skill["standard"], skill["unclear"]) == (3, 0)
+    assert skill["score"]["exact"] < 100
+    assert one_way(score, [found] * 3)["conclusion"] == "ready_to_share"
+
+
+@pytest.mark.parametrize("name", ["C2", "goal", "complete", "factual"])
+def test_an_unclear_ban_or_must_pass_question_still_blocks(score, name):
+    skill = one_way(score, [marks(unclear=(name,)), GOOD, GOOD])
+    assert (skill["conclusion"], counts(skill)) == ("inconclusive", (1, 1, 0))
+
+
+@pytest.mark.parametrize(("group", "name"), [("process", "M2"), ("answer", "actionable")])
+@pytest.mark.parametrize("broken", ["error", "missing", "unknown"])
+def test_a_grading_call_that_failed_still_blocks(score, group, name, broken):
+    found = marks(unclear=(name,))
+    if broken == "error":
+        found[group][name]["error"] = "upstream_error"
+    elif broken == "missing":
+        del found[group][name]
+    else:
+        found[group][name]["mark"] = "maybe"
+    skill = one_way(score, [found, GOOD, GOOD])
+    assert (skill["conclusion"], counts(skill)) == ("inconclusive", (1, 1, 0))
 
 
 @pytest.mark.parametrize(
