@@ -26,7 +26,7 @@ def test_the_first_screen_lists_the_tasks_and_what_was_concluded(mentor):
     expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")
     expect(page.locator("#what b")).to_have_text("Ví dụ: Gợi ý câu hỏi phỏng vấn")
     page.locator(".brand").click()
-    expect(page.locator(".tasks h3")).to_have_count(2)
+    expect(page.locator(".tasks h3")).to_have_count(3)
     expect(page.locator("#nav nav")).to_have_count(0)
 
 

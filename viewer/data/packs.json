@@ -1,5 +1,12 @@
 [
  {
+  "id": "hoan-cong-tac-phi",
+  "title": "Kiểm tra hoàn chi phí công tác",
+  "summary": "Nhân viên nhờ AI đọc hồ sơ công tác rồi cho biết được hoàn bao nhiêu tiền.",
+  "cut": "Bản 1 cố ý bỏ phần dặn hỏi lại khi hồ sơ còn thiếu thông tin, để xem cách chấm có nhận ra không.",
+  "version": 4
+ },
+ {
   "id": "bao-gia",
   "title": "Chọn báo giá",
   "summary": "Nhân viên mua hàng nhờ AI đọc các báo giá rồi đề xuất một lựa chọn.",

@@ -1,6 +1,7 @@
 import json
 
 import pytest
+import self_claude
 from playwright.sync_api import expect
 from preview import VIEWER
 
@@ -12,7 +13,9 @@ def test_the_homepage_shows_the_bundled_scores_and_conclusions(mentor):
     expect(tasks).to_have_count(len(catalog))
     for index, example in enumerate(catalog):
         expect(tasks.nth(index).locator("h3")).to_have_text(example["title"])
-        for way in example["ways"]:
+        if "ways" not in example:
+            expect(tasks.nth(index)).to_contain_text("Chưa chạy.")
+        for way in example.get("ways", []):
             expect(tasks.nth(index)).to_contain_text(f"{way['score']}/100 điểm")
         expect(tasks.nth(index)).not_to_contain_text("undefined")
 
@@ -23,3 +26,27 @@ def test_a_bundled_example_opens_its_saved_report(mentor, example):
     expect(page.locator("h1")).to_have_text("Kết luận và cải tiến")
     expect(page.locator(".flag.plain")).to_contain_text("Ví dụ có sẵn.")
     expect(page.locator(".bc-card")).to_have_count(3)
+
+
+def test_the_unrun_example_opens_unapproved_and_runs_once_its_three_parts_are_approved(mentor, page):
+    self_claude.install(page)
+    mentor("hoan-cong-tac-phi")
+    expect(page.locator("h1")).to_have_text("Đặc tả nghiệp vụ")
+    expect(page.locator(".flag.plain")).to_contain_text("chưa được kế toán xác nhận")
+    expect(page.locator('#nav nav [data-state="approved"]')).to_have_count(0)
+    mentor("tu-cham-buoc-4")
+    expect(page.locator("main")).to_contain_text(
+        "Duyệt đủ đặc tả, milestone và tình huống rồi mới chạy được."
+    )
+    expect(page.get_by_role("button", name="Chạy thật", exact=True)).to_have_count(0)
+    mentor("tu-cham-buoc-1")
+    for heading, part in (
+        ("Đặc tả nghiệp vụ", "Duyệt đặc tả"),
+        ("Milestone và trách nhiệm", "Duyệt milestone"),
+        ("Độ phức tạp và tình huống", "Duyệt tình huống"),
+    ):
+        expect(page.locator("h1")).to_have_text(heading)
+        page.get_by_role("button", name=part).click()
+        page.get_by_role("link", name="Sang bước sau").click()
+    expect(page.locator(".run-count")).to_contain_text("54 lượt")
+    expect(page.get_by_role("button", name="Chạy thật", exact=True)).to_be_enabled()
