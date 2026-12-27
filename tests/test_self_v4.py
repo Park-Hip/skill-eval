@@ -172,19 +172,70 @@ def test_migration_is_idempotent_and_preserves_bans_and_known_deterministic_chec
     assert [one["id"] for one in found["questions"]] == ["goal", "complete", "factual", "actionable"]
 
 
-def test_the_score_facade_refuses_to_reinterpret_v4_marks_with_the_legacy_formula(mentor):
+def test_the_score_facade_never_reads_v4_marks_with_the_legacy_formula(mentor):
     result = mentor().evaluate(
         """async () => {
           const score = await import(new URL('tu-cham/score.js', document.baseURI));
           try {
-            score.scoreRun({ frozen: { version: 4 } }, []);
+            score.scoreRun({ frozen: { version: 4 }, ways: [], situations: [], repeats: 3 }, []);
             return null;
           } catch (error) {
             return error.message;
           }
         }"""
     )
-    assert result == "Cách chấm mới chưa sẵn sàng để tính điểm."
+    assert result == "Chưa tính được điểm: chưa chốt có chấm câu Actionable hay không."
+
+
+def test_actionable_starts_undecided_and_is_added_once_to_a_stored_v4_project(mentor):
+    found = mentor().evaluate(
+        """async (given) => {
+          const data = await import(new URL('tu-cham/project.js', document.baseURI));
+          const migrated = data.upgraded(given);
+          const { actionable, ...older } = migrated;
+          const added = data.upgraded(older);
+          return {
+            migrated,
+            created: data.emptyProject('Mới').actionable,
+            added,
+            again: data.upgraded(added),
+            decided: data.upgraded({ ...older, actionable: false }).actionable,
+            later: data.upgraded({ version: 5 }),
+            part: data.partOf('actionable'),
+          };
+        }""",
+        self_project.situations_approved(),
+    )
+    assert found["migrated"]["actionable"] is None and found["created"] is None
+    assert found["added"] == found["again"] == found["migrated"]
+    assert found["decided"] is False
+    assert found["later"] == {"version": 5}
+    assert found["part"] == "milestones"
+
+
+@pytest.mark.parametrize("decided", [None, True, False])
+def test_the_actionable_decision_survives_editing_and_stays_out_of_the_old_rubric(mentor, decided):
+    page = mentor("tu-cham-buoc-3", self_project.situations_approved())
+    found = page.evaluate(
+        """async (decided) => {
+          const store = await import(new URL('tu-cham/store.js', document.baseURI));
+          const data = await import(new URL('tu-cham/project.js', document.baseURI));
+          const [project] = await store.listProjects();
+          delete project.actionable;
+          if (decided !== null) project.actionable = decided;
+          await store.writeProject(project);
+          const view = await store.readEditableProject(project.id);
+          view.name = 'Tên mới';
+          await store.writeProject(view);
+          const stored = await store.readProject(project.id);
+          return { stored, frozen: data.legacySnapshot(view) };
+        }""",
+        decided,
+    )
+    assert found["stored"]["name"] == "Tên mới"
+    assert found["stored"]["actionable"] is decided
+    assert "actionable" not in found["stored"]["legacy"]
+    assert "actionable" not in found["frozen"]
 
 
 def test_refreshing_an_edited_example_preserves_the_copied_run_links(mentor, page):

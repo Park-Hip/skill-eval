@@ -77,6 +77,7 @@ export function migrateProject(project) {
   const migrated = {
     ...rest,
     version: VERSION,
+    actionable: null,
     forbidden: bansOf(project),
     milestones: project.milestones.map((one) => ({ ...structuredClone(one), check: one.check ?? null })),
     situations: project.situations.map(situationOf),
@@ -123,7 +124,8 @@ export function syncEditingProject(target, fresh) {
 export function legacySnapshot(project) {
   if (project.version < VERSION) return structuredClone(project);
   if (!EDITING.get(project)?.legacy) return null;
-  return { ...structuredClone(project), version: VERSION - 1 };
+  const { actionable, ...rubric } = structuredClone(project);
+  return { ...rubric, version: VERSION - 1 };
 }
 
 export function storedProject(project) {
