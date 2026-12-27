@@ -1,11 +1,12 @@
 import { availability } from "../ask.js";
 import { APPROVAL, empty } from "../frame.js";
-import { PARTS, approvedAll, modelName } from "../project.js";
+import { PARTS, approvedAll, isLegacyEditing, modelName } from "../project.js";
 import {
   BUSY_ELSEWHERE,
   NOT_APPROVED,
   NO_CLAUDE,
   NO_TOOLS,
+  V4_NOT_READY,
   activeRun,
   activity,
   continueRun,
@@ -91,7 +92,7 @@ function offer(ctx) {
   const { project } = ctx;
   const found = estimate(project);
   const ways = waysOf(project).map((way) => esc(wayName(project, way)));
-  return `<div class="run-offer"><p class="run-count"><b>${found.trials} lượt</b>: ${found.situations} tình huống, ${found.ways} cách chạy, mỗi cách ${found.repeats} lượt.</p>
+  return `<div class="run-offer"><p class="hint legacy-scoring">Cách chấm cũ. Lần chạy này dùng thước đo cũ đã duyệt; cách chấm mới chưa được bật.</p><p class="run-count"><b>${found.trials} lượt</b>: ${found.situations} tình huống, ${found.ways} cách chạy, mỗi cách ${found.repeats} lượt.</p>
     <dl class="facts"><div><dt>Cách chạy</dt><dd>${ways.join(", ")}</dd></div>
       <div><dt>Chi phí</dt><dd>Khoảng <b>${found.calls}</b> lần gọi Claude. Đây là ước tính, gọi công cụ nhiều vòng thì có thể tăng thêm. Số lần gọi này sẽ trừ vào gói Claude của bạn.</dd></div>
       <div><dt>Khi đang chạy</dt><dd>Giữ tab này mở cho tới khi chạy xong. Lỡ đóng thì mở lại và bấm Chạy tiếp.</dd></div></dl></div>
@@ -165,6 +166,7 @@ function body(ctx) {
   const current = isCurrent(project, found);
   if (active === "elsewhere" && approved) return `${flag(BUSY_ELSEWHERE)}${current ? progress(found.run, found.trials) : ""}`;
   if (current) return found.run.finished_at ? finished(ctx, found) : paused(ctx, found);
+  if (!isLegacyEditing(project)) return flag(V4_NOT_READY);
   const old = found ? '<p class="run-old">Bài chấm đã đổi sau lần chạy trước, nên phải chạy lại từ đầu. Lần chạy cũ vẫn được giữ.</p>' : "";
   return `${old}${approved ? offer(ctx) : empty(NOT_APPROVED)}`;
 }

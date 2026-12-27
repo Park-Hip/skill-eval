@@ -16,6 +16,7 @@ import {
   when,
 } from "../history.js";
 import { headline, lower } from "../report.js";
+import { sameScoring } from "../project.js";
 import { BUSY_ELSEWHERE, activeRun, activity, continueRun, estimate, faultsOf, isDone, onProgress, startRun } from "../run.js";
 import { scoreRun } from "../score.js";
 import * as store from "../store.js";
@@ -70,7 +71,7 @@ function sourceOf(ctx) {
   const shown = shownRun(view.runs, at.run);
   if (!shown) return null;
   const line = shown.finished_at || shown.kind === "fix" ? view.runs.find((run) => run.id === lineOf(shown)) : null;
-  const found = { shown, line: line?.finished_at ? line : null };
+  const found = { shown, line: line?.finished_at && sameScoring(line, shown) ? line : null };
   const draft = project.fixing;
   if (!found.line || draft?.line !== found.line.id || draft.run) return found;
   const versions = versionsOf(view.runs, found.line, draft.skill);

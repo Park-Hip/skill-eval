@@ -1,4 +1,6 @@
-const VERSION = 3;
+import { VERSION, migrateProject } from "./v4-project.js";
+
+export { ANSWER_QUESTIONS, MILESTONE_CHECKS, VERSION, editingProject, isLegacyEditing, isLegacyRun, legacySnapshot, sameScoring, storedProject, syncEditingProject } from "./v4-project.js";
 export const PARTS = ["contract", "milestones", "situations"];
 export const RUN = "run";
 export const WRITTEN = { ai: "AI soạn", ai_edited: "AI soạn, bạn đã sửa", mentor: "Bạn viết" };
@@ -22,13 +24,14 @@ const PART_OF = {
   endings: "milestones",
   milestones: "milestones",
   criteria: "milestones",
+  forbidden: "milestones",
   situations: "situations",
 };
 
 export function emptyProject(name) {
   const now = new Date().toISOString();
-  return {
-    version: VERSION,
+  const project = {
+    version: VERSION - 1,
     id: crypto.randomUUID(),
     name,
     created_at: now,
@@ -48,6 +51,7 @@ export function emptyProject(name) {
     locked: null,
     ran: null,
   };
+  return { ...migrateProject(project), lapsed: {} };
 }
 
 const DIMENSIONS = {
@@ -77,11 +81,12 @@ function withoutPilot(project) {
 }
 
 export function upgraded(project) {
-  if (project.version === VERSION) return project;
-  if (project.version === 1) withoutPilot(project);
-  delete project.dimensions;
-  for (const path of within(project, "dimensions")) delete project.written[path];
-  return Object.assign(project, { version: VERSION, situations: project.situations.map(withLevel) });
+  if (project.version >= VERSION) return project;
+  const old = structuredClone(project);
+  if (old.version === 1) withoutPilot(old);
+  delete old.dimensions;
+  for (const path of within(old, "dimensions")) delete old.written[path];
+  return migrateProject({ ...old, version: VERSION - 1, situations: old.situations.map(withLevel) });
 }
 
 export const partOf = (path) => PART_OF[path.split(".")[0]] ?? null;

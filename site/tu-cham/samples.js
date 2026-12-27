@@ -9,20 +9,31 @@ export function sampleIn(hash) {
 
 export const isTouched = (project) => project.updated_at !== project.sample.stamp;
 
+function relinked(record, keys, fresh) {
+  const links = keys.filter((key) => record[key]).map((key) => [key, fresh(record[key])]);
+  return { ...record, ...Object.fromEntries(links) };
+}
+
+function relinkedProject(project, fresh) {
+  const found = relinked(project, ["locked", "ran", "read"], fresh);
+  if (found.fixing) found.fixing = relinked(found.fixing, ["line", "base", "run"], fresh);
+  return found;
+}
+
 async function keepAsCopy(project) {
   const id = crypto.randomUUID();
-  const { sample, ...rest } = project;
   const runs = await store.listRuns(project.id);
   const renamed = new Map(runs.map((run) => [run.id, crypto.randomUUID()]));
   const fresh = (run) => renamed.get(run) ?? run;
   for (const run of runs) {
     for (const trial of await store.readTrials(run.id)) await store.writeTrial({ ...trial, run: fresh(run.id) });
     const { fix } = run.frozen;
-    const frozen = fix ? { ...run.frozen, fix: { ...fix, line: fresh(fix.line) } } : run.frozen;
+    const frozen = fix ? { ...run.frozen, fix: relinked(fix, ["line", "base"], fresh) } : run.frozen;
     await store.updateRun({ ...run, id: fresh(run.id), project: id, frozen });
   }
-  const links = { locked: fresh(project.locked), ran: fresh(project.ran), read: fresh(project.read) };
-  await store.writeProject({ ...rest, ...links, id, name: `${project.name} (bản bạn đã sửa)` });
+  const name = `${project.name} (bản bạn đã sửa)`;
+  const copied = ({ sample, ...rest }) => ({ ...relinkedProject(rest, fresh), id, name });
+  await store.writeProject({ ...copied(project), ...(project.legacy && { legacy: copied(project.legacy) }) });
 }
 
 export async function placeSample(id) {

@@ -32,7 +32,7 @@ KEPT = """async () => {
   const store = await load("store");
   const runs = await store.listRuns("bai-cham-mau");
   return {
-    project: await store.readProject("bai-cham-mau"),
+    project: await store.readEditableProject("bai-cham-mau"),
     runs: await Promise.all(runs.map(async (run) => ({ run, trials: await store.readTrials(run.id) }))),
   };
 }"""

@@ -1,6 +1,6 @@
 import { availability, resume } from "./ask.js";
 import { STATE, approveBar, closeDialog, confirmBox, errorLine, inputBox, waitingLine, writtenBy } from "./frame.js";
-import { PARTS, RUN, approve, editByMentor, emptyProject, markChanged, valueAt } from "./project.js";
+import { PARTS, RUN, approve, editByMentor, editingProject, emptyProject, markChanged, syncEditingProject, valueAt } from "./project.js";
 import report from "./report.js";
 import { isTouched, placeSample, sampleIn } from "./samples.js";
 import * as store from "./store.js";
@@ -65,7 +65,7 @@ function remember(id) {
 async function projectFor(id) {
   if (!id || deleted.has(id)) return null;
   if (!projects.has(id)) {
-    const found = await store.readProject(id);
+    const found = await store.readEditableProject(id);
     if (!found) return null;
     if (!projects.has(id)) projects.set(id, found);
   }
@@ -376,7 +376,8 @@ async function openSample(id, mine) {
   }
   if (mine !== turn) return;
   remember(project.id);
-  location.replace(`#${firstOpen(await projectFor(project.id)).route}`);
+  const reading = project.ran ? PAGES.at(-1) : firstOpen(await projectFor(project.id));
+  location.replace(`#${reading.route}`);
 }
 
 async function show() {
@@ -401,10 +402,10 @@ async function show() {
   let list = [];
   if (page) {
     project = await projectFor(remembered());
-    if (!project) project = await projectFor((await store.listProjects())[0]?.id);
+    if (!project) project = await projectFor((await store.listEditableProjects())[0]?.id);
   }
   if (!project) {
-    list = await store.listProjects();
+    list = await store.listEditableProjects();
     list = list.map((one) => projects.get(one.id) ?? one);
   }
   saved = saved && (await store.kept());
@@ -438,7 +439,7 @@ async function show() {
 
 async function synced(id) {
   const mine = projects.get(id);
-  const fresh = await store.readProject(id);
+  const fresh = await store.readEditableProject(id);
   if (!fresh) {
     deleted.add(id);
     dirty.delete(mine);
@@ -446,6 +447,7 @@ async function synced(id) {
   } else if (mine && !dirty.has(mine)) {
     for (const key of Object.keys(mine)) delete mine[key];
     Object.assign(mine, fresh);
+    syncEditingProject(mine, fresh);
   }
   if (shown && (!shown.project || shown.project.id === id)) await show();
 }
@@ -454,7 +456,7 @@ const ACTIONS = {
   async create() {
     const name = shown.draft.trim();
     if (!name) return;
-    const project = emptyProject(name);
+    const project = editingProject(emptyProject(name));
     shown.draft = "";
     projects.set(project.id, project);
     remember(project.id);

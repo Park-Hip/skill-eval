@@ -1,7 +1,7 @@
 import { answerTrial } from "./agent.js";
 import { ASKING_MODEL, availability, halts } from "./ask.js";
 import { criteriaFor, grade } from "./grade.js";
-import { approvedAll, lock } from "./project.js";
+import { approvedAll, isLegacyRun, legacySnapshot, lock } from "./project.js";
 import * as store from "./store.js";
 
 const REPEATS = 3;
@@ -19,6 +19,7 @@ export const NO_TOOLS =
   "Nơi bạn đang mở trang chưa cho AI gọi công cụ, nên trang không biết skill có được mở hay không. Hãy mở trang trên claude.ai.";
 
 export const NOT_APPROVED = "Duyệt đủ đặc tả, milestone và tình huống rồi mới chạy được.";
+export const V4_NOT_READY = "Cách chấm mới chưa sẵn sàng để chạy. Bài chấm đã được giữ lại; bạn vẫn đọc được các lần chạy cũ.";
 
 const sessions = new Map();
 const holding = new Set();
@@ -149,7 +150,8 @@ const blank = (run, one) => ({
 export async function startRun(project, options = {}) {
   const { kind, ways, situations, repeats } = chosen(project, options);
   if (!approvedAll(project)) throw no(NOT_APPROVED);
-  const frozen = structuredClone(project);
+  const frozen = legacySnapshot(project);
+  if (!frozen) throw no(V4_NOT_READY);
   if (options.skills) frozen.skills = options.skills.map((skill, index) => ({ ...structuredClone(skill), id: "ab"[index] }));
   if (!situations.length) throw no("Chưa có tình huống nào để chạy.");
   if (ways.some((way) => way !== "none" && !frozen.skills.some((skill) => skill.id === way)))
@@ -274,8 +276,9 @@ async function drive(run, trials, signal, say, again) {
 }
 
 export async function continueRun(id, { signal = new AbortController().signal, say, again = false } = {}) {
-  await ready();
   const found = await store.readRun(id);
+  if (!isLegacyRun(found)) throw no(V4_NOT_READY);
+  await ready();
   const { project } = found;
   if (sessions.has(project)) throw no(BUSY_HERE);
   const session = { run: id, base: 0, since: Date.now() };

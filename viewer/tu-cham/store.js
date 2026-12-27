@@ -1,4 +1,4 @@
-import { upgraded, withLevel } from "./project.js";
+import { editingProject, storedProject, upgraded, withLevel } from "./project.js";
 
 const NAME = "skill-eval-tu-cham";
 const KEYS = { projects: ["id"], runs: ["id"], trials: ["run", "id"] };
@@ -79,7 +79,12 @@ export async function readProject(id) {
   return found && upgraded(found);
 }
 
-export const writeProject = (project) => put("projects", project).then(() => announce(project.id));
+export const readEditableProject = async (id) => {
+  const project = await readProject(id);
+  return project && editingProject(project);
+};
+export const listEditableProjects = async () => (await listProjects()).map(editingProject);
+export const writeProject = (project) => put("projects", upgraded(storedProject(project))).then(() => announce(project.id));
 
 export async function deleteProject(id) {
   const runs = await listRuns(id);

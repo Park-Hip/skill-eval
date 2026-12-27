@@ -64,7 +64,7 @@ def stored(page):
     return page.evaluate(
         """async () => {
           const store = await import(new URL("tu-cham/store.js", document.baseURI));
-          return store.listProjects();
+          return store.listEditableProjects();
         }"""
     )
 

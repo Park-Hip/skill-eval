@@ -1,3 +1,4 @@
+import { isLegacyRun } from "./project.js";
 import { appliesTo } from "./score.js";
 
 const ROUTE = "tu-cham-buoc-5";
@@ -98,7 +99,7 @@ export function drawAnswer({ run, trials, report, labels, at }) {
   return `<div class="bc-answer">${back}
     <div class="bc-which-one"><div><h2>${esc(situation.title)}</h2><p class="soft">${esc(labels.both(scored.way))}, lượt ${scored.repeat}</p></div>
     <ul class="bc-others" aria-label="Câu trả lời khác của tình huống này">${others}</ul></div>
-    <div class="result bc-verdict"><p class="stamp ${RESULT[scored.result][0]}">${icon(RESULT[scored.result][0], true)}<b>${resultWord(scored.result)}</b>${score}</p>${lost.length ? `<p>Mất điểm ở: ${esc(lost.join("; "))}</p>` : ""}</div>
+    <div class="result bc-verdict"><p class="stamp ${RESULT[scored.result][0]}">${icon(RESULT[scored.result][0], true)}<b>${resultWord(scored.result)}</b>${score}</p>${isLegacyRun(run) ? '<p class="soft legacy-scoring">Cách chấm cũ</p>' : ""}${lost.length ? `<p>Mất điểm ở: ${esc(lost.join("; "))}</p>` : ""}</div>
     <div class="see"><div>
     ${block("Người dùng hỏi", `<p class="ask">${esc(situation.prompt)}</p>`)}
     ${situation.data?.trim() ? `<details class="peek bc-data" id="bc-data"><summary>Dữ liệu đi kèm</summary><div class="inside bc-pre">${esc(situation.data)}</div></details>` : ""}

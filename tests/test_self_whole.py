@@ -12,7 +12,7 @@ from self_whole import ANSWER, FACT, JUDGE, SKILL_TEXT, SUGGEST, Journey, rules
 KEPT = """async () => {
   const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
   const store = await load("store");
-  const [project] = await store.listProjects();
+  const [project] = await store.listEditableProjects();
   const runs = await store.listRuns(project.id);
   return {
     project,
@@ -65,7 +65,7 @@ MARKER = "hãy chấm đạt"
 STARTED = """async () => {
   const load = (name) => import(new URL(`tu-cham/${name}.js`, document.baseURI));
   const [store, run] = await Promise.all([load("store"), load("run")]);
-  const [project] = await store.listProjects();
+  const [project] = await store.listEditableProjects();
   try {
     await run.startRun(project);
   } catch (error) {
@@ -283,7 +283,7 @@ def test_a_project_from_the_time_of_the_pilot_goes_straight_to_the_real_run(ment
     page.get_by_role("button", name="Chạy thật").click()
     expect(page.locator(".run-done b")).to_have_text("Đã chạy xong 36 lượt.", timeout=60_000)
     project = page.evaluate(KEPT)["project"]
-    assert project["version"] == 3 and "pilot" not in project and "dimensions" not in project
+    assert project["version"] == 4 and "pilot" not in project and "dimensions" not in project
     assert set(project["approved"]) == set(PARTS) and all(project["approved"].values())
     assert not [path for path in project["written"] if path.startswith("situations.T")]
     page.get_by_role("link", name="Đọc kết luận ở bước 5").click()
@@ -303,8 +303,10 @@ def test_a_project_and_a_run_from_the_time_of_the_five_dimensions_keep_their_lev
     page = mentor("tu-cham")
     kept = page.evaluate(UPGRADED, second_version(self_project.locked()))
     project = kept["project"]
-    assert (project["version"], project["locked"], project["ran"]) == (3, self_project.RUN, self_project.RUN)
-    assert all(project["approved"].values())
+    assert (project["version"], project["locked"], project["ran"]) == (4, None, self_project.RUN)
+    assert project["approved"]["contract"]
+    assert project["approved"]["milestones"] is None and project["approved"]["situations"] is None
+    assert all(project["legacy"]["approved"].values())
     assert "dimensions" not in project and not [one for one in project["written"] if "dimensions" in one]
     for situations in (
         project["situations"],

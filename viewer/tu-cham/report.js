@@ -2,7 +2,7 @@ import { ASKING_MODEL, askJson } from "./ask.js";
 import { KIND, answerChip, drawAnswer, labelsOf, markPassages, readAddress, reportHref } from "./answer.js";
 import { empty } from "./frame.js";
 import { fixWords, olderNote, shownRun, worseFirst } from "./history.js";
-import { LEVELS, MODELS } from "./project.js";
+import { LEVELS, MODELS, isLegacyRun } from "./project.js";
 import { SUGGESTION, suggestionPrompt } from "./report-prompt.js";
 import { sameModel } from "./run.js";
 import { MARGIN, scoreRun } from "./score.js";
@@ -591,7 +591,7 @@ function page(ctx, model, at) {
   const cards = cardsOf(model);
   const broken = cards.some((one) => one.broken);
   const top = `<section class="bc-top" id="bc-tong">${flag ? `<p class="flag">${esc(flag)}</p>` : ""}
-    <div class="bc-sheet"><div class="bc-line"><p class="bc-name">Kết luận</p>
+    <div class="bc-sheet"><div class="bc-line"><p class="bc-name">Kết luận${isLegacyRun(model.run) ? '<small class="legacy-scoring">Cách chấm cũ</small>' : ""}</p>
       <div class="bc-head ${bad ? "h" : verdict.shape}"><h2>${icon(bad ? "h" : verdict.shape, true)}<span>${esc(verdict.head)}</span></h2>${verdict.lines.map((line) => `<p>${esc(line)}</p>`).join("")}${honest}<p class="bc-next"><b>Việc cần làm:</b> ${esc(verdict.next)}</p></div></div>
       <div class="bc-line"><p class="bc-name">Điểm<small>Thang 100</small></p>
       <ul class="bc-cards${broken ? " told" : ""}" style="--ways:${cards.length}">${cards.map((one) => card(model, one, broken)).join("")}</ul></div></div>${extra}</section>`;
@@ -635,6 +635,7 @@ export function reportText(data) {
   return [
     `BÁO CÁO CHẤM SKILL: ${model.run.frozen.name}`,
     `Chạy ngày ${day(model.run.started_at)}`,
+    ...(isLegacyRun(model.run) ? ["Cách chấm cũ: giữ nguyên thước đo, điểm và kết luận của lần chạy này."] : []),
     "",
     "1. KẾT LUẬN",
     unfinished(model) || null,

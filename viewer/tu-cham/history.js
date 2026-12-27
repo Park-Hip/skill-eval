@@ -1,4 +1,5 @@
 import { reportHref } from "./answer.js";
+import { sameScoring } from "./project.js";
 
 const CONTEXT = 3;
 const EDITS = 2000;
@@ -16,7 +17,7 @@ const numberOf = (runs, run) => fixesOf(runs, lineOf(run), run.frozen.fix?.skill
 export function versionsOf(runs, full, slot) {
   const fixed = fixesOf(runs, full.id, slot)
     .map((run, index) => ({ id: run.id, run, way: "b", number: index + 1 }))
-    .filter((one) => one.run.finished_at);
+    .filter((one) => one.run.finished_at && sameScoring(full, one.run));
   return [{ id: full.id, run: full, way: slot, number: 0 }, ...fixed];
 }
 
