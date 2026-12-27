@@ -296,3 +296,28 @@ def test_nothing_is_wider_than_a_phone(mixed, mentor):
     expect(mixed.locator(".bc-answer")).to_be_visible()
     mixed.evaluate("document.querySelectorAll('#main details').forEach((one) => (one.open = true))")
     assert mixed.evaluate(FITS)
+
+
+def test_an_excused_sum_says_it_costs_nothing_and_is_no_fault(mentor):
+    given = self_v4_run.run(False)
+    situation = given["frozen"]["situations"][0]
+    items = [{"name": "phép", "value": 4, "path": "ngay-phep.txt", "quote": "4"}]
+    situation |= {"decision": situation["decision"] | {"choice": "Nghỉ 4 ngày"}}
+    situation["sums"] = [{"name": "Ngày nghỉ", "items": items}]
+    ending = situation["decision"]["ending"]
+    milestone = next(one for one in given["frozen"]["milestones"] if one["id"] == "M2")
+    milestone["check"] = {"name": "sums"}
+    assert ending in milestone["endings"]
+    found = trials({}, ONE)
+    first = next(one for one in found if one["id"] == f"{situation['id']}/a/1")
+    first["answer"] = "Bạn nghỉ 5 ngày."
+    call = {"label": "Ngày", "items": [{"name": "phép", "value": 5}]}
+    first["trace"].append({"n": 8, "tool": "add_up", "input": call, "output": {"total": 5}, "ms": 1})
+    first["marks"]["answer"]["goal"] = {"mark": "fail", "said": "Sai số ngày.", "quote": "Bạn nghỉ 5 ngày."}
+    first["marks"]["process"]["M2"] = {"mark": "unclear", "said": "Không có phép cộng đúng.", "quote": None}
+    page = answer(mentor, given, found, f"{situation['id']}-a-1")
+    line = page.locator(".bc-mark").filter(has_text=milestone["name"])
+    expect(line).to_contain_text("Không tính điểm")
+    expect(line).to_contain_text("Tổng sai đã trừ ở Goal Completion")
+    expect(page.locator(".v4-marks h4").last).to_contain_text("30/30")
+    expect(page.locator(".bc-verdict")).not_to_contain_text(milestone["name"].lower())

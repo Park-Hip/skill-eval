@@ -28,7 +28,26 @@ Trace lưu trong lượt vẫn giữ đủ.
 Câu trả lời nêu sai lý do loại thì trượt Factual, thiếu lý do thì trượt Complete.
 Tổng tiền viết sai được tính đúng một chỗ.
 Nếu có milestone `sums` áp dụng và dấu chấm bằng code của milestone đó không phải `pass`, Factual được dặn bỏ qua tổng cộng sai.
-Trong mọi trường hợp khác, kể cả khi chưa có dấu chấm đó, Factual chấm tổng tiền như mọi số khác.
+Trong mọi trường hợp khác, kể cả khi chưa có dấu chấm đó, Factual chấm tổng tiền như mọi số khác, trừ con số của quyết định (xem dưới).
+
+### Quyết định có con số
+
+Chủ dự án chốt ngày 2026-12-27: sai tổng tiền chỉ trừ ở Goal.
+
+`decision.choice` có ghi con số (ví dụ "Hoàn tổng 5.150.000 đồng") thì con số đó là một phần của quyết định.
+Chữ số dính sau chữ cái hay dấu gạch, như "B2" hoặc "NCC-2", là tên gọi nên không được tính là con số.
+
+- Goal: không nêu con số đó hoặc nêu số khác thì trượt, kể cả khi chỉ do cộng sai.
+- Factual, Complete và Actionable: được dặn không trượt vì con số đó.
+- Milestone `sums`: được miễn (`excused`) khi Goal trượt và câu trả lời nêu đúng cái tổng sai mà `add_up` trong trace đã cho ra.
+  Milestone được miễn bị bỏ khỏi mẫu số của Process, không tính là đạt, không tính là lỗi và không đếm vào dấu `unclear`.
+
+Lượt không dùng `add_up` vẫn mất điểm ở milestone `sums`, vì đó là lỗi khác: không để lại phép tính kiểm được.
+Code so tổng theo các chữ số, nên câu trả lời viết tổng sai dạng "5,15 triệu" thì không được miễn.
+Quyết định không có con số được chấm như trước.
+
+### Thứ tự
+
 Dấu chấm bằng code được ghi trước khi dựng câu hỏi cho nhóm `answer`.
 Nhóm `process` không trượt milestone nào vì tổng viết sai trong câu trả lời.
 Việc chỉ tính một lần này đúng khi milestone so sánh dùng cách chấm `sums`.
@@ -98,7 +117,7 @@ Milestone không áp dụng được bỏ khỏi mẫu số, nên danh sách tr�
 Đó là trường hợp duy nhất code coi là sai rõ ràng.
 Công cụ `add_up` của trang tính đúng tuyệt đối, nên với trace do trang ghi thì `sums` chỉ ra `pass` hoặc `unclear`.
 Nhãn `label` và `name` không dùng để ghép, lần gọi thừa bị bỏ qua.
-Code không đọc tổng viết trong câu trả lời.
+Phép kiểm này không đọc tổng viết trong câu trả lời.
 Khi code cho `pass`, câu Factual chấm các tổng đó.
 
 ## Điều kiện để chạy

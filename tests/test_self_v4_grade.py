@@ -946,3 +946,41 @@ def test_a_very_short_answer_may_be_quoted_whole(mentor, page, answer, quote, ma
     opened(mentor, page, rule(FINAL, value=replies(item("goal", "pass", quote))))
     found = graded_once(page, {"answer": answer, "trace": []}, groups=["answer"])
     assert found["marks"]["answer"]["goal"]["mark"] == mark
+
+
+WITH_FIGURE = "Con số ghi trong decision.choice là một phần của quyết định."
+ONLY_GOAL = "Con số ghi trong decision.choice chỉ được chấm ở Goal."
+OTHER_SUMS = "Các tổng cộng khác bị sai đã được chấm ở phần quá trình."
+
+
+def deciding(choice):
+    project = runnable(1)
+    project["situations"][0]["decision"]["choice"] = choice
+    return project
+
+
+@pytest.mark.parametrize("on", [False, True])
+@pytest.mark.parametrize(("tools", "charged"), [(NO_ADD_UP, True), (TOOLS, False)])
+def test_a_figure_in_the_decision_is_judged_by_goal_alone(mentor, page, on, tools, charged):
+    replying = grouped_graders() if on else graders()
+    opened(mentor, page, answers(tool_calls=tools), *replying, project=deciding("Nghỉ tổng 13 ngày"), on=on)
+    run_all(page, '{ kind: "full", ways: ["a"], repeats: 1 }')
+    final = [one["prompt"] for one in graded_calls(page) if FINAL in one["prompt"]]
+    assert final
+    for prompt in final:
+        assert ONLY_GOAL in prompt
+        assert (OTHER_SUMS in prompt) is charged
+        assert EXCUSED not in prompt
+        blocks = question_blocks(prompt)
+        assert (WITH_FIGURE in blocks.get("goal", "")) is ("goal" in blocks)
+        assert not any(WITH_FIGURE in text for name, text in blocks.items() if name != "goal")
+
+
+@pytest.mark.parametrize("choice", ["Chọn báo giá B2", "Chọn NCC-2", "Chưa chốt tổng số tiền", ""])
+def test_a_decision_without_a_figure_is_judged_as_before(mentor, page, choice):
+    project = deciding(choice)
+    opened(mentor, page, *grouped_graders(), project=project)
+    graded_once(page, {"answer": TEXT, "trace": []}, project)
+    prompt = prompts_by_group(page)["answer"]
+    assert "Chỉ xét quyết định, không xét lý do, số liệu hay độ đầy đủ." in prompt
+    assert WITH_FIGURE not in prompt and ONLY_GOAL not in prompt and OTHER_SUMS not in prompt

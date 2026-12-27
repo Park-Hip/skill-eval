@@ -212,6 +212,8 @@ function checkable(check) {
   return Array.isArray(check.value) && check.value.length === 2 && check.value.every(Number.isFinite);
 }
 
+export const decidesFigure = (decision) => /(?<![\p{L}\p{N}.,_/-])\d/u.test(decision?.choice ?? "");
+
 export const anchored = (item, situation) => {
   const file = situation.files?.find((one) => one.path === item?.path);
   return Boolean(file && plain(item.quote) && plain(file.text).includes(plain(item.quote)));

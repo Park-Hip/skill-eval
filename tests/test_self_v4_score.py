@@ -550,3 +550,45 @@ def test_a_mark_for_something_outside_the_rubric_is_an_error(call, group, name):
 def test_a_run_naming_a_situation_the_rubric_lacks_is_an_error(call):
     run = {"frozen": rubric(), "ways": ["a"], "situations": ["S1", "S7"], "repeats": 1}
     assert "S7" in call("scoreRun", run, [])["error"]
+
+
+def with_total(choice="Hoàn tổng 5.150.000 đồng"):
+    found = rubric()
+    found["milestones"][2]["check"] = {"name": "sums"}
+    items = [{"name": "vé", "value": 3_200_000}, {"name": "phòng", "value": 1_950_000}]
+    found["situations"][0] |= {"decision": {"ending": "K1", "choice": choice}, "sums": [{"items": items}]}
+    return found
+
+
+def added(*values, total=None):
+    items = [{"name": "khoản", "value": one} for one in values]
+    output = {"total": sum(values) if total is None else total}
+    return {"n": 1, "tool": "add_up", "input": {"label": "x", "items": items}, "output": output}
+
+
+WRONG_SUM = added(3_200_000, 2_050_000)
+STATED = "Chị được hoàn **5.250.000 đồng**."
+UNADDED = marks("goal", unclear=("M3",))
+
+
+def test_a_wrong_total_carried_into_the_answer_costs_goal_only(score):
+    found = score("scoreTrial", with_total(), trial(UNADDED, answer=STATED, trace=[WRONG_SUM]))
+    assert (found["score"]["exact"], groups(found), found["result"]) == (60, (0, 30, 30), "wrong")
+    assert found["milestones"]["M3"]["excused"] is True
+    assert (found["unclear"], found["blockingUnclear"]) == (0, 0)
+
+
+@pytest.mark.parametrize(
+    ("given", "choice", "answer", "trace"),
+    [
+        (UNADDED, "Hoàn tổng 5.150.000 đồng", STATED, []),
+        (UNADDED, "Hoàn tổng 5.150.000 đồng", "Chị gửi thêm hóa đơn nhé.", [WRONG_SUM]),
+        (UNADDED, "Hoàn tổng 5.150.000 đồng", "Hoàn 5.150.000 đồng.", [added(5_150_000)]),
+        (UNADDED, "Chọn báo giá B2", STATED, [WRONG_SUM]),
+        (marks(unclear=("M3",)), "Hoàn tổng 5.150.000 đồng", STATED, [WRONG_SUM]),
+    ],
+)
+def test_other_faults_of_the_sum_still_cost_the_milestone(score, given, choice, answer, trace):
+    found = score("scoreTrial", with_total(choice), trial(given, answer=answer, trace=trace))
+    assert found["process"]["exact"] == 22.5
+    assert "excused" not in found["milestones"]["M3"]

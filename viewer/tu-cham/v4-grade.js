@@ -1,9 +1,9 @@
 import { askJson, halts } from "./ask.js";
 import { gradedText, runCheck } from "./grade.js";
 import { appliesTo, isBlank } from "./score.js";
-import { ANSWER_QUESTIONS } from "./v4-project.js";
+import { ANSWER_QUESTIONS, decidesFigure } from "./v4-project.js";
 import { CODE_MILESTONES } from "./v4-checks.js";
-import { ANSWER_TEXTS, banQuestion, groupPrompt, milestoneQuestion } from "./v4-prompts.js";
+import { answerQuestion, banQuestion, groupPrompt, milestoneQuestion } from "./v4-prompts.js";
 
 export const GROUPED_GRADING = false;
 export const GROUP_NAMES = Object.freeze(["policy", "answer", "process"]);
@@ -53,10 +53,10 @@ export function rulesOf({ contract }) {
 }
 
 export function questionsFor(rubric, situation) {
-  const answer = ANSWER_QUESTIONS.map((one) => one.id)
-    .filter((id) => id !== "actionable" || rubric.actionable)
-    .filter((id) => id !== "complete" || askedItems(situation).length)
-    .map((id) => ({ id, text: `${ANSWER_QUESTIONS.find((one) => one.id === id).name}: ${ANSWER_TEXTS[id]}` }));
+  const figure = decidesFigure(situation.decision);
+  const answer = ANSWER_QUESTIONS.filter(({ id }) => id !== "actionable" || rubric.actionable)
+    .filter(({ id }) => id !== "complete" || askedItems(situation).length)
+    .map((one) => answerQuestion(one, figure));
   return {
     policy: rubric.forbidden.map(banQuestion),
     answer,
@@ -207,7 +207,10 @@ export async function gradeGroups(rubric, situation, trial, { grouped = GROUPED_
 
   const ask = async (group, questions) => {
     const evidence = evidenceFor(rubric, situation, trial, group);
-    const { prompt, schema, accept } = groupPrompt(group, questions, evidence, { sumsCharged: sumsCharged() });
+    const { prompt, schema, accept } = groupPrompt(group, questions, evidence, {
+      sumsCharged: sumsCharged(),
+      figure: decidesFigure(situation.decision),
+    });
     let marks;
     try {
       const output = await askJson(prompt, schema, { accept, signal, retryInvalid: true });

@@ -11,6 +11,8 @@ const QUESTIONS = {
   actionable: "Nói rõ việc tiếp theo và ai làm",
 };
 
+const EXCUSED = "Tổng sai đã trừ ở Goal Completion nên không trừ thêm ở đây.";
+
 const points = (value) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
 function markLine(name, found, side, forbidden = false) {
@@ -20,6 +22,9 @@ function markLine(name, found, side, forbidden = false) {
   const result = shape === "p" ? `<span class="unseen">${word}</span>` : `<p class="bc-word">${word}</p>`;
   return `<li class="bc-mark ${shape}">${icon(shape)}<div><p class="bc-which"><b>${esc(name)}</b><span>${side}</span></p>${result}${said}${quote}</div></li>`;
 }
+
+const stepLine = (name, found) =>
+  found.excused ? markLine(name, { ...found, said: `${found.said ?? ""} ${EXCUSED}`.trim() }, "Không tính điểm") : markLine(name, found, "");
 
 function groupOf(title, side, lines, note = "") {
   return `<div class="v4-marks"><h4><span>${title}</span><span>${side}</span></h4>${note ? `<p class="soft">${note}</p>` : ""}${lines ? `<ul class="bc-marks">${lines}</ul>` : ""}</div>`;
@@ -32,7 +37,7 @@ function marksOf(frozen, scored) {
     return found ? markLine(QUESTIONS[id], found, id === "goal" ? "" : `${points(found.points)}/${points(found.max)}`) : "";
   };
   const banned = frozen.forbidden.map((one) => markLine(one.name, bans[one.id], "", true)).join("");
-  const steps = frozen.milestones.filter((one) => milestones[one.id]).map((one) => markLine(one.name, milestones[one.id], "")).join("");
+  const steps = frozen.milestones.filter((one) => milestones[one.id]).map((one) => stepLine(one.name, milestones[one.id])).join("");
   const process = !scored.traced
     ? "Lượt này không ghi lại từng bước nên nhóm này chưa đo."
     : steps
